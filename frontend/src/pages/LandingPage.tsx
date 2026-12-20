@@ -2,115 +2,109 @@ import { motion } from 'framer-motion';
 import {
   Award,
   BookOpen,
-  Check,
-  Code2,
   Compass,
   Flame,
   Lock,
   Play,
+  Shield,
   Sparkles,
+  Swords,
   Terminal,
   Trophy,
   Unlock,
   Users,
+  Zap,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { CharacterArt } from '../components/CharacterArt';
 import { RetroCoinAnimation, SlitheringLoaderBar } from '../components/LottieWidgets';
+import { SpiritualMascot } from '../components/MascotStages';
 import { OwlMascot } from '../components/OwlMascot';
 import { ChapterPixelArt, PixelHeroLandscape, PixelTownBanner } from '../components/PixelArt';
 import { RiveMascot } from '../components/RiveMascot';
 import { SnakeHeroGame } from '../components/SnakeHeroGame';
-import { useAuth } from '../context/AuthContext';
-import { useMascot } from '../context/MascotContext';
+import { useAuth } from '../context/useAuth';
+import { useMascot } from '../context/useMascot';
 import { runPythonCode } from '../services/api';
 
 const CURRENT_YEAR = new Date().getFullYear();
 
-const OWL_JOKES = [
-  'Why do programmers prefer dark mode? Because light attracts bugs!',
-  'There are 10 kinds of coders: those who understand binary and those who just unlocked Chapter 1.',
-  'Why did the Python developer stay calm? Because they had no semicolons to lose!',
-  'Hoot! A clean `print()` today keeps the SyntaxError away.',
+const OWL_QUOTES = [
+  'Save the world, adventurer! My spiritual powers faded shielding you—master Python to rekindle my astral spark!',
+  'Every cleared quest evolves both your RPG hero and my ancient Interpreter aura!',
+  'Test your true Python strength in the timed Skill Trial and claim your starting realm.',
+  'Race other learners in Events to win bonus XP, outfits, and rare gadgets!',
+];
+
+const HERO_CLASSES_PREVIEW = [
+  { id: 'mage', name: 'Mage', role: 'Arcane Codemancer', color: '#A855F7' },
+  { id: 'swordmaster', name: 'Swordmaster', role: 'Blade of Logic', color: '#EF4444' },
+  { id: 'beast_tamer', name: 'Beast Tamer', role: 'Python Whisperer', color: '#22C55E' },
+  { id: 'healer', name: 'Healer', role: 'Debugger Sage', color: '#06B6D4' },
+  { id: 'wanderer', name: 'Wanderer', role: 'Char for All', color: '#FF9600' },
 ];
 
 const CHAPTER_PREVIEWS = [
   {
     chapter: 1,
-    title: 'Chapter 1: Hello World',
-    subtitle: 'Python Basics & Print Statements',
+    title: 'Level 1: Python Fundamentals',
+    subtitle: 'Intro, Variables, Operators & Conditionals',
     difficulty: 'Beginner',
-    xp: 120,
-    badge: 'First Hoot',
+    xp: 130,
+    badge: 'Fundamentals Star',
     color: '#FF9600',
     unlocked: true,
   },
   {
     chapter: 2,
-    title: 'Chapter 2: Variables & Control Flow',
-    subtitle: 'Variables, Types & If/Else Logic',
+    title: 'Level 2: Control Flow',
+    subtitle: 'Loops, Nested Loops, Break/Continue & Patterns',
     difficulty: 'Beginner+',
-    xp: 150,
-    badge: 'Pathfinder',
+    xp: 165,
+    badge: 'Flow Sovereign',
     color: '#1CB0F6',
     unlocked: false,
   },
   {
     chapter: 3,
-    title: 'Chapter 3: Loops & Functions',
-    subtitle: 'For/While Loops & Reusable Spells',
+    title: 'Level 3: Data Structures',
+    subtitle: 'Lists, Tuples, Dictionaries & Sets',
     difficulty: 'Intermediate',
-    xp: 180,
-    badge: 'Loop Wizard',
+    xp: 195,
+    badge: 'Vault Architect',
     color: '#58CC02',
     unlocked: false,
   },
   {
     chapter: 4,
-    title: 'Chapter 4: Data Structures',
-    subtitle: 'Lists, Dictionaries & Comprehensions',
+    title: 'Level 4: Functions & OOP',
+    subtitle: 'Functions, Recursion, Classes & Inheritance',
     difficulty: 'Advanced',
-    xp: 220,
-    badge: 'Guild Architect',
-    color: '#CE82FF',
+    xp: 240,
+    badge: 'Grand Interpreter',
+    color: '#A855F7',
     unlocked: false,
-  },
-];
-
-const TIER_CARDS = [
-  {
-    name: 'Explorer Pass',
-    price: 'Free',
-    accent: '#58CC02',
-    border: 'border-[#58CC02]/50',
-    perks: ['Full Chapter 1 Access', 'Playable Python Sandbox', 'XP & High-Score Tracking'],
-    cta: 'Start Free',
-    to: '/learn',
-  },
-  {
-    name: 'Guild Adventurer',
-    price: '$0 Account',
-    accent: '#FF9600',
-    border: 'border-[#FF9600]/60',
-    perks: ['All 4 RPG Chapters Unlocked', 'Saved Streaks & Badges', 'Full Lesson Checkpoints'],
-    cta: 'Unlock All Chapters',
-    to: '/login?mode=signup',
   },
 ];
 
 export function LandingPage() {
   const navigate = useNavigate();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   const { setCurious, triggerCelebrate } = useMascot();
-  const [jokeIdx, setJokeIdx] = useState(0);
+  const [quoteIdx, setQuoteIdx] = useState(0);
   const [demoCode, setDemoCode] = useState(
-    'hero = "Pip"\nxp = 150\nprint(f"{hero} leveled up to {xp} XP!")\n'
+    'hero = "Pip"\nxp = 150\nprint(f"{hero} spirit power restored to {xp} XP!")\n'
   );
-  const [demoOutput, setDemoOutput] = useState('Pip leveled up to 150 XP!');
+  const [demoOutput, setDemoOutput] = useState('Pip spirit power restored to 150 XP!');
   const [demoFeedback, setDemoFeedback] = useState(
-    'Try editing the message or XP and press Run to test live Python!'
+    'Edit this Python spell and press Run Code to test live execution in our sandbox!'
   );
   const [isRunningDemo, setIsRunningDemo] = useState(false);
+
+  useEffect(() => {
+    return () => setCurious(false);
+  }, [setCurious]);
 
   const handleRunDemo = async () => {
     setIsRunningDemo(true);
@@ -122,7 +116,7 @@ export function LandingPage() {
         triggerCelebrate();
       } else {
         setDemoOutput(res.error || 'Error');
-        setDemoFeedback('Ooh, check your syntax—even owls trip on missing quotes!');
+        setDemoFeedback('Ooh, check your syntax—even spiritual owls trip on missing quotes!');
       }
     } catch {
       const match = demoCode.match(/print\((["'])(.*?)\1\)/);
@@ -133,80 +127,91 @@ export function LandingPage() {
     }
   };
 
+  const adventureRoute = isAuthenticated
+    ? !user?.character_class
+      ? '/character-select'
+      : !user?.assessment_completed
+        ? '/assessment'
+        : '/dashboard'
+    : '/dashboard';
+
   return (
     <div className="min-h-screen bg-[#0B101E] text-slate-100">
-      {/* 1. Split Hero Section with Playable Codédex-Style Snake Game */}
+      {/* 1. Split Hero Section */}
       <section className="relative overflow-hidden border-b-2 border-[#1E293B] pb-16 pt-10 sm:pb-20 sm:pt-14">
         <PixelHeroLandscape className="pointer-events-none absolute inset-0 h-full w-full opacity-85" />
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#070B19]/45 via-[#0B101E]/35 to-[#0B101E]" />
 
         <div className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6">
           <div className="grid items-center gap-10 lg:grid-cols-12">
-            {/* Left Column: Retro Headline, Mascot & Arcade CTAs */}
+            {/* Left Column: Branding, Mascot Callout & Primary CTAs */}
             <motion.div
               initial={{ opacity: 0, y: 18 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ type: 'spring', stiffness: 220, damping: 22 }}
               className="text-center lg:col-span-6 lg:text-left"
             >
-              <div className="mb-5 inline-flex items-center gap-2 rounded-full border-2 border-[#FF9600]/45 bg-[#131F24]/90 px-4 py-1.5 text-xs font-extrabold uppercase tracking-widest text-[#FF9600] shadow-lg">
+              <div className="mb-5 inline-flex items-center gap-2 rounded-full border-2 border-[#FF9600]/45 bg-[#131F24]/90 px-4 py-1.5 font-pixel text-[10px] uppercase tracking-widest text-[#FF9600] shadow-lg">
                 <Sparkles className="h-3.5 w-3.5" />
-                Interactive Python RPG Quest
+                Trial Begins Now!! • Python RPG
               </div>
 
               <h1 className="font-pixel text-2xl leading-relaxed text-white drop-shadow-[0_4px_0_#070B19] sm:text-4xl lg:leading-snug">
                 Start Your <span className="text-[#FF9600]">Python</span> Adventure
               </h1>
 
-              <p className="mx-auto mt-4 max-w-xl text-base font-semibold text-slate-200 lg:mx-0 sm:text-lg">
-                Master Python through bite-sized quests, tactile arcade feedback, and live coding
-                challenges—Chapter 1 is unlocked free right now.
+              <p className="mx-auto mt-4 max-w-xl text-base font-semibold text-slate-200 sm:text-lg lg:mx-0">
+                Choose your RPG class, prove your skill in a timed trial, clear Star Milestones,
+                evolve your hero &amp; spiritual mascot, and climb live Arena Leaderboards.
               </p>
 
-              {/* Lively Rive Mascot + Speech Bubble */}
+              {/* Prominent Spiritual Mascot + Storyline Bubble */}
               <div className="mx-auto mt-6 flex max-w-xl flex-col items-center gap-4 sm:flex-row lg:mx-0">
                 <div className="shrink-0">
-                  <RiveMascot size={88} />
+                  <RiveMascot size={92} />
                 </div>
                 <div className="relative rounded-2xl border-2 border-[#FF9600]/60 bg-[#131F24]/95 px-4 py-3.5 text-left shadow-2xl">
                   <span
                     aria-hidden="true"
-                    className="hidden sm:block absolute top-1/2 -left-2 -translate-y-1/2 h-3.5 w-3.5 rotate-45 border-b-2 border-l-2 border-[#FF9600]/60 bg-[#131F24]"
+                    className="absolute top-1/2 -left-2 hidden h-3.5 w-3.5 -translate-y-1/2 rotate-45 border-b-2 border-l-2 border-[#FF9600]/60 bg-[#131F24] sm:block"
                   />
-                  <p className="text-sm font-bold text-slate-100">
-                    &ldquo;{OWL_JOKES[jokeIdx]}&rdquo;
+                  <p className="font-pixel text-[9px] uppercase tracking-wider text-[#FF9600]">
+                    Pip • Spiritual Mascot
+                  </p>
+                  <p className="mt-1 text-sm font-bold text-slate-100">
+                    &ldquo;{OWL_QUOTES[quoteIdx]}&rdquo;
                   </p>
                   <button
                     type="button"
                     onClick={() => {
-                      setJokeIdx((i) => (i + 1) % OWL_JOKES.length);
+                      setQuoteIdx((i) => (i + 1) % OWL_QUOTES.length);
                       triggerCelebrate();
                     }}
                     className="mt-1.5 text-xs font-extrabold uppercase tracking-wider text-[#1CB0F6] hover:underline"
                   >
-                    Hoot another joke →
+                    Hear more lore →
                   </button>
                 </div>
               </div>
 
-              {/* Chunky 3D Arcade Buttons */}
+              {/* Primary Arcade CTAs */}
               <div className="mt-8 flex flex-wrap items-center justify-center gap-4 lg:justify-start">
                 <button
                   type="button"
                   onClick={() => {
                     triggerCelebrate();
-                    navigate('/learn');
+                    navigate(adventureRoute);
                   }}
                   className="btn-3d inline-flex items-center gap-2.5 rounded-2xl border-b-4 border-[#CC7700] bg-[#FF9600] px-7 py-4 font-pixel text-xs uppercase tracking-wider text-[#0B101E] shadow-xl hover:brightness-105 active:border-b-0"
                 >
                   <Compass className="h-5 w-5" />
-                  Press Start
+                  Start Your Adventure
                 </button>
                 <Link
-                  to={isAuthenticated ? '/learn' : '/login?mode=signup'}
+                  to={isAuthenticated ? '/evolution' : '/login?mode=signup'}
                   className="btn-3d inline-flex items-center gap-2 rounded-2xl border-2 border-[#37464F] border-b-4 bg-[#131F24] px-6 py-4 text-sm font-extrabold uppercase tracking-wider text-[#58CC02] hover:bg-[#1A2930] active:border-b-2"
                 >
-                  {isAuthenticated ? 'Continue Quest' : 'Start Learning Free'}
+                  {isAuthenticated ? 'Evolution Chamber' : 'Create Hero Free'}
                 </Link>
               </div>
             </motion.div>
@@ -224,25 +229,119 @@ export function LandingPage() {
         </div>
       </section>
 
-      {/* 2. Interactive Feature Showcase: "Learn by Doing" */}
-      <section className="bg-pixel-grid border-b-2 border-[#1E293B] py-16 sm:py-20">
+      {/* 2. Storyline & Mascot Awakening Arc */}
+      <section className="border-b-2 border-[#1E293B] bg-[#0D1424] py-16">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+          <div className="grid items-center gap-8 rounded-3xl border-2 border-[#263640] bg-[#131F24] p-6 sm:p-8 lg:grid-cols-12">
+            <div className="lg:col-span-5">
+              <span className="inline-flex items-center gap-1.5 font-pixel text-[10px] uppercase tracking-widest text-[#FF9600]">
+                <Zap className="h-3.5 w-3.5" />
+                The Storyline
+              </span>
+              <h2 className="font-silkscreen mt-2 text-2xl font-bold text-white sm:text-3xl">
+                Save the Realm &amp; Restore Pip&apos;s Powers
+              </h2>
+              <p className="mt-3 text-sm font-semibold leading-relaxed text-slate-300">
+                When the Syntax Blight corrupted the Realm of Pyrex, Pip—an ancient, chubby
+                spiritual owl—spent almost all of its power to shield you. Every Python quest,
+                timed trial, and arena battle you conquer earns XP that evolves your hero and
+                gradually restores Pip from a Dimmed Spirit back into an Astral Sovereign.
+              </p>
+              <div className="mt-5 flex flex-wrap gap-3">
+                <Link
+                  to="/login?mode=signup"
+                  className="btn-3d rounded-xl border-b-4 border-[#1899D6] bg-[#1CB0F6] px-4 py-2.5 text-xs font-black uppercase text-[#0B101E] active:border-b-0"
+                >
+                  Begin Your Trial
+                </Link>
+                <Link
+                  to="/practice"
+                  className="btn-3d rounded-xl border-2 border-[#37464F] border-b-4 bg-[#202F36] px-4 py-2.5 text-xs font-extrabold uppercase text-slate-200 active:border-b-2"
+                >
+                  Try Sandbox First
+                </Link>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:col-span-7">
+              {[
+                { stage: 1, label: 'Dimmed Spirit', pct: '25%' },
+                { stage: 2, label: 'Flickering Spark', pct: '50%' },
+                { stage: 3, label: 'Runic Guardian', pct: '75%' },
+                { stage: 4, label: 'Astral Sovereign', pct: '100%' },
+              ].map((m) => (
+                <div
+                  key={m.stage}
+                  className="flex flex-col items-center rounded-2xl border border-[#263640] bg-[#0B101E] p-3 text-center"
+                >
+                  <SpiritualMascot stage={m.stage} size={74} />
+                  <span className="mt-2 font-pixel text-[8px] uppercase text-[#1CB0F6]">
+                    Stage {m.stage}
+                  </span>
+                  <p className="mt-0.5 text-xs font-extrabold text-white">{m.label}</p>
+                  <span className="mt-1 text-[10px] font-bold text-[#FF9600]">{m.pct} Power</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 3. Choose Your Class Preview */}
+      <section className="border-b-2 border-[#1E293B] py-16">
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+          <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+            <div>
+              <span className="inline-flex items-center gap-1.5 font-pixel text-[10px] uppercase tracking-widest text-[#A855F7]">
+                <Shield className="h-3.5 w-3.5" />
+                Hero Archetypes
+              </span>
+              <h2 className="font-silkscreen mt-2 text-2xl font-bold text-white sm:text-3xl">
+                4 RPG Classes + Universal Wanderer
+              </h2>
+            </div>
+            <Link
+              to={isAuthenticated ? '/character-select' : '/login?mode=signup'}
+              className="text-sm font-extrabold uppercase tracking-wider text-[#1CB0F6] hover:underline"
+            >
+              Choose Your Character →
+            </Link>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+            {HERO_CLASSES_PREVIEW.map((hero) => (
+              <Link
+                key={hero.id}
+                to={isAuthenticated ? '/character-select' : '/login?mode=signup'}
+                onMouseEnter={() => setCurious(true)}
+                onMouseLeave={() => setCurious(false)}
+                className="btn-3d flex flex-col items-center rounded-2xl border-2 border-[#263640] border-b-4 bg-[#131F24] p-4 text-center transition-colors hover:border-slate-400 active:border-b-2"
+              >
+                <CharacterArt characterClass={hero.id} stage={3} size={86} />
+                <h3 className="font-silkscreen mt-3 text-sm font-bold text-white">{hero.name}</h3>
+                <p className="mt-0.5 text-[11px] font-bold" style={{ color: hero.color }}>
+                  {hero.role}
+                </p>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* 4. Interactive Feature Showcase: "Learn by Doing" */}
+      <section className="bg-pixel-grid border-b-2 border-[#1E293B] py-16">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <div className="mb-10 text-center">
             <span className="font-pixel text-xs uppercase tracking-widest text-[#1CB0F6]">
               Learn by Doing
             </span>
             <h2 className="font-silkscreen mt-3 text-2xl font-bold text-white sm:text-3xl">
-              Write Real Python, Get Instant Owl Feedback
+              Write Real Python, Get Instant Feedback
             </h2>
           </div>
 
           <div className="grid items-center gap-8 lg:grid-cols-12">
-            {/* Mock Interactive Code Editor */}
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              whileInView={{ opacity: 1, y: 0 }}
-              viewport={{ once: true, amount: 0.25 }}
-              transition={{ type: 'spring', stiffness: 220, damping: 24 }}
+            <div
               onMouseEnter={() => setCurious(true)}
               onMouseLeave={() => setCurious(false)}
               className="overflow-hidden rounded-2xl border-2 border-[#334155] bg-[#131F24] shadow-2xl lg:col-span-7"
@@ -273,6 +372,19 @@ export function LandingPage() {
                 id="hero-demo-editor"
                 value={demoCode}
                 onChange={(e) => setDemoCode(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Tab') {
+                    e.preventDefault();
+                    const textarea = e.currentTarget;
+                    const start = textarea.selectionStart;
+                    const end = textarea.selectionEnd;
+                    const next = demoCode.substring(0, start) + '    ' + demoCode.substring(end);
+                    setDemoCode(next);
+                    requestAnimationFrame(() => {
+                      textarea.selectionStart = textarea.selectionEnd = start + 4;
+                    });
+                  }
+                }}
                 spellCheck={false}
                 rows={5}
                 className="font-code w-full resize-none bg-[#0B101E] p-5 text-sm leading-relaxed text-emerald-300 focus:outline-none"
@@ -287,19 +399,12 @@ export function LandingPage() {
                 </div>
                 <pre className="font-code whitespace-pre-wrap text-sm text-white">{demoOutput}</pre>
               </div>
-            </motion.div>
+            </div>
 
-            {/* Real-time Owl Companion */}
-            <div className="space-y-5 lg:col-span-5">
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.25 }}
-                transition={{ type: 'spring', stiffness: 220, damping: 24, delay: 0.08 }}
-                className="rounded-3xl border-2 border-[#334155] bg-[#131F24] p-6 shadow-xl"
-              >
+            <div className="space-y-4 lg:col-span-5">
+              <div className="rounded-3xl border-2 border-[#334155] bg-[#131F24] p-6 shadow-xl">
                 <div className="flex items-start gap-4">
-                  <OwlMascot size={76} mood="celebrating" className="shrink-0" />
+                  <OwlMascot size={74} mood="celebrating" className="shrink-0" />
                   <div>
                     <p className="font-silkscreen text-xs font-bold uppercase tracking-wider text-[#FF9600]">
                       Pyrex Mentor
@@ -307,41 +412,37 @@ export function LandingPage() {
                     <p className="mt-2 text-base font-bold text-slate-100">{demoFeedback}</p>
                   </div>
                 </div>
-              </motion.div>
+              </div>
 
               <div className="grid grid-cols-2 gap-4">
-                <motion.div
-                  whileHover={{ y: -3 }}
-                  onMouseEnter={() => setCurious(true)}
-                  onMouseLeave={() => setCurious(false)}
-                  className="rounded-2xl border-2 border-[#263640] bg-[#131F24] p-4"
+                <Link
+                  to="/leaderboard"
+                  className="rounded-2xl border-2 border-[#263640] bg-[#131F24] p-4 transition-colors hover:border-[#FF9600]"
                 >
-                  <Code2 className="h-6 w-6 text-[#1CB0F6]" />
-                  <h3 className="mt-2 font-bold text-white">Zero Setup</h3>
+                  <Trophy className="h-6 w-6 text-[#FF9600]" />
+                  <h3 className="mt-2 font-bold text-white">Leaderboards</h3>
                   <p className="mt-1 text-xs text-slate-400">
-                    Code directly in your browser with safe Python execution.
+                    Weekly &amp; All-Time rankings powered by live XP.
                   </p>
-                </motion.div>
-                <motion.div
-                  whileHover={{ y: -3 }}
-                  onMouseEnter={() => setCurious(true)}
-                  onMouseLeave={() => setCurious(false)}
-                  className="rounded-2xl border-2 border-[#263640] bg-[#131F24] p-4"
+                </Link>
+                <Link
+                  to="/events"
+                  className="rounded-2xl border-2 border-[#263640] bg-[#131F24] p-4 transition-colors hover:border-[#1CB0F6]"
                 >
-                  <Flame className="h-6 w-6 text-[#FF9600]" />
-                  <h3 className="mt-2 font-bold text-white">XP &amp; Streaks</h3>
+                  <Swords className="h-6 w-6 text-[#1CB0F6]" />
+                  <h3 className="mt-2 font-bold text-white">Arena Events</h3>
                   <p className="mt-1 text-xs text-slate-400">
-                    Earn XP for every cleared quest and protect your streak.
+                    Timed Python competitions with clothes &amp; gadgets.
                   </p>
-                </motion.div>
+                </Link>
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* 3. Curriculum Preview Grid */}
-      <section className="border-b-2 border-[#1E293B] py-16 sm:py-20">
+      {/* 5. 4-Level Python Progression Map Preview */}
+      <section className="border-b-2 border-[#1E293B] py-16">
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <div className="mb-10 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <div>
@@ -349,175 +450,87 @@ export function LandingPage() {
                 The World Map
               </span>
               <h2 className="font-silkscreen mt-3 text-2xl font-bold text-white sm:text-3xl">
-                4 Chapters of Python Mastery
+                4 Levels of Python Mastery
               </h2>
             </div>
             <Link
-              to="/learn"
+              to="/dashboard"
               className="text-sm font-extrabold uppercase tracking-wider text-[#1CB0F6] hover:underline"
             >
-              Open Full Curriculum →
+              Open Quest Map →
             </Link>
           </div>
 
           <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-            {CHAPTER_PREVIEWS.map((card, index) => (
-              <motion.div
+            {CHAPTER_PREVIEWS.map((card) => (
+              <Link
                 key={card.chapter}
-                initial={{ opacity: 0, y: 24 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, amount: 0.2 }}
-                transition={{
-                  type: 'spring',
-                  stiffness: 230,
-                  damping: 22,
-                  delay: index * 0.06,
-                }}
+                to="/dashboard"
                 onMouseEnter={() => setCurious(true)}
                 onMouseLeave={() => setCurious(false)}
+                className="btn-3d group flex h-full flex-col justify-between rounded-2xl border-2 border-[#2A3942] border-b-4 bg-[#131F24] p-4 transition-colors hover:border-[#1CB0F6] active:border-b-2"
               >
-                <Link
-                  to="/learn"
-                  className="btn-3d group flex h-full flex-col justify-between rounded-2xl border-2 border-[#2A3942] border-b-4 bg-[#131F24] p-4 transition-colors hover:border-[#1CB0F6] active:border-b-2"
-                >
-                  <div>
-                    <ChapterPixelArt chapter={card.chapter} color={card.color} />
-                    <div className="mt-4 flex items-center justify-between gap-2">
-                      <span className="rounded-lg border border-slate-700 bg-[#0B101E] px-2 py-0.5 text-[11px] font-extrabold text-slate-300">
-                        {card.difficulty}
-                      </span>
-                      <span className="inline-flex items-center gap-1 font-silkscreen text-xs font-bold text-[#FF9600]">
-                        <RetroCoinAnimation size={18} />+{card.xp} XP
-                      </span>
-                    </div>
-                    <h3 className="mt-3 font-silkscreen text-base font-bold text-white group-hover:text-[#1CB0F6]">
-                      {card.title}
-                    </h3>
-                    <p className="mt-1 text-xs font-semibold text-slate-400">{card.subtitle}</p>
+                <div>
+                  <ChapterPixelArt chapter={card.chapter} color={card.color} />
+                  <div className="mt-4 flex items-center justify-between gap-2">
+                    <span className="rounded-lg border border-slate-700 bg-[#0B101E] px-2 py-0.5 text-[11px] font-extrabold text-slate-300">
+                      {card.difficulty}
+                    </span>
+                    <span className="inline-flex items-center gap-1 font-silkscreen text-xs font-bold text-[#FF9600]">
+                      <RetroCoinAnimation size={18} />+{card.xp} XP
+                    </span>
                   </div>
+                  <h3 className="font-silkscreen mt-3 text-base font-bold text-white group-hover:text-[#1CB0F6]">
+                    {card.title}
+                  </h3>
+                  <p className="mt-1 text-xs font-semibold text-slate-400">{card.subtitle}</p>
+                </div>
 
-                  <div className="mt-4 flex items-center justify-between border-t border-[#1E293B] pt-3 text-xs font-extrabold">
-                    <span className="text-slate-300">Badge: {card.badge}</span>
-                    {card.unlocked || isAuthenticated ? (
-                      <span className="inline-flex items-center gap-1 text-[#58CC02]">
-                        <Unlock className="h-3.5 w-3.5" />
-                        Unlocked
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 text-slate-400">
-                        <Lock className="h-3.5 w-3.5" />
-                        Account
-                      </span>
-                    )}
-                  </div>
-                </Link>
-              </motion.div>
+                <div className="mt-4 flex items-center justify-between border-t border-[#1E293B] pt-3 text-xs font-extrabold">
+                  <span className="text-slate-300">★ {card.badge}</span>
+                  {card.unlocked || isAuthenticated ? (
+                    <span className="inline-flex items-center gap-1 text-[#58CC02]">
+                      <Unlock className="h-3.5 w-3.5" />
+                      Play
+                    </span>
+                  ) : (
+                    <span className="inline-flex items-center gap-1 text-slate-400">
+                      <Lock className="h-3.5 w-3.5" />
+                      Trial
+                    </span>
+                  )}
+                </div>
+              </Link>
             ))}
           </div>
-        </div>
-      </section>
 
-      {/* 4. Gamification, Animated XP Bar & Tier Cards (triggers mascot curious tilt) */}
-      <section className="border-b-2 border-[#1E293B] bg-[#0E1628] py-16 sm:py-20">
-        <div className="mx-auto max-w-6xl space-y-10 px-4 sm:px-6">
-          <div className="overflow-hidden rounded-3xl border-2 border-[#334155] bg-[#131F24] p-6 sm:p-10">
-            <div className="grid items-center gap-8 lg:grid-cols-12">
-              <div className="lg:col-span-6">
-                <span className="font-pixel text-[11px] uppercase tracking-widest text-[#58CC02]">
-                  RPG Progression
-                </span>
-                <h2 className="font-silkscreen mt-3 text-2xl font-bold text-white sm:text-3xl">
-                  Level Up From Novice to Guild Architect
-                </h2>
-                <p className="mt-3 text-sm font-semibold leading-relaxed text-slate-300 sm:text-base">
-                  Every cleared lesson advances your winding quest path, unlocks collectible
-                  badges, and fills your Pyrex XP bar. Try Chapter 1 instantly—no signup required!
-                </p>
-
-                {/* Animated Spring XP Progress Bar */}
-                <div className="mt-5 rounded-2xl border border-[#263640] bg-[#0B101E] p-4">
-                  <div className="mb-2 flex items-center justify-between text-xs font-extrabold">
-                    <span className="inline-flex items-center gap-1.5 text-[#FF9600]">
-                      <RetroCoinAnimation size={20} />
-                      Chapter 1 Progress
-                    </span>
-                    <span className="font-pixel text-[10px] text-[#58CC02]">120 / 670 XP</span>
-                  </div>
-                  <div className="h-3.5 w-full overflow-hidden rounded-full bg-[#1E293B]">
-                    <motion.div
-                      initial={{ width: 0 }}
-                      whileInView={{ width: '42%' }}
-                      viewport={{ once: true, amount: 0.4 }}
-                      transition={{ type: 'spring', stiffness: 120, damping: 18 }}
-                      className="h-full rounded-full bg-gradient-to-r from-[#FF9600] via-[#FACC15] to-[#58CC02]"
-                    />
-                  </div>
-                </div>
-
-                <div className="mt-5 grid grid-cols-3 gap-3">
-                  <div className="rounded-2xl border border-[#263640] bg-[#0B101E] p-3 text-center">
-                    <Trophy className="mx-auto h-5 w-5 text-[#FF9600]" />
-                    <p className="mt-1 font-silkscreen text-lg font-bold text-white">670</p>
-                    <p className="text-[11px] font-bold text-slate-400">Quest XP</p>
-                  </div>
-                  <div className="rounded-2xl border border-[#263640] bg-[#0B101E] p-3 text-center">
-                    <Award className="mx-auto h-5 w-5 text-[#1CB0F6]" />
-                    <p className="mt-1 font-silkscreen text-lg font-bold text-white">4</p>
-                    <p className="text-[11px] font-bold text-slate-400">Chapter Badges</p>
-                  </div>
-                  <div className="rounded-2xl border border-[#263640] bg-[#0B101E] p-3 text-center">
-                    <Users className="mx-auto h-5 w-5 text-[#58CC02]" />
-                    <p className="mt-1 font-silkscreen text-lg font-bold text-white">16</p>
-                    <p className="text-[11px] font-bold text-slate-400">Live Quests</p>
-                  </div>
-                </div>
+          <div className="mt-10 grid gap-4 sm:grid-cols-3">
+            <div className="flex items-center gap-3 rounded-2xl border border-[#263640] bg-[#131F24] p-4">
+              <Flame className="h-7 w-7 shrink-0 text-[#FF9600]" />
+              <div>
+                <p className="font-silkscreen text-sm font-bold text-white">730+ Quest XP</p>
+                <p className="text-xs text-slate-400">Plus timed Skill Trial &amp; Arena bonuses</p>
               </div>
-
-              {/* Access / Pricing Tiers (hovering tilts the mascot curiously) */}
-              <div className="grid gap-4 sm:grid-cols-2 lg:col-span-6">
-                {TIER_CARDS.map((tier) => (
-                  <motion.div
-                    key={tier.name}
-                    whileHover={{ y: -4 }}
-                    onMouseEnter={() => setCurious(true)}
-                    onMouseLeave={() => setCurious(false)}
-                    className={`flex flex-col justify-between rounded-2xl border-2 ${tier.border} bg-[#0B101E] p-5`}
-                  >
-                    <div>
-                      <span
-                        className="font-pixel text-[10px] uppercase"
-                        style={{ color: tier.accent }}
-                      >
-                        {tier.name}
-                      </span>
-                      <p className="mt-2 font-silkscreen text-2xl font-bold text-white">
-                        {tier.price}
-                      </p>
-                      <ul className="mt-4 space-y-2 text-xs font-semibold text-slate-300">
-                        {tier.perks.map((perk) => (
-                          <li key={perk} className="flex items-center gap-2">
-                            <Check className="h-3.5 w-3.5 shrink-0 text-[#58CC02]" />
-                            {perk}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-
-                    <Link
-                      to={tier.to}
-                      className="btn-3d mt-5 block rounded-xl border-b-4 border-[#1899D6] bg-[#1CB0F6] px-4 py-2.5 text-center text-xs font-black uppercase tracking-wider text-[#0B101E] active:border-b-0"
-                    >
-                      {tier.cta}
-                    </Link>
-                  </motion.div>
-                ))}
+            </div>
+            <div className="flex items-center gap-3 rounded-2xl border border-[#263640] bg-[#131F24] p-4">
+              <Award className="h-7 w-7 shrink-0 text-[#1CB0F6]" />
+              <div>
+                <p className="font-silkscreen text-sm font-bold text-white">12 Achievements</p>
+                <p className="text-xs text-slate-400">Track milestones, evolutions &amp; arena wins</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-3 rounded-2xl border border-[#263640] bg-[#131F24] p-4">
+              <Users className="h-7 w-7 shrink-0 text-[#58CC02]" />
+              <div>
+                <p className="font-silkscreen text-sm font-bold text-white">Active Guild Hall</p>
+                <p className="text-xs text-slate-400">Share strategies and compete weekly</p>
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* 5. Pixel-Town Banner + Footer */}
+      {/* 6. Pixel-Town Banner + Footer */}
       <footer>
         <PixelTownBanner className="block w-full" />
         <div className="border-t-2 border-[#1E293B] bg-[#090D16] py-12">
@@ -528,18 +541,19 @@ export function LandingPage() {
                 <span className="font-silkscreen text-lg font-bold text-white">Pyrex</span>
               </div>
               <p className="mt-3 text-xs font-semibold leading-relaxed text-slate-400">
-                Retro-pixel Python adventures fused with tactile, bite-sized learning quests.
+                RPG-inspired Python adventures fused with tactile coding quests, character
+                evolution, and live competitions.
               </p>
             </div>
 
             <div>
               <h3 className="font-silkscreen text-xs font-bold uppercase tracking-wider text-slate-300">
-                Curriculum
+                Adventure
               </h3>
               <ul className="mt-3 space-y-2 text-sm font-semibold text-slate-400">
                 <li>
-                  <Link to="/learn" className="hover:text-[#FF9600]">
-                    Learning Path
+                  <Link to="/dashboard" className="hover:text-[#FF9600]">
+                    Quest Map &amp; Dashboard
                   </Link>
                 </li>
                 <li>
@@ -548,8 +562,8 @@ export function LandingPage() {
                   </Link>
                 </li>
                 <li>
-                  <Link to="/blog" className="hover:text-[#FF9600]">
-                    Pyrex Devlog
+                  <Link to="/events" className="hover:text-[#FF9600]">
+                    Arena Events
                   </Link>
                 </li>
               </ul>
@@ -557,17 +571,22 @@ export function LandingPage() {
 
             <div>
               <h3 className="font-silkscreen text-xs font-bold uppercase tracking-wider text-slate-300">
-                Account
+                Guild
               </h3>
               <ul className="mt-3 space-y-2 text-sm font-semibold text-slate-400">
                 <li>
-                  <Link to="/login" className="hover:text-[#1CB0F6]">
-                    Sign In
+                  <Link to="/leaderboard" className="hover:text-[#1CB0F6]">
+                    Leaderboard
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/community" className="hover:text-[#1CB0F6]">
+                    Community Hall
                   </Link>
                 </li>
                 <li>
                   <Link to="/login?mode=signup" className="hover:text-[#1CB0F6]">
-                    Create Free Account
+                    Create Hero Account
                   </Link>
                 </li>
               </ul>
@@ -575,18 +594,18 @@ export function LandingPage() {
 
             <div>
               <h3 className="font-silkscreen text-xs font-bold uppercase tracking-wider text-slate-300">
-                Community
+                Links
               </h3>
               <div className="mt-3 flex items-center gap-3">
                 <Link
-                  to="/blog"
-                  aria-label="Pyrex Devlog"
+                  to="/community"
+                  aria-label="Pyrex Community"
                   className="rounded-xl border border-slate-700 bg-[#131F24] p-2.5 text-slate-300 hover:border-[#FF9600] hover:text-white"
                 >
                   <BookOpen className="h-4 w-4" />
                 </Link>
                 <a
-                  href="https://github.com/Sayanmaji0506/Pyrex"
+                  href="https://github.com/mayukhjyotisarkar/Pyrex"
                   target="_blank"
                   rel="noreferrer"
                   aria-label="GitHub Repository"
@@ -601,7 +620,7 @@ export function LandingPage() {
           </div>
 
           <div className="mx-auto mt-10 max-w-6xl border-t border-[#1E293B] px-4 pt-6 text-center text-xs font-semibold text-slate-500 sm:px-6">
-            © {CURRENT_YEAR} Pyrex Learning Quest. Built with React, Tailwind CSS, and FastAPI.
+            © {CURRENT_YEAR} Pyrex RPG Learning Platform. Built with React, FastAPI, and MongoDB.
           </div>
         </div>
       </footer>

@@ -5,11 +5,16 @@ import { RiveMascot } from './components/RiveMascot';
 import { SnakeCursor } from './components/SnakeCursor';
 import { AuthProvider } from './context/AuthContext';
 import { MascotProvider } from './context/MascotContext';
+import { AssessmentPage } from './pages/AssessmentPage';
 import { AuthPage } from './pages/AuthPage';
-import { BlogPage } from './pages/BlogPage';
+import { CharacterSelectPage } from './pages/CharacterSelectPage';
+import { CommunityPage } from './pages/CommunityPage';
 import { CurriculumPage } from './pages/CurriculumPage';
+import { EventsPage } from './pages/EventsPage';
+import { EvolutionPage } from './pages/EvolutionPage';
 import { LandingPage } from './pages/LandingPage';
 import { LessonPage } from './pages/LessonPage';
+import { LeaderboardPage } from './pages/LeaderboardPage';
 import { PracticePage } from './pages/PracticePage';
 
 function AppShell() {
@@ -24,9 +29,16 @@ function AppShell() {
       {!hideNavbar && <Navbar />}
       <Routes>
         <Route path="/" element={<LandingPage />} />
+        <Route path="/dashboard" element={<CurriculumPage />} />
         <Route path="/learn" element={<CurriculumPage />} />
+        <Route path="/character-select" element={<CharacterSelectPage />} />
+        <Route path="/assessment" element={<AssessmentPage />} />
+        <Route path="/evolution" element={<EvolutionPage />} />
+        <Route path="/leaderboard" element={<LeaderboardPage />} />
+        <Route path="/events" element={<EventsPage />} />
         <Route path="/practice" element={<PracticePage />} />
-        <Route path="/blog" element={<BlogPage />} />
+        <Route path="/community" element={<CommunityPage />} />
+        <Route path="/blog" element={<CommunityPage />} />
         <Route path="/lesson/:moduleId/:lessonId" element={<LessonPage />} />
         <Route path="/login" element={<AuthPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />

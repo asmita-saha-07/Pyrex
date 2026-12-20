@@ -58,6 +58,27 @@ def ensure_indexes(db: Database[dict[str, Any]]) -> None:
     )
     db["user_progress"].create_index([("user_id", ASCENDING)], name="idx_user_progress_user_id")
 
+    db["xp_transactions"].create_index([("user_id", ASCENDING)], name="idx_xp_tx_user_id")
+    db["xp_transactions"].create_index([("created_at", ASCENDING)], name="idx_xp_tx_created_at")
+
+    db["assessments"].create_index([("id", ASCENDING)], unique=True, name="uq_assessments_id")
+    db["assessments"].create_index([("user_id", ASCENDING)], name="idx_assessments_user_id")
+
+    db["events"].create_index([("id", ASCENDING)], unique=True, name="uq_events_id")
+    db["event_entries"].create_index(
+        [("event_id", ASCENDING), ("user_id", ASCENDING)],
+        unique=True,
+        name="uq_event_entries_event_user",
+    )
+
+    db["user_achievements"].create_index(
+        [("user_id", ASCENDING), ("achievement_id", ASCENDING)],
+        unique=True,
+        name="uq_user_achievements_user_ach",
+    )
+
+    db["community_posts"].create_index([("id", ASCENDING)], unique=True, name="uq_community_id")
+
 
 def connect_db() -> Database[dict[str, Any]]:
     """Initialize the MongoDB client, verify connectivity, and ensure indexes."""

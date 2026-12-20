@@ -1,18 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-
-interface MascotContextValue {
-  lookX: number; // -100 to 100
-  lookY: number; // -100 to 100
-  isCurious: boolean;
-  isSleepy: boolean;
-  celebrateSignal: number;
-  waveSignal: number;
-  setCurious: (val: boolean) => void;
-  triggerCelebrate: () => void;
-  triggerWave: () => void;
-}
-
-const MascotContext = createContext<MascotContextValue | undefined>(undefined);
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { MascotContext } from './useMascot';
 
 export function MascotProvider({ children }: { children: ReactNode }) {
   const [lookX, setLookX] = useState(0);
@@ -23,16 +10,20 @@ export function MascotProvider({ children }: { children: ReactNode }) {
   const [waveSignal, setWaveSignal] = useState(1); // Wave on initial page load
   const idleTimerRef = useRef<number | null>(null);
 
-  const resetIdle = useCallback(() => {
-    setIsSleepy(false);
+  const scheduleIdle = useCallback(() => {
     if (idleTimerRef.current) window.clearTimeout(idleTimerRef.current);
     idleTimerRef.current = window.setTimeout(() => {
       setIsSleepy(true);
     }, 5200);
   }, []);
 
+  const resetIdle = useCallback(() => {
+    setIsSleepy(false);
+    scheduleIdle();
+  }, [scheduleIdle]);
+
   useEffect(() => {
-    resetIdle();
+    scheduleIdle();
 
     const onPointerMove = (e: MouseEvent) => {
       const nx = ((e.clientX / Math.max(window.innerWidth, 1)) * 2 - 1) * 100;
@@ -56,7 +47,7 @@ export function MascotProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('mousedown', onActivity);
       window.removeEventListener('scroll', onActivity);
     };
-  }, [resetIdle]);
+  }, [resetIdle, scheduleIdle]);
 
   const setCurious = useCallback((val: boolean) => setIsCurious(val), []);
   const triggerCelebrate = useCallback(() => {
@@ -85,12 +76,4 @@ export function MascotProvider({ children }: { children: ReactNode }) {
       {children}
     </MascotContext.Provider>
   );
-}
-
-export function useMascot(): MascotContextValue {
-  const ctx = useContext(MascotContext);
-  if (!ctx) {
-    throw new Error('useMascot must be used inside MascotProvider');
-  }
-  return ctx;
 }

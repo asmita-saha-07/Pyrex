@@ -2,13 +2,12 @@ import { Eye, EyeOff, X } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { MascotSpeechBubble } from '../components/OwlMascot';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 import { ApiError } from '../services/api';
 
 export function AuthPage() {
-  const [searchParams] = useSearchParams();
-  const initialMode = searchParams.get('mode') === 'signup' ? 'signup' : 'login';
-  const [mode, setMode] = useState<'login' | 'signup'>(initialMode);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const mode: 'login' | 'signup' = searchParams.get('mode') === 'signup' ? 'signup' : 'login';
   const [email, setEmail] = useState('');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -17,14 +16,25 @@ export function AuthPage() {
   const [error, setError] = useState<string | null>(null);
   const [socialNotice, setSocialNotice] = useState<string | null>(null);
 
-  const { login, register, isAuthenticated } = useAuth();
+  const { login, register, isAuthenticated, user } = useAuth();
   const navigate = useNavigate();
 
+  const resolvePostAuthRoute = (u: { character_class: string | null; assessment_completed: boolean }) => {
+    if (!u.character_class) return '/character-select';
+    if (!u.assessment_completed) return '/assessment';
+    return '/dashboard';
+  };
+
   useEffect(() => {
-    if (isAuthenticated) {
-      navigate('/learn', { replace: true });
+    if (isAuthenticated && user) {
+      const target = !user.character_class
+        ? '/character-select'
+        : !user.assessment_completed
+          ? '/assessment'
+          : '/dashboard';
+      navigate(target, { replace: true });
     }
-  }, [isAuthenticated, navigate]);
+  }, [isAuthenticated, user, navigate]);
 
   const isSignUp = mode === 'signup';
 
@@ -35,12 +45,10 @@ export function AuthPage() {
     setSubmitting(true);
 
     try {
-      if (isSignUp) {
-        await register(email.trim(), username.trim(), password);
-      } else {
-        await login(email.trim(), password);
-      }
-      navigate('/learn');
+      const loggedInUser = isSignUp
+        ? await register(email.trim(), username.trim(), password)
+        : await login(email.trim(), password);
+      navigate(resolvePostAuthRoute(loggedInUser));
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.message);
@@ -67,7 +75,7 @@ export function AuthPage() {
         <button
           type="button"
           onClick={() => {
-            setMode(isSignUp ? 'login' : 'signup');
+            setSearchParams(isSignUp ? {} : { mode: 'signup' }, { replace: true });
             setError(null);
             setSocialNotice(null);
           }}
@@ -131,7 +139,7 @@ export function AuthPage() {
                 required
                 minLength={2}
                 maxLength={32}
-                pattern="^[a-zA-Z0-9_.\-]+$"
+                pattern="[a-zA-Z0-9_.-]+"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder="pip_the_owl"

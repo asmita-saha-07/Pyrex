@@ -112,6 +112,19 @@ export function PracticePage() {
             id="practice-editor"
             value={code}
             onChange={(e) => setCode(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Tab') {
+                e.preventDefault();
+                const textarea = e.currentTarget;
+                const start = textarea.selectionStart;
+                const end = textarea.selectionEnd;
+                const next = code.substring(0, start) + '    ' + code.substring(end);
+                setCode(next);
+                requestAnimationFrame(() => {
+                  textarea.selectionStart = textarea.selectionEnd = start + 4;
+                });
+              }
+            }}
             spellCheck={false}
             rows={10}
             className="font-code w-full bg-[#0B101E] p-5 text-sm leading-relaxed text-emerald-300 focus:outline-none"

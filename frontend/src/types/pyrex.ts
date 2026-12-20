@@ -1,3 +1,24 @@
+export interface AchievementItem {
+  id: string;
+  title: string;
+  description: string;
+  icon: string;
+  unlocked: boolean;
+  unlocked_at?: string | null;
+}
+
+export interface CosmeticItem {
+  id: string;
+  name: string;
+  slot: 'clothes' | 'gadget' | string;
+  rarity: string;
+  color: string;
+  description: string;
+  source: string;
+  unlocked: boolean;
+  equipped: boolean;
+}
+
 export interface User {
   id: number;
   email: string;
@@ -5,8 +26,21 @@ export interface User {
   xp: number;
   streak: number;
   avatar_color: string;
+  character_class: string | null;
+  skill_self_rating: string | null;
+  assessed_level: number;
+  assessment_completed: boolean;
+  character_level: number;
+  evolution_stage: number;
+  mascot_stage: number;
+  current_level_xp: number;
+  next_level_xp: number;
+  level_progress_pct: number;
   unlocked_modules: number[];
   completed_lesson_ids: number[];
+  unlocked_cosmetics: string[];
+  equipped_cosmetics: string[];
+  achievements: string[];
 }
 
 export interface AuthResponse {
@@ -15,12 +49,34 @@ export interface AuthResponse {
   user: User;
 }
 
+export interface CharacterStage {
+  stage: number;
+  name: string;
+  min_xp: number;
+  aura: string;
+  power_bonus: string;
+}
+
+export interface CharacterClassInfo {
+  id: string;
+  name: string;
+  title: string;
+  is_common: boolean;
+  personality: string;
+  description: string;
+  theme_color: string;
+  accent_color: string;
+  trait: string;
+  stages: CharacterStage[];
+}
+
 export interface Lesson {
   id: number;
   module_id: number;
   order_index: number;
   title: string;
   lesson_type: 'code' | 'quiz';
+  is_milestone: boolean;
   concept_intro: string;
   mascot_tip: string;
   prompt: string;
@@ -42,6 +98,7 @@ export interface ModuleItem {
   badge_title: string;
   theme_color: string;
   is_locked: boolean;
+  unlock_requirement: string;
   lessons: Lesson[];
 }
 
@@ -57,10 +114,185 @@ export interface LessonSubmitResponse {
   mascot_feedback: string;
   stdout: string;
   error: string | null;
+  leveled_up: boolean;
+  new_level: number | null;
+  evolved: boolean;
+  evolution_stage: number | null;
+  mascot_stage: number | null;
+  unlocked_next_module: number | null;
+  new_achievements: AchievementItem[];
 }
 
 export interface CodeRunResponse {
   success: boolean;
   stdout: string;
   error: string | null;
+}
+
+export interface AssessmentQuestion {
+  id: string;
+  difficulty: string;
+  topic: string;
+  prompt: string;
+  code_snippet: string;
+  choices: string[];
+  hint: string;
+}
+
+export interface AssessmentStartResponse {
+  assessment_id: number;
+  self_rating: 'new' | 'skilled' | 'master' | string;
+  time_limit_seconds: number;
+  min_answers_required: number;
+  questions: AssessmentQuestion[];
+}
+
+export interface AssessmentSubmitResponse {
+  assessment_id: number;
+  passed: boolean;
+  timed_out: boolean;
+  score: number;
+  total_questions: number;
+  answered_count: number;
+  accuracy_pct: number;
+  self_rating: string;
+  recommended_level: number;
+  proficiency_label: string;
+  xp_awarded: number;
+  mascot_message: string;
+  user: User;
+  new_achievements: AchievementItem[];
+}
+
+export interface MascotStageInfo {
+  stage: number;
+  name: string;
+  min_xp: number;
+  power_pct: number;
+  restored_ability: string;
+  story: string;
+  greeting: string;
+}
+
+export interface XPTransaction {
+  id: number;
+  amount: number;
+  source: string;
+  description: string;
+  created_at: string;
+}
+
+export interface DashboardResponse {
+  user: User;
+  character_info: CharacterClassInfo;
+  mascot_current: MascotStageInfo;
+  total_lessons: number;
+  completed_lessons_count: number;
+  overall_progress_pct: number;
+  next_lesson: Lesson | null;
+  recent_xp: XPTransaction[];
+  achievements: AchievementItem[];
+  rank_all_time: number | null;
+}
+
+export interface ProgressionResponse {
+  user: User;
+  character_info: CharacterClassInfo;
+  current_evolution_stage: number;
+  next_evolution_xp: number | null;
+  evolution_progress_pct: number;
+  mascot_current: MascotStageInfo;
+  mascot_stages: MascotStageInfo[];
+  cosmetics: CosmeticItem[];
+  achievements: AchievementItem[];
+  recent_xp: XPTransaction[];
+}
+
+export interface LeaderboardEntry {
+  rank: number;
+  user_id: number;
+  username: string;
+  character_class: string;
+  character_level: number;
+  evolution_stage: number;
+  xp: number;
+  streak: number;
+  avatar_color: string;
+  is_current_user: boolean;
+}
+
+export interface LeaderboardResponse {
+  period: 'all_time' | 'weekly' | string;
+  entries: LeaderboardEntry[];
+  current_user_rank: number | null;
+}
+
+export interface EventQuestion {
+  id: string;
+  prompt: string;
+  code_snippet: string;
+  choices: string[];
+  points: number;
+}
+
+export interface EventRanking {
+  rank: number;
+  user_id: number;
+  username: string;
+  character_class: string;
+  score: number;
+  correct_count: number;
+  total_questions: number;
+  time_taken_seconds: number;
+}
+
+export interface EventSummary {
+  id: number;
+  slug: string;
+  title: string;
+  category: string;
+  description: string;
+  difficulty: string;
+  time_limit_seconds: number;
+  question_count: number;
+  xp_reward: number;
+  reward_cosmetic: CosmeticItem | null;
+  theme_color: string;
+  status: string;
+  participant_count: number;
+  user_best_score: number | null;
+  user_rank: number | null;
+}
+
+export interface EventDetail extends EventSummary {
+  questions: EventQuestion[];
+  leaderboard: EventRanking[];
+}
+
+export interface EventSubmitResponse {
+  event_id: number;
+  score: number;
+  correct_count: number;
+  total_questions: number;
+  time_taken_seconds: number;
+  xp_awarded: number;
+  unlocked_cosmetic: CosmeticItem | null;
+  rank: number;
+  mascot_feedback: string;
+  user: User;
+  leaderboard: EventRanking[];
+  new_achievements: AchievementItem[];
+}
+
+export interface CommunityPost {
+  id: number;
+  user_id: number;
+  username: string;
+  character_class: string;
+  title: string;
+  body: string;
+  tag: string;
+  likes: number;
+  liked_by_me: boolean;
+  created_at: string;
 }

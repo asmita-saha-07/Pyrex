@@ -4,7 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { LessonWorkspace } from '../components/LessonModal';
 import { PixelHourglassLoader } from '../components/LottieWidgets';
 import { OwlMascot } from '../components/OwlMascot';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 import { ApiError, fetchModuleDetail } from '../services/api';
 import type { ModuleItem } from '../types/pyrex';
 
@@ -13,39 +13,54 @@ export function LessonPage() {
   const navigate = useNavigate();
   const { isAuthenticated } = useAuth();
   const [moduleData, setModuleData] = useState<ModuleItem | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const [unauthorized, setUnauthorized] = useState(false);
+  const [forbiddenMessage, setForbiddenMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const numericModuleId = Number(moduleId);
   const numericLessonId = Number(lessonId);
+  const isValidModuleId = Number.isInteger(numericModuleId) && numericModuleId > 0;
+  const requestKey = `${numericModuleId}-${isAuthenticated}`;
+  const loading = isValidModuleId && loadedKey !== requestKey;
 
   useEffect(() => {
-    let active = true;
-    setLoading(true);
-    setUnauthorized(false);
-    setError(null);
+    if (!isValidModuleId) return;
 
+    let active = true;
     fetchModuleDetail(numericModuleId)
       .then((data) => {
-        if (active) setModuleData(data);
+        if (!active) return;
+        setModuleData(data);
+        setUnauthorized(false);
+        setForbiddenMessage(null);
+        setError(null);
       })
       .catch((err) => {
         if (!active) return;
+        setModuleData(null);
         if (err instanceof ApiError && err.status === 401) {
           setUnauthorized(true);
+          setForbiddenMessage(null);
+          setError(null);
+        } else if (err instanceof ApiError && err.status === 403) {
+          setUnauthorized(false);
+          setForbiddenMessage(err.message);
+          setError(null);
         } else {
+          setUnauthorized(false);
+          setForbiddenMessage(null);
           setError(err instanceof Error ? err.message : 'Unable to load lesson.');
         }
       })
       .finally(() => {
-        if (active) setLoading(false);
+        if (active) setLoadedKey(requestKey);
       });
 
     return () => {
       active = false;
     };
-  }, [numericModuleId, isAuthenticated]);
+  }, [isValidModuleId, numericModuleId, requestKey]);
 
   if (loading) {
     return (
@@ -86,12 +101,43 @@ export function LessonPage() {
     );
   }
 
-  if (error || !moduleData) {
+  if (forbiddenMessage) {
+    return (
+      <div className="flex min-h-[80vh] items-center justify-center bg-[#0B101E] px-4">
+        <div className="max-w-md rounded-3xl border-2 border-[#FF9600]/50 bg-[#131F24] p-8 text-center shadow-2xl">
+          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border-2 border-[#FF9600]/40 bg-[#FF9600]/15 text-[#FF9600]">
+            <Lock className="h-6 w-6" />
+          </div>
+          <OwlMascot size={82} mood="thinking" className="mx-auto mb-4" />
+          <h1 className="font-silkscreen text-xl font-bold text-white">Prerequisite Required</h1>
+          <p className="mt-2 text-sm font-semibold text-slate-300">{forbiddenMessage}</p>
+          <div className="mt-6 flex flex-col gap-3">
+            <Link
+              to="/dashboard"
+              className="btn-3d rounded-2xl border-b-4 border-[#1899D6] bg-[#1CB0F6] px-5 py-3 text-sm font-black uppercase tracking-wider text-[#0B101E] active:border-b-0"
+            >
+              Return to Quest Map
+            </Link>
+            <Link
+              to="/assessment"
+              className="text-xs font-extrabold uppercase tracking-wider text-[#FF9600] hover:underline"
+            >
+              Or Test Out via Skill Assessment
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!isValidModuleId || error || !moduleData) {
     return (
       <div className="flex min-h-[75vh] items-center justify-center bg-[#0B101E] px-4">
         <div className="max-w-md rounded-3xl border-2 border-rose-500/40 bg-[#131F24] p-8 text-center">
           <p className="font-silkscreen text-lg text-white">Quest Not Found</p>
-          <p className="mt-2 text-sm text-slate-300">{error ?? 'Missing module data.'}</p>
+          <p className="mt-2 text-sm text-slate-300">
+            {!isValidModuleId ? 'Invalid chapter identifier.' : (error ?? 'Missing module data.')}
+          </p>
           <Link
             to="/learn"
             className="btn-3d mt-5 inline-block rounded-2xl border-b-4 border-[#1899D6] bg-[#1CB0F6] px-6 py-2.5 text-sm font-black uppercase text-[#0B101E]"

@@ -1,7 +1,7 @@
-import { useRive, useStateMachineInput } from '@rive-app/react-canvas';
+import { useRive } from '@rive-app/react-canvas';
 import { motion, useReducedMotion } from 'framer-motion';
 import { useEffect, useState } from 'react';
-import { useMascot } from '../context/MascotContext';
+import { useMascot } from '../context/useMascot';
 
 interface RiveRuntimeCanvasProps {
   src: string;
@@ -24,33 +24,30 @@ function RiveRuntimeCanvas({ src, size, onFallback }: RiveRuntimeCanvasProps) {
     onLoadError: onFallback,
   });
 
-  const lookXInput = useStateMachineInput(rive, stateMachineName, 'lookX');
-  const lookYInput = useStateMachineInput(rive, stateMachineName, 'lookY');
-  const hoverInput = useStateMachineInput(rive, stateMachineName, 'isHovering');
-  const sleepyInput = useStateMachineInput(rive, stateMachineName, 'isSleepy');
-  const waveInput = useStateMachineInput(rive, stateMachineName, 'wave');
-  const celebrateInput = useStateMachineInput(rive, stateMachineName, 'celebrate');
+  useEffect(() => {
+    const inputs = rive?.stateMachineInputs(stateMachineName);
+    if (!inputs) return;
+    for (const input of inputs) {
+      if (input.name === 'lookX') input.value = lookX;
+      else if (input.name === 'lookY') input.value = lookY;
+      else if (input.name === 'isHovering') input.value = isCurious;
+      else if (input.name === 'isSleepy') input.value = isSleepy;
+    }
+  }, [rive, stateMachineName, lookX, lookY, isCurious, isSleepy]);
 
   useEffect(() => {
-    if (lookXInput) lookXInput.value = lookX;
-    if (lookYInput) lookYInput.value = lookY;
-  }, [lookX, lookY, lookXInput, lookYInput]);
+    if (waveSignal <= 0) return;
+    const waveInput = rive?.stateMachineInputs(stateMachineName)?.find((i) => i.name === 'wave');
+    waveInput?.fire();
+  }, [rive, stateMachineName, waveSignal]);
 
   useEffect(() => {
-    if (hoverInput) hoverInput.value = isCurious;
-  }, [isCurious, hoverInput]);
-
-  useEffect(() => {
-    if (sleepyInput) sleepyInput.value = isSleepy;
-  }, [isSleepy, sleepyInput]);
-
-  useEffect(() => {
-    if (waveSignal > 0 && waveInput) waveInput.fire();
-  }, [waveSignal, waveInput]);
-
-  useEffect(() => {
-    if (celebrateSignal > 0 && celebrateInput) celebrateInput.fire();
-  }, [celebrateSignal, celebrateInput]);
+    if (celebrateSignal <= 0) return;
+    const celebrateInput = rive
+      ?.stateMachineInputs(stateMachineName)
+      ?.find((i) => i.name === 'celebrate');
+    celebrateInput?.fire();
+  }, [rive, stateMachineName, celebrateSignal]);
 
   return (
     <div style={{ width: size, height: size }}>
@@ -87,35 +84,40 @@ export function RiveMascot({
   const prefersReduced = useReducedMotion();
   const riveAssetUrl = import.meta.env.VITE_RIVE_MASCOT_URL as string | undefined;
   const [useFallback, setUseFallback] = useState(!riveAssetUrl);
-  const [isJumping, setIsJumping] = useState(false);
-  const [isWaving, setIsWaving] = useState(false);
+  const [clearedCelebrateSignal, setClearedCelebrateSignal] = useState(0);
+  const [clearedWaveSignal, setClearedWaveSignal] = useState(0);
   const [blink, setBlink] = useState(false);
+
+  const isWaving = !prefersReduced && waveSignal > clearedWaveSignal;
+  const isJumping = !prefersReduced && celebrateSignal > clearedCelebrateSignal;
 
   // Page-load / trigger wave
   useEffect(() => {
-    if (prefersReduced || waveSignal === 0) return;
-    setIsWaving(true);
-    const t = window.setTimeout(() => setIsWaving(false), 1400);
+    if (!isWaving) return;
+    const t = window.setTimeout(() => setClearedWaveSignal(waveSignal), 1400);
     return () => window.clearTimeout(t);
-  }, [waveSignal, prefersReduced]);
+  }, [isWaving, waveSignal]);
 
   // Celebratory jump trigger
   useEffect(() => {
-    if (prefersReduced || celebrateSignal === 0) return;
-    setIsJumping(true);
-    const t = window.setTimeout(() => setIsJumping(false), 700);
+    if (!isJumping) return;
+    const t = window.setTimeout(() => setClearedCelebrateSignal(celebrateSignal), 700);
     return () => window.clearTimeout(t);
-  }, [celebrateSignal, prefersReduced]);
+  }, [isJumping, celebrateSignal]);
 
   // Natural blinking & sleepy slow-blink loop
   useEffect(() => {
     if (prefersReduced) return;
     const intervalMs = isSleepy ? 2200 : 3800;
+    let blinkTimeout: number | null = null;
     const id = window.setInterval(() => {
       setBlink(true);
-      window.setTimeout(() => setBlink(false), isSleepy ? 500 : 140);
+      blinkTimeout = window.setTimeout(() => setBlink(false), isSleepy ? 500 : 140);
     }, intervalMs);
-    return () => window.clearInterval(id);
+    return () => {
+      window.clearInterval(id);
+      if (blinkTimeout !== null) window.clearTimeout(blinkTimeout);
+    };
   }, [isSleepy, prefersReduced]);
 
   const pupilOffsetX = prefersReduced ? 0 : (lookX / 100) * 3.2;

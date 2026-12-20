@@ -1,19 +1,33 @@
-import { Flame, LogOut, Terminal } from 'lucide-react';
+import { Flame, LogOut, Menu, X } from 'lucide-react';
+import { useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
+import { CharacterArt } from './CharacterArt';
 import { RetroCoinAnimation } from './LottieWidgets';
 import { RiveMascot } from './RiveMascot';
+
+const NAV_ITEMS = [
+  { to: '/dashboard', label: 'Quest' },
+  { to: '/evolution', label: 'Evolution', authOnly: true },
+  { to: '/practice', label: 'Practice' },
+  { to: '/leaderboard', label: 'Leaderboard' },
+  { to: '/events', label: 'Events' },
+  { to: '/community', label: 'Community' },
+];
 
 export function Navbar() {
   const { user, isAuthenticated, logout } = useAuth();
   const navigate = useNavigate();
+  const [mobileOpen, setMobileOpen] = useState(false);
 
   const navLinkClass = ({ isActive }: { isActive: boolean }) =>
-    `relative px-3.5 py-2 rounded-xl text-sm font-extrabold tracking-wide transition-colors ${
+    `relative px-3 py-2 rounded-xl text-xs font-extrabold uppercase tracking-wider transition-colors ${
       isActive
         ? 'text-[#FF9600] bg-[#1E293B]/80'
         : 'text-slate-300 hover:text-white hover:bg-[#1E293B]/50'
     }`;
+
+  const visibleLinks = NAV_ITEMS.filter((item) => !item.authOnly || isAuthenticated);
 
   return (
     <header className="sticky top-0 z-40 border-b-2 border-[#1E293B] bg-[#0B101E]/95 backdrop-blur-md">
@@ -31,63 +45,55 @@ export function Navbar() {
               Pyrex
             </span>
             <span className="hidden rounded-md border border-[#FF9600]/40 bg-[#FF9600]/15 px-1.5 py-0.5 font-pixel text-[9px] text-[#FF9600] sm:inline-block">
-              PY
+              RPG
             </span>
           </div>
         </Link>
 
         {/* Center Navigation Links */}
-        <nav aria-label="Primary navigation" className="hidden items-center gap-2 md:flex">
-          <NavLink to="/learn" className={navLinkClass}>
-            Learn
-          </NavLink>
-          <NavLink to="/practice" className={navLinkClass}>
-            Practice
-          </NavLink>
-          <NavLink to="/blog" className={navLinkClass}>
-            Blog
-          </NavLink>
+        <nav aria-label="Primary navigation" className="hidden items-center gap-1 lg:flex">
+          {visibleLinks.map((item) => (
+            <NavLink key={item.to} to={item.to} className={navLinkClass}>
+              {item.label}
+            </NavLink>
+          ))}
         </nav>
 
         {/* Right: Auth CTA or Authenticated Stats */}
-        <div className="flex items-center gap-2.5 sm:gap-3">
-          <Link
-            to="/learn"
-            className="flex items-center gap-1 rounded-xl border border-slate-700 bg-[#131F24] px-2.5 py-1.5 text-xs font-bold text-slate-200 md:hidden"
-          >
-            <Terminal className="h-3.5 w-3.5 text-[#1CB0F6]" />
-            Learn
-          </Link>
-
+        <div className="flex items-center gap-2 sm:gap-2.5">
           {isAuthenticated && user ? (
-            <div className="flex items-center gap-2 sm:gap-3">
+            <div className="flex items-center gap-2">
               <div
                 title="Daily Streak"
-                className="flex items-center gap-1.5 rounded-xl border-2 border-[#37464F] bg-[#131F24] px-2.5 py-1.5 text-xs font-extrabold text-[#FF9600]"
+                className="hidden items-center gap-1 rounded-xl border-2 border-[#37464F] bg-[#131F24] px-2.5 py-1.5 text-xs font-extrabold text-[#FF9600] sm:flex"
               >
                 <Flame className="h-4 w-4 fill-[#FF9600] text-[#FF9600]" />
                 <span>{user.streak}</span>
               </div>
 
-              <div
-                title="Total Experience Points"
-                className="flex items-center gap-1 rounded-xl border-2 border-[#37464F] bg-[#131F24] px-2.5 py-1 font-silkscreen text-xs font-bold text-[#1CB0F6]"
+              <Link
+                to="/evolution"
+                title="Total Experience Points & Evolution"
+                className="flex items-center gap-1 rounded-xl border-2 border-[#37464F] bg-[#131F24] px-2.5 py-1 font-silkscreen text-xs font-bold text-[#1CB0F6] hover:border-[#1CB0F6]"
               >
-                <RetroCoinAnimation size={22} />
+                <RetroCoinAnimation size={20} />
                 <span>{user.xp} XP</span>
-              </div>
+              </Link>
 
               <Link
-                to="/learn"
-                className="hidden items-center gap-2 rounded-xl border-2 border-[#37464F] bg-[#131F24] px-2.5 py-1 text-sm font-bold text-slate-100 hover:border-[#1CB0F6] sm:flex"
+                to="/evolution"
+                className="hidden items-center gap-2 rounded-xl border-2 border-[#37464F] bg-[#131F24] px-2 py-1 text-xs font-bold text-slate-100 hover:border-[#FF9600] sm:flex"
               >
-                <span
-                  className="flex h-6 w-6 items-center justify-center rounded-lg text-xs font-black uppercase text-[#0B101E]"
-                  style={{ backgroundColor: user.avatar_color || '#FF9600' }}
-                >
-                  {user.username.slice(0, 1)}
+                <CharacterArt
+                  characterClass={user.character_class}
+                  stage={user.evolution_stage}
+                  equippedCosmetics={user.equipped_cosmetics}
+                  size={26}
+                />
+                <span className="max-w-[84px] truncate">{user.username}</span>
+                <span className="rounded bg-[#FF9600]/20 px-1.5 py-0.5 font-pixel text-[8px] text-[#FF9600]">
+                  L{user.character_level}
                 </span>
-                <span className="max-w-[96px] truncate">{user.username}</span>
               </Link>
 
               <button
@@ -106,13 +112,45 @@ export function Navbar() {
           ) : (
             <Link
               to="/login"
-              className="btn-3d inline-flex items-center justify-center rounded-2xl border-b-4 border-[#CC7700] bg-[#FF9600] px-5 py-2 text-sm font-black uppercase tracking-wider text-[#0B101E] hover:brightness-105 active:border-b-0"
+              className="btn-3d inline-flex items-center justify-center rounded-2xl border-b-4 border-[#CC7700] bg-[#FF9600] px-4 py-2 text-xs font-black uppercase tracking-wider text-[#0B101E] hover:brightness-105 active:border-b-0"
             >
-              Login
+              Sign In
             </Link>
           )}
+
+          {/* Mobile Menu Toggle */}
+          <button
+            type="button"
+            onClick={() => setMobileOpen((o) => !o)}
+            aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
+            aria-expanded={mobileOpen}
+            className="rounded-xl border border-slate-700 bg-[#131F24] p-2 text-slate-300 hover:text-white lg:hidden"
+          >
+            {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+          </button>
         </div>
       </div>
+
+      {/* Mobile Navigation Drawer */}
+      {mobileOpen && (
+        <nav
+          aria-label="Mobile navigation"
+          className="border-t border-[#1E293B] bg-[#0E1628] px-4 py-3 lg:hidden"
+        >
+          <div className="grid grid-cols-2 gap-2">
+            {visibleLinks.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                onClick={() => setMobileOpen(false)}
+                className={navLinkClass}
+              >
+                {item.label}
+              </NavLink>
+            ))}
+          </div>
+        </nav>
+      )}
     </header>
   );
 }

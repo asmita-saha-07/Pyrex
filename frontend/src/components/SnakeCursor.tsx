@@ -39,6 +39,8 @@ export function SnakeCursor() {
   ]);
   const chompTimerRef = useRef<number | null>(null);
   const sparkleIdRef = useRef(0);
+  const isHoveringRef = useRef(false);
+  const isChompingRef = useRef(false);
 
   // Detect desktop fine pointer & reduced motion preference
   useEffect(() => {
@@ -64,9 +66,10 @@ export function SnakeCursor() {
   // Periodic blinking + tongue flicker
   useEffect(() => {
     if (!enabled) return;
+    let blinkTimeout: number | null = null;
     const blinkInterval = window.setInterval(() => {
       setIsBlinking(true);
-      window.setTimeout(() => setIsBlinking(false), 140);
+      blinkTimeout = window.setTimeout(() => setIsBlinking(false), 140);
     }, 3200);
     const tongueInterval = window.setInterval(() => {
       setTongueOut((prev) => !prev);
@@ -74,6 +77,7 @@ export function SnakeCursor() {
     return () => {
       window.clearInterval(blinkInterval);
       window.clearInterval(tongueInterval);
+      if (blinkTimeout !== null) window.clearTimeout(blinkTimeout);
     };
   }, [enabled]);
 
@@ -92,15 +96,22 @@ export function SnakeCursor() {
       const interactive = Boolean(
         target?.closest('a, button, input, textarea, select, [role="button"], [data-interactive]')
       );
-      setIsHovering(interactive);
+      if (isHoveringRef.current !== interactive) {
+        isHoveringRef.current = interactive;
+        setIsHovering(interactive);
+      }
     };
 
     const onMouseLeave = () => setVisible(false);
 
     const onMouseDown = (e: MouseEvent) => {
+      isChompingRef.current = true;
       setIsChomping(true);
       if (chompTimerRef.current) window.clearTimeout(chompTimerRef.current);
-      chompTimerRef.current = window.setTimeout(() => setIsChomping(false), 190);
+      chompTimerRef.current = window.setTimeout(() => {
+        isChompingRef.current = false;
+        setIsChomping(false);
+      }, 190);
 
       // Pixel sparkle particle burst
       const burst: SparkleParticle[] = Array.from({ length: 6 }, (_, i) => {
@@ -132,14 +143,16 @@ export function SnakeCursor() {
         pts[i].y += (pts[i - 1].y - pts[i].y) * 0.34;
       }
 
-      const wag = Math.sin(performance.now() * 0.014) * (isHovering ? 4 : 1.5);
+      const hovering = isHoveringRef.current;
+      const chomping = isChompingRef.current;
+      const wag = Math.sin(performance.now() * 0.014) * (hovering ? 4 : 1.5);
 
       if (headRef.current) {
         const dx = mousePos.current.x - pts[1].x;
         const dy = mousePos.current.y - pts[1].y;
         const angle = Math.abs(dx) + Math.abs(dy) > 0.5 ? Math.atan2(dy, dx) * (180 / Math.PI) : 0;
         const clampedAngle = Math.max(-22, Math.min(22, angle * 0.25));
-        headRef.current.style.transform = `translate3d(${pts[0].x - 10}px, ${pts[0].y - 10}px, 0) rotate(${clampedAngle}deg) scale(${isChomping ? 0.9 : isHovering ? 1.15 : 1})`;
+        headRef.current.style.transform = `translate3d(${pts[0].x - 10}px, ${pts[0].y - 10}px, 0) rotate(${clampedAngle}deg) scale(${chomping ? 0.9 : hovering ? 1.15 : 1})`;
       }
       if (seg1Ref.current) {
         seg1Ref.current.style.transform = `translate3d(${pts[1].x - 6}px, ${pts[1].y - 6 + wag * 0.35}px, 0)`;
@@ -166,7 +179,7 @@ export function SnakeCursor() {
       window.removeEventListener('mousedown', onMouseDown);
       if (chompTimerRef.current) window.clearTimeout(chompTimerRef.current);
     };
-  }, [enabled, isHovering, isChomping]);
+  }, [enabled]);
 
   if (!enabled || !visible) return null;
 

@@ -1,7 +1,7 @@
 import { useReducedMotion } from 'framer-motion';
 import { Bot, Gamepad2, Pause, Play, RotateCcw } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { useMascot } from '../context/MascotContext';
+import { useMascot } from '../context/useMascot';
 import { RetroCoinAnimation } from './LottieWidgets';
 
 interface Point {
@@ -144,7 +144,7 @@ export function SnakeHeroGame() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const snakeRef = useRef<Point[]>(createInitialSnake());
   const dirRef = useRef<Point>(DIRS.RIGHT);
-  const queuedDirRef = useRef<Point | null>(null);
+  const dirQueueRef = useRef<Point[]>([]);
   const foodRef = useRef<Point>({ x: 15, y: 7 });
   const gemColorIdxRef = useRef(0);
   const popupsRef = useRef<FloatingPopup[]>([]);
@@ -179,10 +179,13 @@ export function SnakeHeroGame() {
     const fresh = createInitialSnake();
     snakeRef.current = fresh;
     dirRef.current = DIRS.RIGHT;
-    queuedDirRef.current = null;
+    dirQueueRef.current = [];
     foodRef.current = randomFood(fresh);
     popupsRef.current = [];
     scoreRef.current = 0;
+    gameOverRef.current = false;
+    pausedRef.current = false;
+    modeRef.current = nextMode;
     setScore(0);
     setGameOver(false);
     setPaused(false);
@@ -192,12 +195,19 @@ export function SnakeHeroGame() {
   const steer = useCallback((nextDir: Point) => {
     if (gameOverRef.current) return;
     if (modeRef.current === 'attract') {
+      modeRef.current = 'player';
+      pausedRef.current = false;
       setMode('player');
       setPaused(false);
     }
-    const baseDir = queuedDirRef.current ?? dirRef.current;
-    if (!isOpposite(nextDir, baseDir)) {
-      queuedDirRef.current = nextDir;
+    const queue = dirQueueRef.current;
+    const lastPlanned = queue.length > 0 ? queue[queue.length - 1] : dirRef.current;
+    if (
+      queue.length < 2 &&
+      !isOpposite(nextDir, lastPlanned) &&
+      (nextDir.x !== lastPlanned.x || nextDir.y !== lastPlanned.y)
+    ) {
+      queue.push(nextDir);
     }
   }, []);
 
@@ -252,9 +262,8 @@ export function SnakeHeroGame() {
 
       if (modeRef.current === 'attract') {
         nextDir = chooseAiDirection(snake, foodRef.current, dirRef.current);
-      } else if (queuedDirRef.current) {
-        nextDir = queuedDirRef.current;
-        queuedDirRef.current = null;
+      } else if (dirQueueRef.current.length > 0) {
+        nextDir = dirQueueRef.current.shift()!;
       }
 
       dirRef.current = nextDir;
@@ -394,16 +403,22 @@ export function SnakeHeroGame() {
             ctx.fillStyle = isHead ? '#BEF264' : 'rgba(137, 226, 25, 0.35)';
             ctx.fillRect(px + 2, py + 2, 5, 4);
 
-            // Pixel eyes on snake head
+            // Pixel eyes on snake head oriented in travel direction
             if (isHead) {
               ctx.fillStyle = '#090F24';
               const d = dirRef.current;
-              if (d.x >= 0) {
+              if (d.x > 0) {
                 ctx.fillRect(px + size - 6, py + 4, 3, 3);
                 ctx.fillRect(px + size - 6, py + size - 7, 3, 3);
-              } else {
+              } else if (d.x < 0) {
                 ctx.fillRect(px + 3, py + 4, 3, 3);
                 ctx.fillRect(px + 3, py + size - 7, 3, 3);
+              } else if (d.y < 0) {
+                ctx.fillRect(px + 4, py + 3, 3, 3);
+                ctx.fillRect(px + size - 7, py + 3, 3, 3);
+              } else {
+                ctx.fillRect(px + 4, py + size - 6, 3, 3);
+                ctx.fillRect(px + size - 7, py + size - 6, 3, 3);
               }
             }
             ctx.restore();

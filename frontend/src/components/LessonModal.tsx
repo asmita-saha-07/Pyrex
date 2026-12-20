@@ -12,8 +12,8 @@ import {
 } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useAuth } from '../context/AuthContext';
-import { useMascot } from '../context/MascotContext';
+import { useAuth } from '../context/useAuth';
+import { useMascot } from '../context/useMascot';
 import { ApiError, runPythonCode, submitLesson } from '../services/api';
 import type { Lesson, LessonSubmitResponse } from '../types/pyrex';
 import { RetroCoinAnimation, SlitheringLoaderBar } from './LottieWidgets';
@@ -48,11 +48,21 @@ function attachDialogLightDismissFallback(dialog: HTMLDialogElement, onClose: ()
   };
 }
 
+let sharedAudioCtx: AudioContext | null = null;
+
 function playFeedbackTone(kind: 'success' | 'error') {
   try {
-    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     if (!AudioCtx) return;
-    const ctx = new AudioCtx();
+    if (!sharedAudioCtx || sharedAudioCtx.state === 'closed') {
+      sharedAudioCtx = new AudioCtx();
+    }
+    if (sharedAudioCtx.state === 'suspended') {
+      void sharedAudioCtx.resume();
+    }
+    const ctx = sharedAudioCtx;
     const osc = ctx.createOscillator();
     const gain = ctx.createGain();
     osc.connect(gain);
@@ -208,7 +218,7 @@ export function LessonWorkspace({
   onNextLesson,
   onExit,
 }: LessonWorkspaceProps) {
-  const { applyXpUpdate } = useAuth();
+  const { applyXpUpdate, refreshUser } = useAuth();
   const { triggerCelebrate } = useMascot();
   const [code, setCode] = useState(lesson.starter_code || '');
   const [selectedChoice, setSelectedChoice] = useState<number | null>(null);
@@ -257,6 +267,7 @@ export function LessonWorkspace({
         if (soundEnabled) playFeedbackTone('success');
         if (typeof res.total_xp === 'number') {
           applyXpUpdate(res.total_xp, lesson.id);
+          void refreshUser();
         }
         onCompleteSuccess?.();
       } else {
@@ -274,6 +285,13 @@ export function LessonWorkspace({
           mascot_feedback: err instanceof Error ? err.message : 'Could not verify answer.',
           stdout: '',
           error: null,
+          leveled_up: false,
+          new_level: null,
+          evolved: false,
+          evolution_stage: null,
+          mascot_stage: null,
+          unlocked_next_module: null,
+          new_achievements: [],
         });
       }
     } finally {
@@ -285,9 +303,11 @@ export function LessonWorkspace({
   useEffect(() => {
     if (lesson.lesson_type !== 'quiz' || submitResult?.correct) return;
     const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       const idx = Number(e.key) - 1;
       if (idx >= 0 && idx < lesson.choices.length) {
         setSelectedChoice(idx);
+        setSubmitResult(null);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -475,12 +495,13 @@ export function LessonWorkspace({
                   onKeyDown={(e) => {
                     if (e.key === 'Tab') {
                       e.preventDefault();
-                      const start = e.currentTarget.selectionStart;
-                      const end = e.currentTarget.selectionEnd;
+                      const textarea = e.currentTarget;
+                      const start = textarea.selectionStart;
+                      const end = textarea.selectionEnd;
                       const next = code.substring(0, start) + '    ' + code.substring(end);
                       setCode(next);
                       requestAnimationFrame(() => {
-                        e.currentTarget.selectionStart = e.currentTarget.selectionEnd = start + 4;
+                        textarea.selectionStart = textarea.selectionEnd = start + 4;
                       });
                     }
                   }}
@@ -543,6 +564,30 @@ export function LessonWorkspace({
                     <p className="text-sm font-semibold text-emerald-100">
                       {submitResult.mascot_feedback}
                     </p>
+                    {(submitResult.leveled_up ||
+                      submitResult.evolved ||
+                      submitResult.new_achievements.length > 0) && (
+                      <div className="mt-1.5 flex flex-wrap gap-1.5" aria-live="polite">
+                        {submitResult.leveled_up && submitResult.new_level && (
+                          <span className="rounded-lg border border-[#1CB0F6]/50 bg-[#1CB0F6]/20 px-2 py-0.5 text-[11px] font-black text-[#1CB0F6]">
+                            Level Up → Lv.{submitResult.new_level}!
+                          </span>
+                        )}
+                        {submitResult.evolved && submitResult.evolution_stage && (
+                          <span className="rounded-lg border border-[#FF9600]/50 bg-[#FF9600]/20 px-2 py-0.5 text-[11px] font-black text-[#FF9600]">
+                            Hero Evolved → Stage {submitResult.evolution_stage}!
+                          </span>
+                        )}
+                        {submitResult.new_achievements.map((a) => (
+                          <span
+                            key={a.id}
+                            className="rounded-lg border border-amber-400/50 bg-amber-500/20 px-2 py-0.5 text-[11px] font-black text-amber-200"
+                          >
+                            ★ {a.title}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </>
               ) : (

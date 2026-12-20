@@ -75,8 +75,9 @@ SAFE_BUILTINS = {
 code = sys.stdin.read()
 buf = io.StringIO()
 try:
+    namespace = {"__builtins__": SAFE_BUILTINS}
     with contextlib.redirect_stdout(buf):
-        exec(compile(code, "<pyrex>", "exec"), {"__builtins__": SAFE_BUILTINS}, {})
+        exec(compile(code, "<pyrex>", "exec"), namespace, namespace)
     print(json.dumps({"success": True, "stdout": buf.getvalue()[:4000], "error": None}))
 except Exception as exc:
     print(json.dumps({"success": False, "stdout": buf.getvalue()[:4000], "error": f"{type(exc).__name__}: {exc}"}))
@@ -120,9 +121,10 @@ def execute_python_safely(code: str, timeout_seconds: float = 2.0) -> ExecutionR
 
     try:
         proc = subprocess.run(
-            [sys.executable, "-I", "-c", _RUNNER_SCRIPT],
+            [sys.executable, "-I", "-X", "utf8", "-c", _RUNNER_SCRIPT],
             input=code,
             text=True,
+            encoding="utf-8",
             capture_output=True,
             timeout=timeout_seconds,
         )

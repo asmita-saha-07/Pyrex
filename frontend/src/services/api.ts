@@ -1,9 +1,19 @@
 import type {
+  AssessmentStartResponse,
+  AssessmentSubmitResponse,
   AuthResponse,
+  CharacterClassInfo,
   CodeRunResponse,
+  CommunityPost,
   CurriculumResponse,
+  DashboardResponse,
+  EventDetail,
+  EventSubmitResponse,
+  EventSummary,
+  LeaderboardResponse,
   LessonSubmitResponse,
   ModuleItem,
+  ProgressionResponse,
   User,
 } from '../types/pyrex';
 
@@ -72,6 +82,7 @@ async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   return response.json() as Promise<T>;
 }
 
+// Auth
 export function registerUser(payload: {
   email: string;
   username: string;
@@ -97,6 +108,53 @@ export function fetchMe(): Promise<User> {
   return request<User>('/api/auth/me');
 }
 
+// Characters & Cosmetics
+export function fetchCharacters(): Promise<CharacterClassInfo[]> {
+  return request<CharacterClassInfo[]>('/api/characters');
+}
+
+export function selectCharacterClass(characterClass: string): Promise<User> {
+  return request<User>('/api/profile/character', {
+    method: 'POST',
+    body: JSON.stringify({ character_class: characterClass }),
+  });
+}
+
+export function toggleCosmeticEquip(cosmeticId: string, equip: boolean): Promise<User> {
+  return request<User>('/api/profile/cosmetics', {
+    method: 'POST',
+    body: JSON.stringify({ cosmetic_id: cosmeticId, equip }),
+  });
+}
+
+// Skill Assessment
+export function startAssessment(selfRating: 'new' | 'skilled' | 'master'): Promise<AssessmentStartResponse> {
+  return request<AssessmentStartResponse>('/api/assessment/start', {
+    method: 'POST',
+    body: JSON.stringify({ self_rating: selfRating }),
+  });
+}
+
+export function submitAssessment(payload: {
+  assessment_id: number;
+  answers: Record<string, number>;
+}): Promise<AssessmentSubmitResponse> {
+  return request<AssessmentSubmitResponse>('/api/assessment/submit', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+// Dashboard & Progression
+export function fetchDashboard(): Promise<DashboardResponse> {
+  return request<DashboardResponse>('/api/dashboard');
+}
+
+export function fetchProgression(): Promise<ProgressionResponse> {
+  return request<ProgressionResponse>('/api/progression');
+}
+
+// Curriculum & Lessons
 export function fetchCurriculum(): Promise<CurriculumResponse> {
   return request<CurriculumResponse>('/api/curriculum');
 }
@@ -121,5 +179,52 @@ export function submitLesson(payload: {
   return request<LessonSubmitResponse>('/api/lessons/submit', {
     method: 'POST',
     body: JSON.stringify(payload),
+  });
+}
+
+// Leaderboard
+export function fetchLeaderboard(period: 'all_time' | 'weekly'): Promise<LeaderboardResponse> {
+  return request<LeaderboardResponse>(`/api/leaderboard?period=${period}`);
+}
+
+// Events & Competitions
+export function fetchEvents(): Promise<EventSummary[]> {
+  return request<EventSummary[]>('/api/events');
+}
+
+export function fetchEventDetail(eventId: number): Promise<EventDetail> {
+  return request<EventDetail>(`/api/events/${eventId}`);
+}
+
+export function submitEventEntry(
+  eventId: number,
+  payload: { answers: Record<string, number>; time_taken_seconds: number }
+): Promise<EventSubmitResponse> {
+  return request<EventSubmitResponse>(`/api/events/${eventId}/submit`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+// Community Guild
+export function fetchCommunityPosts(tag?: string): Promise<CommunityPost[]> {
+  const qs = tag && tag !== 'All' ? `?tag=${encodeURIComponent(tag)}` : '';
+  return request<CommunityPost[]>(`/api/community${qs}`);
+}
+
+export function createCommunityPost(payload: {
+  title: string;
+  body: string;
+  tag: string;
+}): Promise<CommunityPost> {
+  return request<CommunityPost>('/api/community', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function toggleLikeCommunityPost(postId: number): Promise<CommunityPost> {
+  return request<CommunityPost>(`/api/community/${postId}/like`, {
+    method: 'POST',
   });
 }

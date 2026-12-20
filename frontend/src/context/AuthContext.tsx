@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import {
   fetchMe,
   getStoredToken,
@@ -7,20 +7,7 @@ import {
   setStoredToken,
 } from '../services/api';
 import type { User } from '../types/pyrex';
-
-interface AuthContextValue {
-  user: User | null;
-  token: string | null;
-  isAuthenticated: boolean;
-  isLoading: boolean;
-  login: (email: string, password: string) => Promise<User>;
-  register: (email: string, username: string, password: string) => Promise<User>;
-  logout: () => void;
-  refreshUser: () => Promise<void>;
-  applyXpUpdate: (newTotalXp: number, completedLessonId?: number) => void;
-}
-
-const AuthContext = createContext<AuthContextValue | undefined>(undefined);
+import { AuthContext } from './useAuth';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
@@ -49,8 +36,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    void refreshUser();
-  }, [refreshUser]);
+    const activeToken = getStoredToken();
+    if (!activeToken) return;
+
+    let active = true;
+    fetchMe()
+      .then((profile) => {
+        if (!active) return;
+        setUser(profile);
+        setToken(activeToken);
+      })
+      .catch(() => {
+        if (!active) return;
+        setStoredToken(null);
+        setToken(null);
+        setUser(null);
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const login = useCallback(async (email: string, password: string) => {
     const res = await loginUser({ email, password });
@@ -72,6 +81,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStoredToken(null);
     setToken(null);
     setUser(null);
+  }, []);
+
+  const setUserProfile = useCallback((updated: User) => {
+    setUser(updated);
   }, []);
 
   const applyXpUpdate = useCallback((newTotalXp: number, completedLessonId?: number) => {
@@ -100,18 +113,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         register,
         logout,
         refreshUser,
+        setUserProfile,
         applyXpUpdate,
       }}
     >
       {children}
     </AuthContext.Provider>
   );
-}
-
-export function useAuth(): AuthContextValue {
-  const ctx = useContext(AuthContext);
-  if (!ctx) {
-    throw new Error('useAuth must be used inside AuthProvider');
-  }
-  return ctx;
 }
