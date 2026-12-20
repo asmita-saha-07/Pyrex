@@ -1,23 +1,35 @@
 import os
-import tempfile
+import uuid
+from pathlib import Path
 
 import pytest
+from dotenv import load_dotenv
 from fastapi.testclient import TestClient
 
-# Isolate test database before importing app
-_tmp_db = tempfile.NamedTemporaryFile(suffix=".db", delete=False)
-_tmp_db.close()
-os.environ["PYREX_DATABASE_URL"] = f"sqlite:///{_tmp_db.name}"
+# Load backend/.env and point tests at an isolated temporary MongoDB database
+load_dotenv(Path(__file__).resolve().parent / ".env", override=False)
+_TEST_DB_NAME = f"pyrex_test_{uuid.uuid4().hex[:8]}"
+os.environ["MONGODB_DB_NAME"] = _TEST_DB_NAME
 
+from database import close_db, connect_db, get_mongodb_uri  # noqa: E402
 from main import app  # noqa: E402
 
 
 @pytest.fixture(scope="module")
 def client():
+    try:
+        get_mongodb_uri()
+    except RuntimeError as exc:
+        pytest.fail(str(exc))
+
+    close_db()
     with TestClient(app) as test_client:
         yield test_client
-    if os.path.exists(_tmp_db.name):
-        os.unlink(_tmp_db.name)
+
+    # Clean up the isolated MongoDB test database after tests complete
+    db = connect_db()
+    db.client.drop_database(_TEST_DB_NAME)
+    close_db()
 
 
 def test_curriculum_guest_access(client: TestClient):
@@ -54,6 +66,16 @@ def test_auth_and_unlock_flow(client: TestClient):
     token = reg_data["access_token"]
     assert reg_data["user"]["username"] == "pip_owl"
     assert reg_data["user"]["xp"] == 50
+
+    dup_reg = client.post(
+        "/api/auth/register",
+        json={
+            "email": "pip@pyrex.dev",
+            "username": "pip_owl_2",
+            "password": "secretpassword123",
+        },
+    )
+    assert dup_reg.status_code == 409
 
     login = client.post(
         "/api/auth/login",
@@ -112,3 +134,18 @@ def test_lesson_submission_and_sandbox_safety(client: TestClient):
     assert res_auth.status_code == 200
     assert res_auth.json()["correct"] is True
     assert res_auth.json()["total_xp"] == 75
+
+    # Re-submitting an already completed lesson should not double-award XP
+    res_repeat = client.post(
+        "/api/lessons/submit",
+        headers={"Authorization": f"Bearer {token}"},
+        json={
+            "module_id": 1,
+            "lesson_id": 1,
+            "code": 'print("Hello, Pyrex!")',
+        },
+    )
+    assert res_repeat.status_code == 200
+    assert res_repeat.json()["correct"] is True
+    assert res_repeat.json()["xp_earned"] == 0
+    assert res_repeat.json()["total_xp"] == 75

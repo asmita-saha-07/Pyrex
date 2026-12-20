@@ -1,10 +1,12 @@
-import json
 import os
 from contextlib import asynccontextmanager
+from typing import Any
 
 from fastapi import Depends, FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy.orm import Session, selectinload
+from pymongo import ASCENDING, ReturnDocument
+from pymongo.database import Database
+from pymongo.errors import DuplicateKeyError
 
 from auth import (
     create_access_token,
@@ -13,8 +15,8 @@ from auth import (
     hash_password,
     verify_password,
 )
-from database import Base, SessionLocal, engine, get_db
-from models import Lesson, Module, User, UserProgress
+from database import close_db, connect_db, get_db, get_next_sequence
+from models import LessonDoc, ModuleDoc, UserDoc, UserProgressDoc
 from sandbox import execute_python_safely
 from schemas import (
     CodeRunRequest,
@@ -34,14 +36,13 @@ from seed import seed_curriculum
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    """Initialize SQLite schema and seed Python curriculum on startup."""
-    Base.metadata.create_all(bind=engine)
-    db = SessionLocal()
+    """Connect to MongoDB, ensure indexes, and seed Python curriculum on startup."""
+    db = connect_db()
+    seed_curriculum(db)
     try:
-        seed_curriculum(db)
+        yield
     finally:
-        db.close()
-    yield
+        close_db()
 
 
 app = FastAPI(
@@ -64,20 +65,24 @@ app.add_middleware(
 )
 
 
-def _completed_lesson_ids(db: Session, user: User | None) -> set[int]:
+def _completed_lesson_ids(
+    db: Database[dict[str, Any]], user: UserDoc | None
+) -> set[int]:
     if user is None:
         return set()
-    rows = (
-        db.query(UserProgress.lesson_id)
-        .filter(UserProgress.user_id == user.id, UserProgress.completed.is_(True))
-        .all()
+    cursor = db["user_progress"].find(
+        {"user_id": user.id, "completed": True},
+        {"_id": 0, "lesson_id": 1},
     )
-    return {row[0] for row in rows}
+    return {int(doc["lesson_id"]) for doc in cursor}
 
 
-def _build_user_out(db: Session, user: User) -> UserOut:
+def _build_user_out(db: Database[dict[str, Any]], user: UserDoc) -> UserOut:
     completed_ids = sorted(_completed_lesson_ids(db, user))
-    module_ids = [row[0] for row in db.query(Module.id).order_by(Module.order_index).all()]
+    module_ids = [
+        int(doc["id"])
+        for doc in db["modules"].find({}, {"_id": 0, "id": 1}).sort("order_index", ASCENDING)
+    ]
     return UserOut(
         id=user.id,
         email=user.email,
@@ -91,7 +96,7 @@ def _build_user_out(db: Session, user: User) -> UserOut:
 
 
 def _serialize_module(
-    module: Module, user: User | None, completed_ids: set[int]
+    module: ModuleDoc, user: UserDoc | None, completed_ids: set[int]
 ) -> ModuleOut:
     is_locked = module.order_index > 1 and user is None
     lessons_out = [
@@ -105,11 +110,11 @@ def _serialize_module(
             mascot_tip=lesson.mascot_tip,
             prompt=lesson.prompt,
             starter_code=lesson.starter_code if not is_locked else "",
-            choices=json.loads(lesson.choices or "[]") if not is_locked else [],
+            choices=list(lesson.choices) if not is_locked else [],
             xp_reward=lesson.xp_reward,
             is_completed=lesson.id in completed_ids,
         )
-        for lesson in sorted(module.lessons, key=lambda l: l.order_index)
+        for lesson in sorted(module.lessons, key=lambda item: item.order_index)
     ]
     return ModuleOut(
         id=module.id,
@@ -129,44 +134,56 @@ def _serialize_module(
 
 @app.get("/api/health")
 def health_check():
-    return {"status": "ok", "service": "pyrex-api"}
+    return {"status": "ok", "service": "pyrex-api", "database": "mongodb"}
 
 
 @app.post("/api/auth/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
-def register(payload: UserRegister, db: Session = Depends(get_db)):
+def register(
+    payload: UserRegister,
+    db: Database[dict[str, Any]] = Depends(get_db),
+):
     normalized_email = payload.email.lower().strip()
     normalized_username = payload.username.strip()
 
-    if db.query(User).filter(User.email == normalized_email).first():
+    if db["users"].find_one({"email": normalized_email}, {"_id": 1}):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="An account with this email already exists.",
         )
-    if db.query(User).filter(User.username == normalized_username).first():
+    if db["users"].find_one({"username": normalized_username}, {"_id": 1}):
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail="This username is already taken.",
         )
 
-    user = User(
+    user = UserDoc(
+        id=get_next_sequence(db, "users"),
         email=normalized_email,
         username=normalized_username,
         hashed_password=hash_password(payload.password),
         xp=50,  # Welcome bonus XP
         streak=1,
     )
-    db.add(user)
-    db.commit()
-    db.refresh(user)
+    try:
+        db["users"].insert_one(user.model_dump())
+    except DuplicateKeyError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="An account with this email or username already exists.",
+        ) from exc
 
     token = create_access_token(user.id, user.email)
     return TokenResponse(access_token=token, user=_build_user_out(db, user))
 
 
 @app.post("/api/auth/login", response_model=TokenResponse)
-def login(payload: UserLogin, db: Session = Depends(get_db)):
+def login(
+    payload: UserLogin,
+    db: Database[dict[str, Any]] = Depends(get_db),
+):
     normalized_email = payload.email.lower().strip()
-    user = db.query(User).filter(User.email == normalized_email).first()
+    doc = db["users"].find_one({"email": normalized_email})
+    user = UserDoc.model_validate(doc) if doc is not None else None
     if user is None or not verify_password(payload.password, user.hashed_password):
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -179,23 +196,21 @@ def login(payload: UserLogin, db: Session = Depends(get_db)):
 
 @app.get("/api/auth/me", response_model=UserOut)
 def get_me(
-    current_user: User = Depends(get_current_user),
-    db: Session = Depends(get_db),
+    current_user: UserDoc = Depends(get_current_user),
+    db: Database[dict[str, Any]] = Depends(get_db),
 ):
     return _build_user_out(db, current_user)
 
 
 @app.get("/api/curriculum", response_model=CurriculumOut)
 def get_curriculum(
-    user: User | None = Depends(get_optional_user),
-    db: Session = Depends(get_db),
+    user: UserDoc | None = Depends(get_optional_user),
+    db: Database[dict[str, Any]] = Depends(get_db),
 ):
-    modules = (
-        db.query(Module)
-        .options(selectinload(Module.lessons))
-        .order_by(Module.order_index)
-        .all()
-    )
+    modules = [
+        ModuleDoc.model_validate(doc)
+        for doc in db["modules"].find({}).sort("order_index", ASCENDING)
+    ]
     completed_ids = _completed_lesson_ids(db, user)
     serialized = [_serialize_module(m, user, completed_ids) for m in modules]
     total_xp = sum(m.xp_reward for m in modules)
@@ -205,8 +220,8 @@ def get_curriculum(
 @app.get("/api/curriculum/modules/{module_id}", response_model=ModuleOut)
 def get_module_detail(
     module_id: int,
-    user: User | None = Depends(get_optional_user),
-    db: Session = Depends(get_db),
+    user: UserDoc | None = Depends(get_optional_user),
+    db: Database[dict[str, Any]] = Depends(get_db),
 ):
     if module_id > 1 and user is None:
         raise HTTPException(
@@ -215,15 +230,11 @@ def get_module_detail(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    module = (
-        db.query(Module)
-        .options(selectinload(Module.lessons))
-        .filter(Module.id == module_id)
-        .first()
-    )
-    if module is None:
+    doc = db["modules"].find_one({"id": module_id})
+    if doc is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Module not found.")
 
+    module = ModuleDoc.model_validate(doc)
     if module.order_index > 1 and user is None:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -241,11 +252,24 @@ def run_code_snippet(payload: CodeRunRequest):
     return CodeRunResponse(success=result.success, stdout=result.stdout, error=result.error)
 
 
+def _find_embedded_lesson(
+    db: Database[dict[str, Any]], module_id: int, lesson_id: int
+) -> LessonDoc | None:
+    module_doc = db["modules"].find_one({"id": module_id})
+    if module_doc is None:
+        return None
+    module = ModuleDoc.model_validate(module_doc)
+    for lesson in module.lessons:
+        if lesson.id == lesson_id:
+            return lesson
+    return None
+
+
 @app.post("/api/lessons/submit", response_model=LessonSubmitResponse)
 def submit_lesson(
     payload: LessonSubmitRequest,
-    user: User | None = Depends(get_optional_user),
-    db: Session = Depends(get_db),
+    user: UserDoc | None = Depends(get_optional_user),
+    db: Database[dict[str, Any]] = Depends(get_db),
 ):
     if payload.module_id > 1 and user is None:
         raise HTTPException(
@@ -254,11 +278,7 @@ def submit_lesson(
             headers={"WWW-Authenticate": "Bearer"},
         )
 
-    lesson = (
-        db.query(Lesson)
-        .filter(Lesson.id == payload.lesson_id, Lesson.module_id == payload.module_id)
-        .first()
-    )
+    lesson = _find_embedded_lesson(db, payload.module_id, payload.lesson_id)
     if lesson is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Lesson not found.")
 
@@ -304,8 +324,7 @@ def submit_lesson(
                 error=error,
             )
 
-        expected_keywords: list[str] = json.loads(lesson.expected_keywords or "[]")
-        missing_kw = [kw for kw in expected_keywords if kw not in code]
+        missing_kw = [kw for kw in lesson.expected_keywords if kw not in code]
         actual_out = stdout.strip()
         expected_out = lesson.expected_output.strip()
 
@@ -328,26 +347,28 @@ def submit_lesson(
     xp_earned = 0
     if correct:
         if user is not None:
-            existing = (
-                db.query(UserProgress)
-                .filter(UserProgress.user_id == user.id, UserProgress.lesson_id == lesson.id)
-                .first()
+            progress = UserProgressDoc(
+                user_id=user.id,
+                lesson_id=lesson.id,
+                module_id=lesson.module_id,
+                completed=True,
+                xp_earned=lesson.xp_reward,
             )
-            if existing is None:
-                db.add(
-                    UserProgress(
-                        user_id=user.id,
-                        lesson_id=lesson.id,
-                        completed=True,
-                        xp_earned=lesson.xp_reward,
-                    )
+            try:
+                db["user_progress"].insert_one(progress.model_dump())
+            except DuplicateKeyError:
+                mascot_feedback = (
+                    "Already mastered—and still sharp! Keep advancing along the path."
                 )
-                user.xp += lesson.xp_reward
-                xp_earned = lesson.xp_reward
-                db.commit()
-                db.refresh(user)
             else:
-                mascot_feedback = "Already mastered—and still sharp! Keep advancing along the path."
+                updated_doc = db["users"].find_one_and_update(
+                    {"id": user.id},
+                    {"$inc": {"xp": lesson.xp_reward}},
+                    return_document=ReturnDocument.AFTER,
+                )
+                if updated_doc is not None:
+                    user = UserDoc.model_validate(updated_doc)
+                xp_earned = lesson.xp_reward
         else:
             xp_earned = lesson.xp_reward
             mascot_feedback += " Sign in to save this XP to your Pyrex profile!"

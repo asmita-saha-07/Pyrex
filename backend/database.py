@@ -1,25 +1,105 @@
 import os
-from collections.abc import Generator
+from pathlib import Path
+from typing import Any
 
-from sqlalchemy import create_engine
-from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
+import certifi
+from dotenv import load_dotenv
+from pymongo import ASCENDING, MongoClient, ReturnDocument
+from pymongo.database import Database
 
-DATABASE_URL = os.getenv("PYREX_DATABASE_URL", "sqlite:///./pyrex.db")
+# Load backend/.env without overriding already-set environment variables (e.g., pytest overrides)
+load_dotenv(Path(__file__).resolve().parent / ".env", override=False)
 
-connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
-
-engine = create_engine(DATABASE_URL, connect_args=connect_args)
-SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
-
-
-class Base(DeclarativeBase):
-    """Base declarative class for all SQLAlchemy ORM models."""
+_client: MongoClient[dict[str, Any]] | None = None
+_database: Database[dict[str, Any]] | None = None
 
 
-def get_db() -> Generator[Session, None, None]:
-    """Yield a scoped SQLAlchemy session and close it after request completion."""
-    db = SessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()
+def get_mongodb_uri() -> str:
+    uri = os.getenv("MONGODB_URI", "").strip()
+    if not uri or "<username>" in uri or "<password>" in uri or "<cluster>" in uri:
+        raise RuntimeError(
+            "MONGODB_URI is not configured. Set a valid MongoDB Atlas connection string "
+            "in backend/.env (see backend/.env.example)."
+        )
+    return uri
+
+
+def get_mongodb_db_name() -> str:
+    return os.getenv("MONGODB_DB_NAME", "pyrex").strip() or "pyrex"
+
+
+def _build_client(uri: str) -> MongoClient[dict[str, Any]]:
+    lower_uri = uri.lower()
+    client_kwargs: dict[str, Any] = {
+        "serverSelectionTimeoutMS": 10000,
+    }
+    if lower_uri.startswith("mongodb+srv://") or "tls=true" in lower_uri or "ssl=true" in lower_uri:
+        client_kwargs["tlsCAFile"] = certifi.where()
+    return MongoClient(uri, **client_kwargs)
+
+
+def ensure_indexes(db: Database[dict[str, Any]]) -> None:
+    """Ensure all required MongoDB indexes exist (idempotent)."""
+    db["users"].create_index([("id", ASCENDING)], unique=True, name="uq_users_id")
+    db["users"].create_index([("email", ASCENDING)], unique=True, name="uq_users_email")
+    db["users"].create_index([("username", ASCENDING)], unique=True, name="uq_users_username")
+
+    db["modules"].create_index([("id", ASCENDING)], unique=True, name="uq_modules_id")
+    db["modules"].create_index(
+        [("order_index", ASCENDING)], unique=True, name="uq_modules_order_index"
+    )
+    db["modules"].create_index([("slug", ASCENDING)], unique=True, name="uq_modules_slug")
+    db["modules"].create_index([("lessons.id", ASCENDING)], name="idx_modules_lessons_id")
+
+    db["user_progress"].create_index(
+        [("user_id", ASCENDING), ("lesson_id", ASCENDING)],
+        unique=True,
+        name="uq_user_progress_user_lesson",
+    )
+    db["user_progress"].create_index([("user_id", ASCENDING)], name="idx_user_progress_user_id")
+
+
+def connect_db() -> Database[dict[str, Any]]:
+    """Initialize the MongoDB client, verify connectivity, and ensure indexes."""
+    global _client, _database
+    if _database is not None:
+        return _database
+
+    uri = get_mongodb_uri()
+    db_name = get_mongodb_db_name()
+
+    client = _build_client(uri)
+    client.admin.command("ping")
+    db = client[db_name]
+    ensure_indexes(db)
+
+    _client = client
+    _database = db
+    return db
+
+
+def close_db() -> None:
+    """Close the active MongoDB client and reset cached handles."""
+    global _client, _database
+    if _client is not None:
+        _client.close()
+    _client = None
+    _database = None
+
+
+def get_db() -> Database[dict[str, Any]]:
+    """FastAPI dependency returning the active PyMongo Database instance."""
+    if _database is None:
+        return connect_db()
+    return _database
+
+
+def get_next_sequence(db: Database[dict[str, Any]], name: str) -> int:
+    """Atomically increment and return the next integer ID for a collection."""
+    doc = db["counters"].find_one_and_update(
+        {"_id": name},
+        {"$inc": {"seq": 1}},
+        upsert=True,
+        return_document=ReturnDocument.AFTER,
+    )
+    return int(doc["seq"])

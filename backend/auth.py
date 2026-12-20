@@ -1,14 +1,15 @@
 import os
 from datetime import datetime, timedelta, timezone
+from typing import Any
 
 import bcrypt
 import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from sqlalchemy.orm import Session
+from pymongo.database import Database
 
 from database import get_db
-from models import User
+from models import UserDoc
 
 SECRET_KEY = os.getenv("PYREX_SECRET_KEY", "pyrex-dev-secret-change-in-production-9f8e7d6c")
 ALGORITHM = "HS256"
@@ -36,8 +37,8 @@ def create_access_token(user_id: int, email: str) -> str:
 
 
 def _decode_user_from_credentials(
-    credentials: HTTPAuthorizationCredentials | None, db: Session
-) -> User | None:
+    credentials: HTTPAuthorizationCredentials | None, db: Database[dict[str, Any]]
+) -> UserDoc | None:
     if credentials is None or credentials.scheme.lower() != "bearer":
         return None
     try:
@@ -45,22 +46,26 @@ def _decode_user_from_credentials(
         user_id = int(payload.get("sub", ""))
     except (jwt.PyJWTError, ValueError):
         return None
-    return db.query(User).filter(User.id == user_id).first()
+
+    doc = db["users"].find_one({"id": user_id})
+    if doc is None:
+        return None
+    return UserDoc.model_validate(doc)
 
 
 def get_optional_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
-    db: Session = Depends(get_db),
-) -> User | None:
-    """Return the authenticated User if a valid Bearer token is present, else None."""
+    db: Database[dict[str, Any]] = Depends(get_db),
+) -> UserDoc | None:
+    """Return the authenticated UserDoc if a valid Bearer token is present, else None."""
     return _decode_user_from_credentials(credentials, db)
 
 
 def get_current_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
-    db: Session = Depends(get_db),
-) -> User:
-    """Require a valid Bearer JWT and return the authenticated User, else raise 401."""
+    db: Database[dict[str, Any]] = Depends(get_db),
+) -> UserDoc:
+    """Require a valid Bearer JWT and return the authenticated UserDoc, else raise 401."""
     user = _decode_user_from_credentials(credentials, db)
     if user is None:
         raise HTTPException(

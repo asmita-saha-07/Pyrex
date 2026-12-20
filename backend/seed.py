@@ -1,8 +1,8 @@
-import json
+from typing import Any
 
-from sqlalchemy.orm import Session
+from pymongo.database import Database
 
-from models import Lesson, Module
+from models import LessonDoc, ModuleDoc
 
 CURRICULUM_SEED = [
     {
@@ -289,15 +289,41 @@ CURRICULUM_SEED = [
 ]
 
 
-def seed_curriculum(db: Session) -> None:
-    """Seed the 4-chapter Python curriculum if modules table is empty."""
-    existing_count = db.query(Module).count()
-    if existing_count > 0:
+def seed_curriculum(db: Database[dict[str, Any]]) -> None:
+    """Seed the 4-chapter Python curriculum if the `modules` collection is empty."""
+    if db["modules"].count_documents({}) > 0:
         return
 
+    module_docs: list[dict[str, Any]] = []
+    next_lesson_id = 1
+
     for mod_data in CURRICULUM_SEED:
-        lessons_data = mod_data["lessons"]
-        module = Module(
+        module_id = int(mod_data["order_index"])
+        lessons: list[LessonDoc] = []
+
+        for lesson_data in mod_data["lessons"]:
+            lessons.append(
+                LessonDoc(
+                    id=next_lesson_id,
+                    module_id=module_id,
+                    order_index=lesson_data["order_index"],
+                    title=lesson_data["title"],
+                    lesson_type=lesson_data["lesson_type"],
+                    concept_intro=lesson_data["concept_intro"],
+                    mascot_tip=lesson_data["mascot_tip"],
+                    prompt=lesson_data["prompt"],
+                    starter_code=lesson_data["starter_code"],
+                    expected_output=lesson_data["expected_output"],
+                    expected_keywords=list(lesson_data["expected_keywords"]),
+                    choices=list(lesson_data["choices"]),
+                    correct_choice_index=lesson_data["correct_choice_index"],
+                    xp_reward=lesson_data["xp_reward"],
+                )
+            )
+            next_lesson_id += 1
+
+        module = ModuleDoc(
+            id=module_id,
             order_index=mod_data["order_index"],
             title=mod_data["title"],
             slug=mod_data["slug"],
@@ -307,26 +333,9 @@ def seed_curriculum(db: Session) -> None:
             xp_reward=mod_data["xp_reward"],
             badge_title=mod_data["badge_title"],
             theme_color=mod_data["theme_color"],
+            lessons=lessons,
         )
-        db.add(module)
-        db.flush()
+        module_docs.append(module.model_dump())
 
-        for lesson_data in lessons_data:
-            lesson = Lesson(
-                module_id=module.id,
-                order_index=lesson_data["order_index"],
-                title=lesson_data["title"],
-                lesson_type=lesson_data["lesson_type"],
-                concept_intro=lesson_data["concept_intro"],
-                mascot_tip=lesson_data["mascot_tip"],
-                prompt=lesson_data["prompt"],
-                starter_code=lesson_data["starter_code"],
-                expected_output=lesson_data["expected_output"],
-                expected_keywords=json.dumps(lesson_data["expected_keywords"]),
-                choices=json.dumps(lesson_data["choices"]),
-                correct_choice_index=lesson_data["correct_choice_index"],
-                xp_reward=lesson_data["xp_reward"],
-            )
-            db.add(lesson)
-
-    db.commit()
+    if module_docs:
+        db["modules"].insert_many(module_docs)
