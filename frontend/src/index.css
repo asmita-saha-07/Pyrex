@@ -100,4 +100,79 @@ dialog::backdrop {
   .animate-float-slow {
     animation: floatSlow 3.6s ease-in-out infinite;
   }
+
+  .roadmap-snake-float {
+    animation: floatSlow 3.2s ease-in-out infinite;
+  }
+
+  .roadmap-snake-tongue {
+    transform-origin: 24px 27px;
+    animation: tongueFlicker 2.4s ease-in-out infinite;
+  }
+
+  .roadmap-current-ring {
+    animation: roadmapRingPulse 2.1s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  }
+
+  .roadmap-pulse-badge {
+    animation: floatSlow 2s ease-in-out infinite;
+  }
+
+  .roadmap-trail-flow {
+    animation: trailDash 1.8s linear infinite;
+  }
+}
+
+@keyframes tongueFlicker {
+  0%,
+  72%,
+  100% {
+    opacity: 0.25;
+    transform: scaleX(0.7);
+  }
+  80%,
+  92% {
+    opacity: 1;
+    transform: scaleX(1.1);
+  }
+}
+
+@keyframes roadmapRingPulse {
+  0% {
+    transform: scale(0.96);
+    opacity: 0.85;
+  }
+  70% {
+    transform: scale(1.16);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.16);
+    opacity: 0;
+  }
+}
+
+@keyframes trailDash {
+  to {
+    stroke-dashoffset: -56;
+  }
+}
+
+/* Accessible hint popover positioning for locked roadmap nodes */
+@supports (position-area: block-start) {
+  [popover="hint"].roadmap-hint-popover {
+    inset: auto;
+    margin: 0;
+    position-area: block-start;
+    position-try-fallbacks: flip-block;
+  }
+}
+
+@supports not (position-area: block-start) {
+  [popover="hint"].roadmap-hint-popover {
+    position: fixed;
+    inset: auto 1rem 1rem 1rem;
+    margin: 0 auto;
+    width: fit-content;
+  }
 }
