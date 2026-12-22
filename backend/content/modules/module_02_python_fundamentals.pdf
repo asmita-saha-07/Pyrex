@@ -1,0 +1,335 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R 7 0 R 9 0 R 11 0 R 13 0 R 15 0 R 17 0 R 19 0 R 21 0 R] /Count 9 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Length 1152 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(MODULE 02) Tj
+T* (Python Fundamentals) Tj
+T* (Store, name, read and convert data: the building blocks of every Python program.) Tj
+T* (BEGINNER LEVEL | THEORY + PRACTICE | ESTIMATED TIME: 3-4 HOURS) Tj
+T* (This module covers the building blocks of every Python program: variables, data types, keywords and identifiers, input and output, and type conversion. By the end, learners can write small interactive programs that ask questions, remember the answers and respond. Completing Module 01 first is recommended.) Tj
+T* (LEVEL: Beginner) Tj
+T* () Tj
+T* (1 Learning Objectives) Tj
+T* (By the end of this module, learners should be able to:) Tj
+T* (- Create variables and assign values using the = operator.) Tj
+T* (- Choose clear, meaningful and valid variable names.) Tj
+T* (- Identify the basic data types: int, float, str and bool.) Tj
+T* (- Check the type of a value with type\(\).) Tj
+T* (- Recognise Python keywords and explain the rules for identifiers.) Tj
+T* (- Read user input with input\(\) and display results with print\(\).) Tj
+T* (- Convert between types using int\(\), float\(\), str\(\) and bool\(\).) Tj
+ET
+endstream
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 4 0 R >>
+endobj
+6 0 obj
+<< /Length 1257 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(PYTHON LEARNING WEBSITE / MODULE 02) Tj
+T* (2 Variables) Tj
+T* (A variable is a name that refers to a value stored in the computer's memory. Think of it as a labelled box: the label is the variable name and the box holds the value. You can look inside the box, or swap its contents, whenever you like.) Tj
+T* (variables.py) Tj
+T* (name = "Alex") Tj
+T* (age = 20) Tj
+T* (print\(name\)) Tj
+T* (print\(age\)) Tj
+T* (OUTPUT) Tj
+T* (Alex) Tj
+T* (20) Tj
+T* (- The = sign is the assignment operator. It means store, not equals as in maths.) Tj
+T* (- Python works out the value on the right first, then stores it under the name on the left.) Tj
+T* (- No special keyword is needed to create a variable. The first assignment creates it.) Tj
+T* (- Text goes in quotes. Numbers do not.) Tj
+T* (A variable keeps only its latest value. Assigning a new value replaces the old one. Variables can also be used in calculations:) Tj
+T* (reassign.py) Tj
+T* (score = 10) Tj
+T* (print\(score\)) Tj
+T* (score = 15) Tj
+T* (print\(score\)) Tj
+T* (total.py) Tj
+T* (price = 50) Tj
+T* (quantity = 3) Tj
+T* (total = price * quantity) Tj
+T* (print\(total\)) Tj
+T* (multiple.py) Tj
+T* (x, y, z = 1, 2, 3) Tj
+T* (a = b = 0) Tj
+T* (print\(x, y, z, a, b\)) Tj
+ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 6 0 R >>
+endobj
+8 0 obj
+<< /Length 956 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(PYTHON LEARNING WEBSITE / MODULE 02) Tj
+T* (3 Data Types) Tj
+T* (Every value in Python has a data type. The type tells Python what kind of data it is and what you can do with it. These four types appear in almost every program:) Tj
+T* (- int: Whole numbers, positive or negative \(7, -3, 0\).) Tj
+T* (- float: Numbers with a decimal point \(3.14, -0.5, 2.0\).) Tj
+T* (- str: Text \(a string\) written inside quotes \("Hi", 'Python'\).) Tj
+T* (- bool: A Boolean: only True or False, with a capital first letter.) Tj
+T* (- Python is dynamically typed: you never declare a type, Python works it out from the value.) Tj
+T* (- Bonus type: None means no value. Its type is NoneType.) Tj
+T* (numbers_vs_text.py) Tj
+T* (print\(5 + 3\)) Tj
+T* (print\("5" + "3"\)) Tj
+T* (OUTPUT) Tj
+T* (8) Tj
+T* (53) Tj
+T* (The first line adds two numbers. The second joins two pieces of text, so "5" + "3" becomes "53". Quotes change everything.) Tj
+ET
+endstream
+endobj
+9 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 8 0 R >>
+endobj
+10 0 obj
+<< /Length 943 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(PYTHON LEARNING WEBSITE / MODULE 02) Tj
+T* (4 Keywords and Identifiers) Tj
+T* (An identifier is any name you create: a variable name, and later function and class names. A keyword is a word Python has already reserved for its own use.) Tj
+T* (Rules for identifiers:) Tj
+T* (- Can contain letters \(a to z, A to Z\), digits \(0 to 9\) and underscores \(_\).) Tj
+T* (- Must start with a letter or an underscore, never a digit.) Tj
+T* (- Cannot contain spaces or special characters such as $, -, @, #.) Tj
+T* (- Is case-sensitive: age, Age and AGE are three different names.) Tj
+T* (- Cannot be a Python keyword \(such as class, for, while, if, def, return, True, False, None\).) Tj
+T* (- Use snake_case for variable names \(student_name\) and capitals for constants \(MAX_SCORE\).) Tj
+T* (case.py) Tj
+T* (age = 10) Tj
+T* (Age = 20) Tj
+T* (print\(age\)) Tj
+T* (print\(Age\)) Tj
+T* (OUTPUT) Tj
+T* (10) Tj
+T* (20) Tj
+ET
+endstream
+endobj
+11 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 10 0 R >>
+endobj
+12 0 obj
+<< /Length 1102 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(PYTHON LEARNING WEBSITE / MODULE 02) Tj
+T* (5 Input and Output) Tj
+T* (Programs become interesting when they can talk to the user. Output is what the program shows \(with print\(\)\); input is what the user types in \(with input\(\)\).) Tj
+T* (print_more.py) Tj
+T* (print\("Hello", "Python"\)) Tj
+T* (print\("a", "b", "c", sep="-"\)) Tj
+T* (print\("Loading", end="..."\)) Tj
+T* (print\("done"\)) Tj
+T* (OUTPUT) Tj
+T* (Hello Python) Tj
+T* (a-b-c) Tj
+T* (Loading...done) Tj
+T* (- Several values separated by commas are printed with a space between them.) Tj
+T* (- sep="-" changes the separator placed between values.) Tj
+T* (- end="..." changes what is printed at the end. The default is a new line.) Tj
+T* (- Inside text, \\n starts a new line.) Tj
+T* (- f-strings put the letter f before the opening quote, then write variable names inside curly braces {}.) Tj
+T* (- Even when the user types a number, input\(\) always returns a string \(str\).) Tj
+T* (fstring.py) Tj
+T* (name = "Alex") Tj
+T* (age = 20) Tj
+T* (print\(f"My name is {name} and I am {age} years old."\)) Tj
+ET
+endstream
+endobj
+13 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 12 0 R >>
+endobj
+14 0 obj
+<< /Length 1591 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(PYTHON LEARNING WEBSITE / MODULE 02) Tj
+T* (6 Type Conversion) Tj
+T* (Type conversion \(also called casting\) changes a value from one data type to another. Implicit conversion happens automatically when safe \(e.g., 5 + 2.0 gives 7.0\). Explicit conversion uses int\(\), float\(\), str\(\) or bool\(\).) Tj
+T* (- int\("25"\) gives 25. int\(3.9\) gives 3: it cuts off decimals, it does not round.) Tj
+T* (- float\("3.5"\) gives 3.5 and float\(7\) gives 7.0.) Tj
+T* (- str\(100\) gives "100", which can be joined to other text.) Tj
+T* (- Falsy values: 0, 0.0, "", None, and False turn into False with bool\(\); everything else is True.) Tj
+T* (- TypeError means mixing incompatible types \(like "5" + 3\); ValueError means valid type but unconvertible value \(like int\("abc"\)\).) Tj
+T* (convert.py) Tj
+T* (print\(int\("25"\) + 5\)) Tj
+T* (print\(float\("3.5"\) + 1\)) Tj
+T* (print\(str\(100\) + "%"\)) Tj
+T* (print\(int\(3.9\)\)) Tj
+T* (print\(float\(7\)\)) Tj
+T* (bool.py) Tj
+T* (print\(bool\(0\), bool\(""\), bool\("hi"\), bool\(42\)\)) Tj
+T* () Tj
+T* (7 Common Beginner Mistakes) Tj
+T* (- Keyword as a name: class = 5 raises SyntaxError. Fix: class_name = 5.) Tj
+T* (- Name starts with a digit: 2nd_place = 2 raises SyntaxError. Fix: second_place = 2.) Tj
+T* (- Wrong letter case: name = "Sam"; print\(Name\) raises NameError. Fix: match the case exactly.) Tj
+T* (- Input is text: age = input\(\); age + 1 raises TypeError. Fix: int\(input\(\)\).) Tj
+T* (- Not a number: int\("abc"\) raises ValueError. Fix: only convert text that looks like a number.) Tj
+ET
+endstream
+endobj
+15 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 14 0 R >>
+endobj
+16 0 obj
+<< /Length 1273 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(PYTHON LEARNING WEBSITE / MODULE 02) Tj
+T* (12 Knowledge Check: Multiple Choice Quiz) Tj
+T* (1 What does the = sign do in Python?) Tj
+T* (A Compares two values B Prints a value C Assigns a value to a variable D Adds two numbers) Tj
+T* (2 After x = 5 and then x = 8, what does print\(x\) show?) Tj
+T* (A 8 B 5 C 13 D Error) Tj
+T* (3 Which data type is the value 3.14?) Tj
+T* (A int B float C str D bool) Tj
+T* (4 What is the output of print\(type\("42"\)\)?) Tj
+T* (A <class 'int'> B <class 'float'> C <class 'bool'> D <class 'str'>) Tj
+T* (5 Which of these is a valid variable name?) Tj
+T* (A 2nd_score B total_score C my-score D class) Tj
+T* (6 Why is class = 5 not allowed?) Tj
+T* (A It is too short B It contains a number C It is a reserved keyword D It uses lowercase letters) Tj
+T* (7 What does input\(\) always return?) Tj
+T* (A An integer B A boolean C A float D A string) Tj
+T* (8 What is the output of print\("a", "b", sep="-"\)?) Tj
+T* (A a b B ab C a,b D a-b) Tj
+T* (9 What is the result of int\(3.9\)?) Tj
+T* (A 4 B 3.9 C Error D 3) Tj
+T* (10 Which line correctly reads a whole number from the user?) Tj
+T* (A age = input\(int\(\)\) B age = int\(input\("Age: "\)\) C age = input\("Age: "\) + 1 D age = str\(input\("Age: "\)\)) Tj
+ET
+endstream
+endobj
+17 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 16 0 R >>
+endobj
+18 0 obj
+<< /Length 1581 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(PYTHON LEARNING WEBSITE / MODULE 02) Tj
+T* (13 Backup Questions: Second Chance) Tj
+T* (Backup multiple choice) Tj
+T* (B1 In score = 10, what is score?) Tj
+T* (A A keyword B A variable C A string D A function) Tj
+T* (Hint: A variable is a named box that stores a value.) Tj
+T* (B2 What is printed by: lives = 3; lives = 2; print\(lives\)?) Tj
+T* (A 3 B 5 C 2 D Error) Tj
+T* (Hint: A variable keeps only its latest value.) Tj
+T* (B3 Which data type is True?) Tj
+T* (A str B int C float D bool) Tj
+T* (Hint: It has only two possible values.) Tj
+T* (B4 What type is the value "7.5" \(with quotes\)?) Tj
+T* (A float B str C int D bool) Tj
+T* (Hint: Quotes make a value text.) Tj
+T* (B5 Which name is not valid?) Tj
+T* (A _total B total2 C 9lives D my_age) Tj
+T* (Hint: Names cannot start with a digit.) Tj
+T* (B6 Which of these is a Python keyword?) Tj
+T* (A total B value C age D while) Tj
+T* (Hint: Look for a word Python already uses for its own syntax.) Tj
+T* (B7 In age = input\("Age: "\), what is the type of age?) Tj
+T* (A int B float C bool D str) Tj
+T* (Hint: input\(\) always gives text.) Tj
+T* (B8 What does print\("Hi", end="!"\) put at the end of the line?) Tj
+T* (A A new line B A space C An exclamation mark D Nothing) Tj
+T* (Hint: end replaces the default new line.) Tj
+T* (B9 What is float\(5\)?) Tj
+T* (A 5 B "5" C Error D 5.0) Tj
+T* (Hint: A float always has a decimal point.) Tj
+T* (B10 Which line causes an error?) Tj
+T* (A int\("12"\) B float\("2.5"\) C int\("hello"\) D str\(99\)) Tj
+T* (Hint: Can the text be read as a number?) Tj
+ET
+endstream
+endobj
+19 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 18 0 R >>
+endobj
+20 0 obj
+<< /Length 1312 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(PYTHON LEARNING WEBSITE / MODULE 02) Tj
+T* (16 Answer Keys and Solutions) Tj
+T* (Quiz answer key) Tj
+T* (Q1 C Q2 A Q3 B Q4 D Q5 B Q6 C Q7 D Q8 D Q9 D Q10 B) Tj
+T* (Backup answer key) Tj
+T* (B1 B B2 C B3 D B4 B B5 C B6 D B7 D B8 C B9 D B10 C) Tj
+T* () Tj
+T* (17 Key Terms) Tj
+T* (Variable: A name that refers to a stored value.) Tj
+T* (Assignment: Storing a value in a variable with =.) Tj
+T* (Data type: The kind of value, such as int, float, str or bool.) Tj
+T* (Integer \(int\): A whole number.) Tj
+T* (Float: A number with a decimal point.) Tj
+T* (String \(str\): Text written inside quotes.) Tj
+T* (Boolean \(bool\): A value that is True or False.) Tj
+T* (type\(\): A function that reports the type of a value.) Tj
+T* (Keyword: A reserved word with special meaning in Python.) Tj
+T* (Identifier: A name you create, such as a variable name.) Tj
+T* (snake_case: Lowercase words joined by underscores.) Tj
+T* (input\(\): A function that reads text typed by the user.) Tj
+T* (f-string: Text with variables inside curly braces.) Tj
+T* (Type conversion: Changing a value from one type to another.) Tj
+T* (Implicit conversion: Automatic conversion done by Python.) Tj
+T* (Explicit conversion: Conversion you request with int\(\), str\(\), etc.) Tj
+T* () Tj
+T* (Module 02 Complete) Tj
+ET
+endstream
+endobj
+21 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 20 0 R >>
+endobj
+xref
+0 22
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000169 00000 n 
+0000000239 00000 n 
+0000001443 00000 n 
+0000001569 00000 n 
+0000002878 00000 n 
+0000003004 00000 n 
+0000004011 00000 n 
+0000004137 00000 n 
+0000005132 00000 n 
+0000005260 00000 n 
+0000006415 00000 n 
+0000006543 00000 n 
+0000008187 00000 n 
+0000008315 00000 n 
+0000009641 00000 n 
+0000009769 00000 n 
+0000011403 00000 n 
+0000011531 00000 n 
+0000012896 00000 n 
+trailer
+<< /Size 22 /Root 1 0 R >>
+startxref
+13024
+%%EOF

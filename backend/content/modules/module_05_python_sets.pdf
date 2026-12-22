@@ -1,0 +1,281 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R 7 0 R 9 0 R 11 0 R 13 0 R 15 0 R 17 0 R 19 0 R] /Count 8 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Length 1173 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(MODULE 05) Tj
+T* (Python Sets) Tj
+T* (Store unique values and compare groups: add, remove, combine and compare collections with set operations.) Tj
+T* (BEGINNER LEVEL | THEORY + PRACTICE | ESTIMATED TIME: 3-4 HOURS) Tj
+T* (This module introduces the Python set: an unordered collection of unique values. Learners create sets, remove duplicates, add and remove elements, and use union, intersection, difference and symmetric difference to compare groups of data. They also check subsets, supersets and disjoint sets.) Tj
+T* (LEVEL: Beginner) Tj
+T* () Tj
+T* (1 Learning Objectives) Tj
+T* (By the end of this module, learners should be able to:) Tj
+T* (- Explain what a set is and how it differs from a list.) Tj
+T* (- Create sets with {} and set\(\), including an empty set.) Tj
+T* (- Remove duplicate values from a list by converting it to a set.) Tj
+T* (- Add and remove elements with add\(\), remove\(\) and discard\(\).) Tj
+T* (- Find the union, intersection, difference and symmetric difference of two sets.) Tj
+T* (- Check subsets, supersets and disjoint sets.) Tj
+T* (- Solve real-world problems by choosing the right set operation.) Tj
+ET
+endstream
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 4 0 R >>
+endobj
+6 0 obj
+<< /Length 888 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(PYTHON LEARNING WEBSITE / MODULE 05) Tj
+T* (2 What Is a Set?) Tj
+T* (A set is an unordered collection of unique elements written with curly braces {}. Repeated values are dropped automatically.) Tj
+T* (- Sets are unordered: elements have no position, so my_set[0] does not work \(raises TypeError\).) Tj
+T* (- Elements must be unchangeable \(hashable\) types such as numbers or strings; a list cannot be placed inside a set.) Tj
+T* (- len\(s\) counts elements; x in s checks membership very quickly.) Tj
+T* (- The empty set trap: empty curly braces {} create an empty dictionary, NOT a set. Use set\(\) to create an empty set.) Tj
+T* (unique.py) Tj
+T* (numbers = {1, 2, 2, 3, 3, 3}) Tj
+T* (print\(len\(numbers\)\)) Tj
+T* (membership.py) Tj
+T* (fruits = {"apple", "banana", "cherry"}) Tj
+T* (print\("apple" in fruits\)) Tj
+T* (print\("grape" in fruits\)) Tj
+ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 6 0 R >>
+endobj
+8 0 obj
+<< /Length 871 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(PYTHON LEARNING WEBSITE / MODULE 05) Tj
+T* (3 Changing Sets) Tj
+T* (Convert a list to a set with set\(numbers\) to remove duplicates quickly. Set methods change a set in place:) Tj
+T* (- s.add\(x\): Adds one element. Adding a duplicate changes nothing.) Tj
+T* (- s.update\(items\): Adds many elements at once from a list, set, or other iterable.) Tj
+T* (- s.remove\(x\): Removes an element; raises KeyError if the item is missing.) Tj
+T* (- s.discard\(x\): Removes an element if present; does nothing and raises no error if missing.) Tj
+T* (- s.pop\(\): Removes and returns an arbitrary element; errors on an empty set.) Tj
+T* (- s.clear\(\): Removes every element.) Tj
+T* (discard.py) Tj
+T* (numbers = {1, 2, 3}) Tj
+T* (numbers.add\(3\)) Tj
+T* (numbers.update\([4, 5]\)) Tj
+T* (numbers.discard\(10\)) Tj
+T* (print\(sorted\(numbers\)\)) Tj
+ET
+endstream
+endobj
+9 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 8 0 R >>
+endobj
+10 0 obj
+<< /Length 908 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(PYTHON LEARNING WEBSITE / MODULE 05) Tj
+T* (4 Set Operations) Tj
+T* (Sets shine when comparing groups using four mathematical operations \(which create a new set without changing A or B\):) Tj
+T* (- Union \(A | B or A.union\(B\)\): Everything in either set.) Tj
+T* (- Intersection \(A & B or A.intersection\(B\)\): Only elements shared by both sets.) Tj
+T* (- Difference \(A - B or A.difference\(B\)\): Elements in A but not in B \(order matters: A - B != B - A\).) Tj
+T* (- Symmetric difference \(A ^ B or A.symmetric_difference\(B\)\): Elements in one set or the other, but not both.) Tj
+T* (- Use sorted\(result\) to display a set in a predictable sorted list order.) Tj
+T* (problem_4.py) Tj
+T* (A = {1, 2, 3, 4}) Tj
+T* (B = {3, 4, 5, 6}) Tj
+T* (print\(sorted\(A | B\)\)) Tj
+T* (print\(sorted\(A & B\)\)) Tj
+T* (print\(sorted\(A - B\)\)) Tj
+T* (print\(sorted\(A ^ B\)\)) Tj
+ET
+endstream
+endobj
+11 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 10 0 R >>
+endobj
+12 0 obj
+<< /Length 1204 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(PYTHON LEARNING WEBSITE / MODULE 05) Tj
+T* (5 Comparing Sets) Tj
+T* (Compare relationships between two sets to get a True or False result:) Tj
+T* (- Subset \(A <= B or A.issubset\(B\)\): True if every element of A is also in B.) Tj
+T* (- Superset \(A >= B or A.issuperset\(B\)\): True if A contains every element of B.) Tj
+T* (- Disjoint \(A.isdisjoint\(B\)\): True if A and B have no common elements \(empty intersection\).) Tj
+T* (problem_8.py) Tj
+T* (A = {1, 2}) Tj
+T* (B = {1, 2, 3, 4}) Tj
+T* (print\(A.issubset\(B\)\)) Tj
+T* (print\(B.issuperset\(A\)\)) Tj
+T* (problem_10.py) Tj
+T* (A = {1, 2, 3}) Tj
+T* (B = {4, 5, 6}) Tj
+T* (print\(A.isdisjoint\(B\)\)) Tj
+T* () Tj
+T* (6 Common Beginner Mistakes) Tj
+T* (- Empty braces: empty = {}; empty.add\(1\) raises AttributeError because {} is a dict. Fix: empty = set\(\).) Tj
+T* (- Indexing a set: s[0] raises TypeError. Fix: loop with for item in s: or use a list.) Tj
+T* (- Removing a missing item: s.remove\(5\) raises KeyError. Fix: use s.discard\(5\) or check 5 in s first.) Tj
+T* (- A list inside a set: {[1, 2], 3} raises TypeError: unhashable type: 'list'.) Tj
+T* (- Mixing up | \(union\) and & \(intersection\).) Tj
+ET
+endstream
+endobj
+13 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 12 0 R >>
+endobj
+14 0 obj
+<< /Length 1342 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(PYTHON LEARNING WEBSITE / MODULE 05) Tj
+T* (11 Knowledge Check: Multiple Choice Quiz) Tj
+T* (1 Which describes a set?) Tj
+T* (A An ordered list that allows repeats B A collection of unique elements with no fixed order C A single number D Text written in quotes) Tj
+T* (2 How do you create an empty set?) Tj
+T* (A {} B [] C set\(\) D \(\)) Tj
+T* (3 What does set\([1, 1, 2, 2, 3]\) produce?) Tj
+T* (A {1, 2, 3} B {1, 1, 2, 2, 3} C [1, 2, 3] D An error) Tj
+T* (4 Which method removes an element without an error if it is missing?) Tj
+T* (A remove\(\) B pop\(\) C clear\(\) D discard\(\)) Tj
+T* (5 Which operator finds the union of two sets?) Tj
+T* (A - B | C & D ^) Tj
+T* (6 For A = {1, 2, 3, 4} and B = {3, 4, 5, 6}, what is A & B?) Tj
+T* (A {1, 2} B {5, 6} C {3, 4} D {1, 2, 3, 4, 5, 6}) Tj
+T* (7 For A = {1, 2, 3, 4} and B = {3, 4, 5, 6}, what is A - B?) Tj
+T* (A {1, 2} B {5, 6} C {3, 4} D {1, 2, 5, 6}) Tj
+T* (8 For A = {1, 2, 3, 4} and B = {3, 4, 5, 6}, what is A ^ B?) Tj
+T* (A {3, 4} B {1, 2} C {1, 2, 3, 4, 5, 6} D {1, 2, 5, 6}) Tj
+T* (9 Which call checks that every element of A is also in B?) Tj
+T* (A A.isdisjoint\(B\) B A.issubset\(B\) C A.issuperset\(B\) D A.union\(B\)) Tj
+T* (10 For A = {1, 2, 3} and B = {4, 5, 6}, what does A.isdisjoint\(B\) return?) Tj
+T* (A False B None C True D An error) Tj
+ET
+endstream
+endobj
+15 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 14 0 R >>
+endobj
+16 0 obj
+<< /Length 1652 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(PYTHON LEARNING WEBSITE / MODULE 05) Tj
+T* (12 Backup Questions: Second Chance) Tj
+T* (Backup multiple choice) Tj
+T* (B1 Which of these is a set?) Tj
+T* (A [1, 2, 3] B \(1, 2, 3\) C {1, 2, 3} D "123") Tj
+T* (Hint: A set is written with curly braces around values.) Tj
+T* (B2 What is printed by print\({5, 5, 5}\)?) Tj
+T* (A {5, 5, 5} B {5} C 5 D [5]) Tj
+T* (Hint: Every element appears once.) Tj
+T* (B3 After s = {1, 2} and s.add\(3\), what is s?) Tj
+T* (A {1, 2} B {3} C {1, 2, 3, 3} D {1, 2, 3}) Tj
+T* (Hint: add\(\) puts one more element in.) Tj
+T* (B4 What does s.remove\(9\) do if 9 is not in s?) Tj
+T* (A Raises a KeyError B Does nothing C Adds 9 D Returns 0) Tj
+T* (Hint: remove\(\) complains about missing elements.) Tj
+T* (B5 Which operator keeps only the common elements?) Tj
+T* (A | B ^ C & D -) Tj
+T* (Hint: Think of "and": both sets must have it.) Tj
+T* (B6 What is {1, 2, 3} | {3, 4}?) Tj
+T* (A {1, 2, 3, 4} B {3} C {1, 2, 4} D {1, 2}) Tj
+T* (Hint: Union keeps everything, with no repeats.) Tj
+T* (B7 What is {1, 2, 3} - {3, 4}?) Tj
+T* (A {3} B {1, 2} C {1, 2, 3, 4} D {4}) Tj
+T* (Hint: Take away what the second set has.) Tj
+T* (B8 What is {1, 2, 3} ^ {3, 4}?) Tj
+T* (A {3} B {1, 2} C {1, 2, 3, 4} D {1, 2, 4}) Tj
+T* (Hint: Everything except the shared element 3.) Tj
+T* (B9 What does {1, 2}.issubset\({1, 2, 3}\) return?) Tj
+T* (A False B None C True D An error) Tj
+T* (Hint: Are all of 1 and 2 inside the bigger set?) Tj
+T* (B10 Which pair of sets is disjoint?) Tj
+T* (A {1, 2} and {2, 3} B {1, 2} and {3, 4} C {1, 2} and {1, 2} D {1, 2} and {2}) Tj
+T* (Hint: Disjoint sets share no elements at all.) Tj
+ET
+endstream
+endobj
+17 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 16 0 R >>
+endobj
+18 0 obj
+<< /Length 1350 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(PYTHON LEARNING WEBSITE / MODULE 05) Tj
+T* (15 Answer Keys and Solutions) Tj
+T* (Quiz answer key) Tj
+T* (Q1 B Q2 C Q3 A Q4 D Q5 B Q6 C Q7 A Q8 D Q9 B Q10 C) Tj
+T* (Backup answer key) Tj
+T* (B1 C B2 B B3 D B4 A B5 C B6 A B7 B B8 D B9 C B10 B) Tj
+T* () Tj
+T* (16 Key Terms) Tj
+T* (Set: An unordered collection of unique elements.) Tj
+T* (Element: One value inside a set.) Tj
+T* (Unique: Appearing only once. Sets drop repeats.) Tj
+T* (Unordered: Having no positions, so there is no s[0].) Tj
+T* (set\(\): Makes an empty set or turns a list into a set.) Tj
+T* (Membership test: Checking x in s for True or False.) Tj
+T* (add\(\): Puts one element into a set.) Tj
+T* (remove\(\): Removes an element; raises KeyError if missing.) Tj
+T* (discard\(\): Removes an element if present; no error if missing.) Tj
+T* (Union: Everything in either set: A | B.) Tj
+T* (Intersection: Only the elements in both sets: A & B.) Tj
+T* (Difference: In the first set but not the second: A - B.) Tj
+T* (Symmetric difference: In one set but not both: A ^ B.) Tj
+T* (Subset: A set whose elements are all in another set.) Tj
+T* (Superset: A set that contains every element of another set.) Tj
+T* (Disjoint: Having no elements in common.) Tj
+T* (sorted\(\): Returns a sorted list from any group of elements.) Tj
+T* () Tj
+T* (Module 05 Complete) Tj
+ET
+endstream
+endobj
+19 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 18 0 R >>
+endobj
+xref
+0 20
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000162 00000 n 
+0000000232 00000 n 
+0000001457 00000 n 
+0000001583 00000 n 
+0000002522 00000 n 
+0000002648 00000 n 
+0000003570 00000 n 
+0000003696 00000 n 
+0000004656 00000 n 
+0000004784 00000 n 
+0000006041 00000 n 
+0000006169 00000 n 
+0000007564 00000 n 
+0000007692 00000 n 
+0000009397 00000 n 
+0000009525 00000 n 
+0000010928 00000 n 
+trailer
+<< /Size 20 /Root 1 0 R >>
+startxref
+11056
+%%EOF

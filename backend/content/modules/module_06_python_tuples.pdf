@@ -1,0 +1,294 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R 7 0 R 9 0 R 11 0 R 13 0 R 15 0 R 17 0 R 19 0 R 21 0 R] /Count 9 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Length 1338 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(MODULE 06) Tj
+T* (Python Tuples) Tj
+T* (Store fixed groups of values: create, access, slice, unpack and combine ordered collections that cannot be changed.) Tj
+T* (BEGINNER LEVEL | THEORY + PRACTICE | ESTIMATED TIME: 3-4 HOURS) Tj
+T* (This module introduces the Python tuple: an ordered collection of values that cannot be changed after it is created. Learners create tuples, read items by index and slice, unpack values into variables, combine tuples with + and *, use count\(\), index\(\) and built-in functions, and understand immutability.) Tj
+T* (LEVEL: Beginner) Tj
+T* () Tj
+T* (1 Learning Objectives) Tj
+T* (By the end of this module, learners should be able to:) Tj
+T* (- Explain what a tuple is and how it differs from a list.) Tj
+T* (- Create tuples with \(\), with a single element \(10,\), and without parentheses.) Tj
+T* (- Access elements with positive and negative indexes, and extract parts with slicing.) Tj
+T* (- Explain immutability and "modify" a tuple by converting it to a list and back.) Tj
+T* (- Pack values into a tuple and unpack a tuple into separate variables.) Tj
+T* (- Loop through a tuple, test membership, concatenate \(+\) and repeat \(*\) tuples, and use nested tuples.) Tj
+T* (- Use count\(\), index\(\), len\(\), max\(\), min\(\), sum\(\) and sorted\(\) with tuples.) Tj
+ET
+endstream
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 4 0 R >>
+endobj
+6 0 obj
+<< /Length 759 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(PYTHON LEARNING WEBSITE / MODULE 06) Tj
+T* (2 What Is a Tuple?) Tj
+T* (A tuple is an ordered, immutable collection of elements written with round brackets \(\). Tuples allow repeats and mixed data types, and an empty tuple is written \(\).) Tj
+T* (- One-element tuple trap: parentheses alone do NOT make a tuple! \(10\) is an int; you MUST include a trailing comma: \(10,\).) Tj
+T* (- Tuple packing lets you create a tuple without parentheses: student = 101, "Rahul", 8.5.) Tj
+T* (- len\(t\) counts elements. Because tuples cannot change, they are ideal for fixed records and can be placed inside sets.) Tj
+T* (create_tuple.py) Tj
+T* (student = \(101, "Rahul", 8.5\)) Tj
+T* (print\(student\)) Tj
+T* (print\(len\(student\)\)) Tj
+ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 6 0 R >>
+endobj
+8 0 obj
+<< /Length 658 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(PYTHON LEARNING WEBSITE / MODULE 06) Tj
+T* (3 Accessing and Slicing) Tj
+T* (Tuple indexing starts at 0, and negative indexes count from the end \(-1 is the last item\). Slicing uses tuple[start:stop:step] where stop is excluded and always returns a new tuple.) Tj
+T* (problem_3.py) Tj
+T* (subjects = \("Python", "DBMS", "OS", "CN"\)) Tj
+T* (print\(subjects[0]\)) Tj
+T* (print\(subjects[-1]\)) Tj
+T* (problem_4.py) Tj
+T* (numbers = \(10, 20, 30, 40, 50, 60\)) Tj
+T* (print\(numbers[1:4]\)) Tj
+T* (print\(numbers[::-1]\)) Tj
+T* (- Index = one element. Slice = a new tuple. Asking for an out-of-range index raises IndexError.) Tj
+ET
+endstream
+endobj
+9 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 8 0 R >>
+endobj
+10 0 obj
+<< /Length 563 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(PYTHON LEARNING WEBSITE / MODULE 06) Tj
+T* (4 Tuples Are Immutable) Tj
+T* (Once a tuple is created, its existing elements cannot be modified, added, or removed. Assigning marks[0] = 80 raises TypeError, and calling t.append\(\) raises AttributeError.) Tj
+T* (To "modify" a tuple, convert it to a list with list\(t\), change the list, and freeze it back with tuple\(temp\).) Tj
+T* (problem_5.py) Tj
+T* (marks = \(75, 82, 91\)) Tj
+T* (temp = list\(marks\)) Tj
+T* (temp[0] = 80) Tj
+T* (marks = tuple\(temp\)) Tj
+T* (print\(marks\)) Tj
+ET
+endstream
+endobj
+11 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 10 0 R >>
+endobj
+12 0 obj
+<< /Length 617 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(PYTHON LEARNING WEBSITE / MODULE 06) Tj
+T* (5 Packing and Unpacking) Tj
+T* (Packing puts several values into one tuple \(student = 101, "Anita", 8.7\). Unpacking assigns tuple elements to separate variables in one step \(roll, name, cgpa = student\). The variable count must match or Python raises ValueError.) Tj
+T* (- Swapping two values needs no temporary variable: a, b = b, a.) Tj
+T* (problem_6.py) Tj
+T* (student = 101, "Anita", 8.7) Tj
+T* (roll, name, cgpa = student) Tj
+T* (print\(name\)) Tj
+T* (swap.py) Tj
+T* (a = 5) Tj
+T* (b = 9) Tj
+T* (a, b = b, a) Tj
+T* (print\(a, b\)) Tj
+ET
+endstream
+endobj
+13 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 12 0 R >>
+endobj
+14 0 obj
+<< /Length 1529 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(PYTHON LEARNING WEBSITE / MODULE 06) Tj
+T* (6 Working with Tuples) Tj
+T* (Iterate over tuples with for, test membership with in / not in, concatenate with + \(both sides must be tuples, e.g. \(1, 2\) + \(3,\)\), and repeat with * \(\(1, 2\) * 3\). Nested tuples store structured rows accessed via students[1][1] or unpacked in a for loop.) Tj
+T* (problem_7.py) Tj
+T* (t1 = \(1, 2, 3\)) Tj
+T* (t2 = \(4, 5, 6\)) Tj
+T* (print\(t1 + t2\)) Tj
+T* (print\(\(1, 2\) * 3\)) Tj
+T* () Tj
+T* (7 Methods, Functions and Comparisons) Tj
+T* (Tuples have only two methods: t.count\(x\) \(returns 0 if missing\) and t.index\(x\) \(returns first index; raises ValueError if missing\).) Tj
+T* (Built-in functions len\(\), max\(\), min\(\), sum\(\), and sorted\(\) work on tuplesnote that sorted\(marks\) returns a list, so wrap in tuple\(sorted\(marks\)\) if you need a tuple.) Tj
+T* (problem_9.py) Tj
+T* (numbers = \(10, 20, 10, 30, 10, 40\)) Tj
+T* (print\(numbers.count\(10\)\)) Tj
+T* (print\(numbers.index\(30\)\)) Tj
+T* () Tj
+T* (8 Common Beginner Mistakes) Tj
+T* (- Forgetting the comma: single = \(10\) is an int. Fix: single = \(10,\).) Tj
+T* (- Changing an element: t[0] = 5 raises TypeError. Fix: convert via list\(t\), edit, then tuple\(...\).) Tj
+T* (- Using list methods: t.append\(4\) raises AttributeError. Fix: t = t + \(4,\).) Tj
+T* (- Wrong number of variables during unpacking raises ValueError.) Tj
+T* (- Joining a tuple with a non-tuple: \(1, 2\) + 3 raises TypeError. Fix: \(1, 2\) + \(3,\).) Tj
+ET
+endstream
+endobj
+15 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 14 0 R >>
+endobj
+16 0 obj
+<< /Length 1458 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(PYTHON LEARNING WEBSITE / MODULE 06) Tj
+T* (13 Knowledge Check: Multiple Choice Quiz) Tj
+T* (1 Which describes a tuple?) Tj
+T* (A An unordered collection of unique values B An ordered collection that cannot be changed after creation C A single number D Text written in quotes) Tj
+T* (2 How do you create a tuple with exactly one element, 10?) Tj
+T* (A \(10\) B [10] C \(10,\) D {10}) Tj
+T* (3 For t = \(10, 20, 30\), what does print\(t[-1]\) show?) Tj
+T* (A 10 B 20 C An error D 30) Tj
+T* (4 For t = \(1, 2, 3\), which statement raises a TypeError?) Tj
+T* (A t[0] = 5 B print\(t[0]\) C t.count\(1\) D len\(t\)) Tj
+T* (5 What is \(1, 2, 3\) + \(4, 5\)?) Tj
+T* (A \(5, 7, 3\) B \(1, 2, 3, 4, 5\) C \(1, 2, 3, \(4, 5\)\) D An error) Tj
+T* (6 For numbers = \(10, 20, 30, 40, 50, 60\), what is numbers[1:4]?) Tj
+T* (A \(10, 20, 30\) B \(20, 30, 40, 50\) C \(30, 40, 50\) D \(20, 30, 40\)) Tj
+T* (7 After roll, name, cgpa = \(101, "Rahul", 8.5\), what does print\(name\) show?) Tj
+T* (A 101 B 8.5 C Rahul D An error) Tj
+T* (8 Which method tells you how many times a value appears in a tuple?) Tj
+T* (A count\(\) B index\(\) C len\(\) D sum\(\)) Tj
+T* (9 What is \(1, 2\) * 3?) Tj
+T* (A \(3, 6\) B \(1, 2, 1, 2, 1, 2\) C \(1, 2, 3\) D An error) Tj
+T* (10 Which statement about tuples and lists is true?) Tj
+T* (A Tuples are mutable B Tuples cannot hold duplicates C Lists have fewer methods D Tuples have fewer methods than lists) Tj
+ET
+endstream
+endobj
+17 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 16 0 R >>
+endobj
+18 0 obj
+<< /Length 1519 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(PYTHON LEARNING WEBSITE / MODULE 06) Tj
+T* (14 Backup Questions: Second Chance) Tj
+T* (Backup multiple choice) Tj
+T* (B1 Which of these is a tuple?) Tj
+T* (A [1, 2, 3] B {1, 2, 3} C \(1, 2, 3\) D "123") Tj
+T* (Hint: A tuple is written with round brackets.) Tj
+T* (B2 What is the type of \(7,\)?) Tj
+T* (A int B tuple C list D str) Tj
+T* (Hint: Look for the comma.) Tj
+T* (B3 For s = \("a", "b", "c"\), what is s[1]?) Tj
+T* (A 'a' B 'c' C \('b',\) D 'b') Tj
+T* (Hint: Indexing starts from 0.) Tj
+T* (B4 For t = \(1, 2, 3\), which line is allowed?) Tj
+T* (A print\(t[0]\) B t[0] = 9 C t.append\(4\) D t.remove\(1\)) Tj
+T* (Hint: Reading is allowed; changing is not.) Tj
+T* (B5 What is \(1, 2\) + \(3,\)?) Tj
+T* (A \(4,\) B \(1, 2, \(3,\)\) C An error D \(1, 2, 3\)) Tj
+T* (Hint: + joins two tuples into one new tuple.) Tj
+T* (B6 What is \(5, 6, 7, 8\)[1:3]?) Tj
+T* (A \(5, 6, 7\) B \(5, 6\) C \(6, 7\) D \(6, 7, 8\)) Tj
+T* (Hint: The stop index is not included.) Tj
+T* (B7 After a, b = \(3, 4\), what is a + b?) Tj
+T* (A 7 B 34 C \(3, 4\) D An error) Tj
+T* (Hint: a is 3 and b is 4.) Tj
+T* (B8 What is \(4, 4, 5\).count\(4\)?) Tj
+T* (A 1 B 3 C 2 D 0) Tj
+T* (Hint: Count how many 4s there are.) Tj
+T* (B9 What is \(0,\) * 3?) Tj
+T* (A \(0,\) B \(0, 0, 0\) C \(3,\) D 0) Tj
+T* (Hint: * repeats the contents.) Tj
+T* (B10 Which collection suits the days of the week, which never change?) Tj
+T* (A List B Set C Tuple D Dictionary) Tj
+T* (Hint: Fixed data that should not change by accident.) Tj
+ET
+endstream
+endobj
+19 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 18 0 R >>
+endobj
+20 0 obj
+<< /Length 1269 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(PYTHON LEARNING WEBSITE / MODULE 06) Tj
+T* (17 Answer Keys and Solutions) Tj
+T* (Quiz answer key) Tj
+T* (Q1 B Q2 C Q3 D Q4 A Q5 B Q6 D Q7 C Q8 A Q9 B Q10 D) Tj
+T* (Backup answer key) Tj
+T* (B1 C B2 B B3 D B4 A B5 D B6 C B7 A B8 C B9 B B10 C) Tj
+T* () Tj
+T* (18 Key Terms) Tj
+T* (Tuple: An ordered, unchangeable collection of elements.) Tj
+T* (Element: One value inside a tuple.) Tj
+T* (Index: The position of an item, starting at 0.) Tj
+T* (Negative index: Counts from the end: -1 is the last element.) Tj
+T* (Slice: A new tuple taken with t[start:stop:step].) Tj
+T* (Immutable: Cannot be changed after creation.) Tj
+T* (Packing: Putting several values into one tuple.) Tj
+T* (Unpacking: Assigning tuple elements to separate variables.) Tj
+T* (Concatenation: Joining tuples with +.) Tj
+T* (Repetition: Repeating a tuple with *.) Tj
+T* (Nested tuple: A tuple that contains other tuples.) Tj
+T* (count\(\): Counts how many times a value occurs.) Tj
+T* (index\(\): Gives the first position of a value; ValueError if missing.) Tj
+T* (tuple\(\): Makes a tuple from a list or other group.) Tj
+T* (list\(\): Makes an editable list from a tuple.) Tj
+T* (Membership test: Checking x in t for True or False.) Tj
+T* () Tj
+T* (Module 06 Complete) Tj
+ET
+endstream
+endobj
+21 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 20 0 R >>
+endobj
+xref
+0 22
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000169 00000 n 
+0000000239 00000 n 
+0000001629 00000 n 
+0000001755 00000 n 
+0000002565 00000 n 
+0000002691 00000 n 
+0000003400 00000 n 
+0000003526 00000 n 
+0000004141 00000 n 
+0000004269 00000 n 
+0000004938 00000 n 
+0000005066 00000 n 
+0000006648 00000 n 
+0000006776 00000 n 
+0000008287 00000 n 
+0000008415 00000 n 
+0000009987 00000 n 
+0000010115 00000 n 
+0000011437 00000 n 
+trailer
+<< /Size 22 /Root 1 0 R >>
+startxref
+11565
+%%EOF

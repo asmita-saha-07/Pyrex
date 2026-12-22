@@ -1,0 +1,313 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R 7 0 R 9 0 R 11 0 R 13 0 R 15 0 R 17 0 R 19 0 R 21 0 R] /Count 9 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Length 1185 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(MODULE 04) Tj
+T* (Python Loops) Tj
+T* (Repeat, count, stop and skip: make Python do the same job again and again without writing it again.) Tj
+T* (BEGINNER LEVEL | THEORY + PRACTICE | ESTIMATED TIME: 3-4 HOURS) Tj
+T* (This module shows learners how to make Python repeat work for them: for loops, while loops, range\(\), break and continue, and nested loops. By the end, learners can write programs that count, add up numbers, repeat until a condition is met, skip or stop at the right moment, and print patterns.) Tj
+T* (LEVEL: Beginner) Tj
+T* () Tj
+T* (1 Learning Objectives) Tj
+T* (By the end of this module, learners should be able to:) Tj
+T* (- Explain what a loop is and why programs use loops.) Tj
+T* (- Write a for loop that goes through the characters of a string.) Tj
+T* (- Use range\(\) with one, two and three arguments.) Tj
+T* (- Write a while loop whose condition eventually becomes False.) Tj
+T* (- Use break to leave a loop and continue to skip a round.) Tj
+T* (- Build nested loops and work out how many times the inner body runs.) Tj
+T* (- Spot common loop mistakes: missing colon, wrong indentation, off-by-one and infinite loops.) Tj
+ET
+endstream
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 4 0 R >>
+endobj
+6 0 obj
+<< /Length 773 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(PYTHON LEARNING WEBSITE / MODULE 04) Tj
+T* (2 The for Loop) Tj
+T* (A loop repeats a block of code. A for loop goes through a sequence \(such as a string or list\) one item at a time and runs the indented loop body once for each item.) Tj
+T* (- for starts the loop, followed by a loop variable, in, the sequence, and a colon \(:\).) Tj
+T* (- The loop body is indented by 4 spaces. An unindented line runs once after the loop finishes.) Tj
+T* (- An accumulator variable \(starting at 0\) adds up values across each iteration.) Tj
+T* (for_string.py) Tj
+T* (for letter in "Python":) Tj
+T* (    print\(letter\)) Tj
+T* (digit_sum.py) Tj
+T* (total = 0) Tj
+T* (for digit in "1234":) Tj
+T* (    total = total + int\(digit\)) Tj
+T* (print\(total\)) Tj
+ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 6 0 R >>
+endobj
+8 0 obj
+<< /Length 994 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(PYTHON LEARNING WEBSITE / MODULE 04) Tj
+T* (3 range\(\)) Tj
+T* (range\(\) makes a sequence of whole numbers that a for loop can iterate through. It comes in three forms:) Tj
+T* (- range\(stop\): Start at 0, stop before stop. Example: range\(5\) produces 0 1 2 3 4.) Tj
+T* (- range\(start, stop\): Start at start, stop before stop. Example: range\(2, 6\) produces 2 3 4 5.) Tj
+T* (- range\(start, stop, step\): Jump by step each time. Example: range\(1, 10, 3\) produces 1 4 7.) Tj
+T* (- Negative step counts downwards: range\(10, 0, -2\) produces 10 8 6 4 2.) Tj
+T* (- The stop number is NEVER included. range\(\) only works with whole numbers \(integers\).) Tj
+T* (- When you only need to repeat without using the number, programmers often name the loop variable _.) Tj
+T* (range_two.py) Tj
+T* (for number in range\(1, 6\):) Tj
+T* (    print\(number, end=" "\)) Tj
+T* (times_table.py) Tj
+T* (for i in range\(1, 6\):) Tj
+T* (    print\(f"3 x {i} = {3 * i}"\)) Tj
+ET
+endstream
+endobj
+9 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 8 0 R >>
+endobj
+10 0 obj
+<< /Length 937 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(PYTHON LEARNING WEBSITE / MODULE 04) Tj
+T* (4 The while Loop) Tj
+T* (A while loop repeats as long as its condition is True, and stops the moment the condition becomes False. Use a while loop when you do not know in advance how many rounds are needed.) Tj
+T* (- Three parts of a safe while loop: 1\) Start a variable before the loop, 2\) Check it in the condition, 3\) Update it inside the body.) Tj
+T* (- If nothing inside the loop changes the condition, it becomes an infinite loop that never stops.) Tj
+T* (- total += number is a shortcut for total = total + number; x -= 1 means x = x - 1.) Tj
+T* (countdown.py) Tj
+T* (count = 3) Tj
+T* (while count > 0:) Tj
+T* (    print\(count\)) Tj
+T* (    count = count - 1) Tj
+T* (print\("Liftoff!"\)) Tj
+T* (while_sum.py) Tj
+T* (total = 0) Tj
+T* (number = 1) Tj
+T* (while number <= 5:) Tj
+T* (    total += number) Tj
+T* (    number += 1) Tj
+T* (print\(total\)) Tj
+ET
+endstream
+endobj
+11 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 10 0 R >>
+endobj
+12 0 obj
+<< /Length 774 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(PYTHON LEARNING WEBSITE / MODULE 04) Tj
+T* (5 break and continue) Tj
+T* (Python provides two keywords to control loops \(almost always used inside an if\):) Tj
+T* (- break: Leave the loop completely. Python jumps to the first line after the loop.) Tj
+T* (- continue: Skip the rest of this round. Python jumps back to the top and starts the next round.) Tj
+T* (- while True: creates a loop that runs until a break inside it stops execution.) Tj
+T* (break_demo.py) Tj
+T* (for number in range\(1, 10\):) Tj
+T* (    if number == 5:) Tj
+T* (        break) Tj
+T* (    print\(number, end=" "\)) Tj
+T* (continue_demo.py) Tj
+T* (for number in range\(1, 6\):) Tj
+T* (    if number == 3:) Tj
+T* (        continue) Tj
+T* (    print\(number, end=" "\)) Tj
+ET
+endstream
+endobj
+13 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 12 0 R >>
+endobj
+14 0 obj
+<< /Length 1239 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(PYTHON LEARNING WEBSITE / MODULE 04) Tj
+T* (6 Nested Loops) Tj
+T* (A nested loop is a loop inside another loop. For every single step of the outer loop, the inner loop runs all the way through. Total inner rounds = outer rounds x inner rounds.) Tj
+T* (- A break inside the inner loop only leaves the inner loop.) Tj
+T* (- An empty print\(\) at the outer level starts a new line after each row in a pattern or grid.) Tj
+T* (multiplication_grid.py) Tj
+T* (for row in range\(1, 4\):) Tj
+T* (    for col in range\(1, 4\):) Tj
+T* (        print\(row * col, end=" "\)) Tj
+T* (    print\(\)) Tj
+T* (triangle.py) Tj
+T* (for row in range\(1, 5\):) Tj
+T* (    for star in range\(row\):) Tj
+T* (        print\("*", end=""\)) Tj
+T* (    print\(\)) Tj
+T* () Tj
+T* (7 Common Beginner Mistakes) Tj
+T* (- Missing colon: for i in range\(3\) raises SyntaxError. Fix: for i in range\(3\):.) Tj
+T* (- Missing indentation: unindented body raises IndentationError. Fix: indent by 4 spaces.) Tj
+T* (- Off-by-one: range\(5\) counts 0 to 4. Fix: range\(1, 6\) for 1 to 5.) Tj
+T* (- Infinite loop: forgetting n = n - 1 inside while n > 0:.) Tj
+T* (- Looping over a number: for i in 5: raises TypeError. Fix: for i in range\(5\):.) Tj
+ET
+endstream
+endobj
+15 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 14 0 R >>
+endobj
+16 0 obj
+<< /Length 1433 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(PYTHON LEARNING WEBSITE / MODULE 04) Tj
+T* (12 Knowledge Check: Multiple Choice Quiz) Tj
+T* (1 What does a loop do?) Tj
+T* (A Stops the program B Repeats a block of code C Stores a value in memory D Reads text from the user) Tj
+T* (2 How many times does the body of for letter in "Hi": run?) Tj
+T* (A 2 B 1 C 3 D 0) Tj
+T* (3 Which numbers does range\(3\) produce?) Tj
+T* (A 1 2 3 B 0 1 2 3 C 0 1 2 D 3) Tj
+T* (4 Which numbers does range\(2, 7\) produce?) Tj
+T* (A 2 3 4 5 6 7 B 3 4 5 6 7 C 2 3 4 5 D 2 3 4 5 6) Tj
+T* (5 Which line produces 10 8 6 4 2?) Tj
+T* (A range\(10, 2, -2\) B range\(10, 0, -2\) C range\(2, 10, 2\) D range\(10, 2\)) Tj
+T* (6 A while loop stops when...) Tj
+T* (A the condition becomes True B it has run once C the condition becomes False D it reaches the last line of the file) Tj
+T* (7 What happens when this code runs: n = 1; while n < 3: print\(n\)?) Tj
+T* (A It prints 1 and 2 B It prints 3 C It causes an error D It prints 1 forever) Tj
+T* (8 What does break do?) Tj
+T* (A Leaves the loop immediately B Skips to the next round C Restarts the loop D Ends the whole program) Tj
+T* (9 What does continue do?) Tj
+T* (A Leaves the loop immediately B Skips the rest of this round and starts the next C Stops the program D Repeats the same round again) Tj
+T* (10 How many times is "x" printed in: for a in range\(3\): for b in range\(2\): print\("x"\)?) Tj
+T* (A 3 B 2 C 5 D 6) Tj
+ET
+endstream
+endobj
+17 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 16 0 R >>
+endobj
+18 0 obj
+<< /Length 1730 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(PYTHON LEARNING WEBSITE / MODULE 04) Tj
+T* (13 Backup Questions: Second Chance) Tj
+T* (Backup multiple choice) Tj
+T* (B1 Which is the correct first line of a for loop?) Tj
+T* (A for i in range\(3\) B for i in range\(3\): C for \(i in range\(3\)\) D loop i in range\(3\):) Tj
+T* (Hint: Every loop header ends with a colon.) Tj
+T* (B2 How many lines does for letter in "cat": print\(letter\) print?) Tj
+T* (A 1 B 2 C 3 D 4) Tj
+T* (Hint: One round for each character.) Tj
+T* (B3 What is the last number produced by range\(6\)?) Tj
+T* (A 6 B 7 C 4 D 5) Tj
+T* (Hint: The stop number is not included.) Tj
+T* (B4 How many numbers does range\(1, 4\) produce?) Tj
+T* (A 3 B 4 C 2 D 1) Tj
+T* (Hint: List them: 1, 2, 3 and then it stops.) Tj
+T* (B5 Which numbers does range\(0, 10, 5\) produce?) Tj
+T* (A 0 5 10 B 5 10 C 0 5 D 0 10) Tj
+T* (Hint: Start at 0, add 5 each time, and stop before 10.) Tj
+T* (B6 What is printed by: n = 2; while n > 0: print\(n\); n = n - 1?) Tj
+T* (A 2 1 B 2 1 0 C 1 0 D 0) Tj
+T* (Hint: The loop stops as soon as n is no longer bigger than 0.) Tj
+T* (B7 A while loop keeps running while its condition is...) Tj
+T* (A False B True C empty D a number) Tj
+T* (Hint: The condition is a question with a True or False answer.) Tj
+T* (B8 Which keyword leaves a loop completely?) Tj
+T* (A skip B stop C continue D break) Tj
+T* (Hint: Think of breaking out of the loop.) Tj
+T* (B9 Which keyword jumps straight to the next round?) Tj
+T* (A next B continue C break D pass) Tj
+T* (Hint: It lets the loop carry on.) Tj
+T* (B10 An outer loop runs 2 times and the inner loop runs 5 times. How many inner rounds happen in total?) Tj
+T* (A 7 B 3 C 10 D 25) Tj
+T* (Hint: Multiply outer by inner.) Tj
+ET
+endstream
+endobj
+19 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 18 0 R >>
+endobj
+20 0 obj
+<< /Length 1512 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(PYTHON LEARNING WEBSITE / MODULE 04) Tj
+T* (16 Answer Keys and Solutions) Tj
+T* (Quiz answer key) Tj
+T* (Q1 B Q2 A Q3 C Q4 D Q5 B Q6 C Q7 D Q8 A Q9 B Q10 D) Tj
+T* (Backup answer key) Tj
+T* (B1 B B2 C B3 D B4 A B5 C B6 A B7 B B8 D B9 B B10 C) Tj
+T* () Tj
+T* (17 Key Terms) Tj
+T* (Loop: Code that repeats a block of statements.) Tj
+T* (Iteration: One round of a loop.) Tj
+T* (for loop: A loop that goes through a sequence item by item.) Tj
+T* (while loop: A loop that repeats while a condition is True.) Tj
+T* (Loop variable: The name that holds the current item, such as letter.) Tj
+T* (Sequence: An ordered set of items, such as a string or a list.) Tj
+T* (range\(\): A function that makes a sequence of whole numbers.) Tj
+T* (Start, stop, step: Where range\(\) begins, where it ends \(not included\), and how big each jump is.) Tj
+T* (Condition: A test that is True or False, such as count > 0.) Tj
+T* (Loop body: The indented lines that run on every round.) Tj
+T* (Indentation: The spaces at the start of a line that show which block it belongs to.) Tj
+T* (Infinite loop: A loop whose condition never becomes False.) Tj
+T* (break: A keyword that leaves the loop immediately.) Tj
+T* (continue: A keyword that skips to the next round.) Tj
+T* (Nested loop: A loop placed inside another loop.) Tj
+T* (Accumulator: A variable that builds up a total, such as total += n.) Tj
+T* (Counter: A variable that counts how many times something happens.) Tj
+T* () Tj
+T* (Module 04 Complete) Tj
+ET
+endstream
+endobj
+21 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 20 0 R >>
+endobj
+xref
+0 22
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000169 00000 n 
+0000000239 00000 n 
+0000001476 00000 n 
+0000001602 00000 n 
+0000002426 00000 n 
+0000002552 00000 n 
+0000003597 00000 n 
+0000003723 00000 n 
+0000004712 00000 n 
+0000004840 00000 n 
+0000005666 00000 n 
+0000005794 00000 n 
+0000007086 00000 n 
+0000007214 00000 n 
+0000008700 00000 n 
+0000008828 00000 n 
+0000010611 00000 n 
+0000010739 00000 n 
+0000012304 00000 n 
+trailer
+<< /Size 22 /Root 1 0 R >>
+startxref
+12432
+%%EOF

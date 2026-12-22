@@ -1,0 +1,285 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R 7 0 R 9 0 R 11 0 R 13 0 R 15 0 R 17 0 R 19 0 R] /Count 8 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Length 1293 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(MODULE 03) Tj
+T* (Python Lists) Tj
+T* (Store ordered collections and work with them: index, slice, loop, change, copy and process data with list methods.) Tj
+T* (BEGINNER LEVEL | THEORY + PRACTICE | ESTIMATED TIME: 4-5 HOURS) Tj
+T* (This module introduces the Python list: an ordered, changeable collection of items. Learners create lists, read items with indexes and slices, loop through them, add, remove and update items, sort and summarise data, and learn the difference between an alias and a real copy.) Tj
+T* (LEVEL: Beginner) Tj
+T* () Tj
+T* (1 Learning Objectives) Tj
+T* (By the end of this module, learners should be able to:) Tj
+T* (- Explain what a list is and how it differs from a set.) Tj
+T* (- Create lists with [], list\(\) and list comprehension, including an empty list.) Tj
+T* (- Read items with positive and negative indexes and slice a range with list[start:end:step].) Tj
+T* (- Loop through a list with for, enumerate\(\) and while.) Tj
+T* (- Add, remove and update items with append\(\), extend\(\), insert\(\), remove\(\), pop\(\) and clear\(\).) Tj
+T* (- Organise and summarise data with sort\(\), reverse\(\), sorted\(\), max\(\), min\(\) and sum\(\).) Tj
+T* (- Explain aliasing and make a real copy with copy\(\), list\(\) or [:].) Tj
+ET
+endstream
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 4 0 R >>
+endobj
+6 0 obj
+<< /Length 875 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(PYTHON LEARNING WEBSITE / MODULE 03) Tj
+T* (2 What Is a List?) Tj
+T* (A list is an ordered, changeable \(mutable\) collection of items written with square brackets []. Lists keep order and repeats, can hold heterogeneous data types \(numbers, text, booleans, and nested lists\), and support len\(a\) and x in a membership tests.) Tj
+T* (create_list.py) Tj
+T* (numbers = [1, 2, 3, 4]) Tj
+T* (mixed = [10, "apple", True, 3.14]) Tj
+T* (nested = [[1, 2], ["a", "b"]]) Tj
+T* (print\(numbers\)) Tj
+T* (print\(nested[1][0]\)) Tj
+T* (- A list is ordered: every item has an index starting at 0, so a[0] is the first item.) Tj
+T* (- A list is mutable: you can change, add and remove items after the list is created.) Tj
+T* (- Repeats are kept: [1, 2, 2] keeps both 2s.) Tj
+T* (- Use two indexes to reach an inner item in a nested list: nested[1][0].) Tj
+ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 6 0 R >>
+endobj
+8 0 obj
+<< /Length 847 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(PYTHON LEARNING WEBSITE / MODULE 03) Tj
+T* (3 Accessing Lists) Tj
+T* (Every item sits at an index starting from 0 on the left. Negative indexes count from the right, so -1 is always the last item and -2 is the second from the end.) Tj
+T* (Slicing reads a range of items with list[start:end:step] and always creates a new list. The end index is not included, and a[::-1] reverses a list.) Tj
+T* (indexing.py) Tj
+T* (a = [10, 20, 30, 40, 50]) Tj
+T* (print\(a[0]\)) Tj
+T* (print\(a[-1]\)) Tj
+T* (print\(a[1:4]\)) Tj
+T* (print\(a[::-1]\)) Tj
+T* (- The first index is 0 and the last valid index is len\(a\) - 1; out-of-range indexes raise IndexError.) Tj
+T* (- A slice never raises an error even if the range is too big.) Tj
+T* (- Loop with for item in a:, enumerate\(a\) for index and value, or while i < len\(a\):.) Tj
+ET
+endstream
+endobj
+9 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 8 0 R >>
+endobj
+10 0 obj
+<< /Length 1078 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(PYTHON LEARNING WEBSITE / MODULE 03) Tj
+T* (4 Changing Lists) Tj
+T* (Lists are mutable: update an item with a[i] = val, or use methods:) Tj
+T* (- a.append\(x\): Adds one item at the end \(even if x is a list\).) Tj
+T* (- a.extend\(items\): Adds every item of another list separately at the end.) Tj
+T* (- a.insert\(i, x\): Inserts x at index i.) Tj
+T* (- a.remove\(x\): Removes the first item equal to x; raises ValueError if missing.) Tj
+T* (- a.pop\(i\): Removes and returns item at index i \(last item by default\); IndexError if empty.) Tj
+T* (- a.clear\(\): Removes every item. a.index\(x\) returns first index; a.count\(x\) counts occurrences.) Tj
+T* (- + concatenates two lists into a new list; * repeats items \([0] * 5\); del deletes by index/slice.) Tj
+T* (problem_6.py) Tj
+T* (numbers = [2, 3, 4]) Tj
+T* (numbers.append\(5\)) Tj
+T* (numbers.insert\(0, 1\)) Tj
+T* (numbers.remove\(3\)) Tj
+T* (print\(numbers\)) Tj
+T* (problem_7.py) Tj
+T* (list1 = [1, 2]) Tj
+T* (list2 = [3, 4]) Tj
+T* (print\(list1 + list2\)) Tj
+T* (print\([0] * 5\)) Tj
+ET
+endstream
+endobj
+11 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 10 0 R >>
+endobj
+12 0 obj
+<< /Length 1485 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(PYTHON LEARNING WEBSITE / MODULE 03) Tj
+T* (5 Sort, Copy and Build) Tj
+T* (Built-in functions for lists include len\(lst\), max\(lst\), min\(lst\), sum\(lst\), any\(lst\), all\(lst\), sorted\(lst\), and reversed\(lst\).) Tj
+T* (- sorted\(lst\) returns a new sorted list and leaves lst unchanged.) Tj
+T* (- lst.sort\(\) and lst.reverse\(\) modify the list in place and return None.) Tj
+T* (- Aliasing: writing b = a does NOT copy a list; both names point to the same list.) Tj
+T* (- Make a real independent copy using b = a.copy\(\), list\(a\), or a[:].) Tj
+T* (- List comprehensions build lists in one line: [x ** 2 for x in range\(1, 6\)] or [x for x in range\(10\) if x % 2 == 0].) Tj
+T* (clone.py) Tj
+T* (a = [1, 2, 3]) Tj
+T* (b = a.copy\(\)) Tj
+T* (b[0] = 100) Tj
+T* (print\(a\)) Tj
+T* (print\(b\)) Tj
+T* (build_lists.py) Tj
+T* (squares = [x ** 2 for x in range\(1, 6\)]) Tj
+T* (print\(squares\)) Tj
+T* () Tj
+T* (6 Common Beginner Mistakes) Tj
+T* (- Index out of range: a = [1, 2, 3]; print\(a[3]\) raises IndexError. Fix: use a[2] or a[-1].) Tj
+T* (- Removing a missing item: a.remove\(5\) raises ValueError. Fix: check 5 in a first.) Tj
+T* (- Saving the result of sort\(\): a = a.sort\(\) sets a to None! Fix: call a.sort\(\) alone or use a = sorted\(a\).) Tj
+T* (- Alias instead of copy: b = a shares one list. Fix: b = a.copy\(\).) Tj
+T* (- append vs extend: a.append\([3, 4]\) adds a nested list; a.extend\([3, 4]\) adds 3 and 4 separately.) Tj
+ET
+endstream
+endobj
+13 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 12 0 R >>
+endobj
+14 0 obj
+<< /Length 1419 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(PYTHON LEARNING WEBSITE / MODULE 03) Tj
+T* (11 Knowledge Check: Multiple Choice Quiz) Tj
+T* (1 Which describes a list?) Tj
+T* (A A collection of unique items with no order B An ordered, changeable collection that can hold repeats C A single number D Text written in quotes) Tj
+T* (2 How do you create an empty list?) Tj
+T* (A {} B \(\) C [] D "") Tj
+T* (3 For a = [10, 20, 30, 40, 50], what is a[-1]?) Tj
+T* (A 50 B 10 C 40 D An error) Tj
+T* (4 What does a[1:4] return for a = [10, 20, 30, 40, 50]?) Tj
+T* (A [10, 20, 30, 40] B [20, 30, 40, 50] C [10, 20, 30] D [20, 30, 40]) Tj
+T* (5 Which method adds a single item at the end of a list?) Tj
+T* (A insert\(\) B append\(\) C extend\(\) D add\(\)) Tj
+T* (6 What is the result of [1, 2] + [3, 4]?) Tj
+T* (A [4, 6] B [1, 2, [3, 4]] C [1, 2, 3, 4] D An error) Tj
+T* (7 What does my_list.pop\(\) do when no index is given?) Tj
+T* (A Removes and returns the last item B Removes the first item C Removes every item D Returns the length) Tj
+T* (8 Which error does remove\(\) raise if the item is missing?) Tj
+T* (A KeyError B IndexError C TypeError D ValueError) Tj
+T* (9 Which call returns a new sorted list and leaves the original unchanged?) Tj
+T* (A lst.sort\(\) B sorted\(lst\) C lst.reverse\(\) D lst.copy\(\)) Tj
+T* (10 After b = a \(a list\), what does b[0] = 99 change?) Tj
+T* (A Only b B Nothing C Both a and b D It raises an error) Tj
+ET
+endstream
+endobj
+15 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 14 0 R >>
+endobj
+16 0 obj
+<< /Length 1580 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(PYTHON LEARNING WEBSITE / MODULE 03) Tj
+T* (12 Backup Questions: Second Chance) Tj
+T* (Backup multiple choice) Tj
+T* (B1 Which of these is a list?) Tj
+T* (A {1, 2, 3} B \(1, 2, 3\) C [1, 2, 3] D "123") Tj
+T* (Hint: A list is written with square brackets around values.) Tj
+T* (B2 What is printed by print\(len\([5, 5, 5]\)\)?) Tj
+T* (A 1 B 3 C 5 D 15) Tj
+T* (Hint: Lists keep repeats, so count every item.) Tj
+T* (B3 What is [10, 20, 30, 40][-1]?) Tj
+T* (A 10 B 30 C 20 D 40) Tj
+T* (Hint: A negative index counts from the end.) Tj
+T* (B4 What is [1, 2, 3, 4, 5][1:3]?) Tj
+T* (A [2, 3] B [1, 2, 3] C [2, 3, 4] D [1, 2]) Tj
+T* (Hint: The end index is not included.) Tj
+T* (B5 After a = [1, 2] and a.append\(3\), what is a?) Tj
+T* (A [3] B [3, 1, 2] C [1, 2, 3] D [1, 2, 3, 3]) Tj
+T* (Hint: append\(\) puts the item at the end.) Tj
+T* (B6 What does a.remove\(9\) do if 9 is not in the list a?) Tj
+T* (A Raises a ValueError B Does nothing C Adds 9 D Returns 0) Tj
+T* (Hint: remove\(\) complains about missing items.) Tj
+T* (B7 What is [0] * 3?) Tj
+T* (A [3] B [0, 0, 0] C [0, 3] D 0) Tj
+T* (Hint: * repeats the items.) Tj
+T* (B8 What does [1, 2, 3, 2].count\(2\) return?) Tj
+T* (A 1 B 3 C 4 D 2) Tj
+T* (Hint: Count how many times 2 appears.) Tj
+T* (B9 What is sorted\([3, 1, 2]\)?) Tj
+T* (A [3, 1, 2] B None C [1, 2, 3] D [3, 2, 1]) Tj
+T* (Hint: sorted\(\) returns a new list in ascending order.) Tj
+T* (B10 Which line makes an independent copy of list a?) Tj
+T* (A b = a B b = a.copy\(\) C b == a D b is a) Tj
+T* (Hint: copy\(\) builds a new list.) Tj
+ET
+endstream
+endobj
+17 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 16 0 R >>
+endobj
+18 0 obj
+<< /Length 1382 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(PYTHON LEARNING WEBSITE / MODULE 03) Tj
+T* (15 Answer Keys and Solutions) Tj
+T* (Quiz answer key) Tj
+T* (Q1 B Q2 C Q3 A Q4 D Q5 B Q6 C Q7 A Q8 D Q9 B Q10 C) Tj
+T* (Backup answer key) Tj
+T* (B1 C B2 B B3 D B4 A B5 C B6 A B7 B B8 D B9 C B10 B) Tj
+T* () Tj
+T* (16 Key Terms) Tj
+T* (List: An ordered, changeable collection of items.) Tj
+T* (Item: One value inside a list.) Tj
+T* (Index: The position of an item, starting at 0. Negative indexes count from the end.) Tj
+T* (Slice: A new list taken with a[start:end:step].) Tj
+T* (Mutable: Able to be changed after it is created, like a list.) Tj
+T* (Nested list: A list that holds other lists.) Tj
+T* (append\(\): Adds one item at the end of the list.) Tj
+T* (extend\(\): Adds every item of another list at the end.) Tj
+T* (insert\(\): Puts an item at a chosen index.) Tj
+T* (remove\(\): Removes the first matching item; raises ValueError if missing.) Tj
+T* (pop\(\): Removes and returns an item; the last one by default.) Tj
+T* (sort\(\): Sorts the list in place and returns None.) Tj
+T* (sorted\(\): Returns a new sorted list from any group of items.) Tj
+T* (Alias: A second name for the same list, made by b = a.) Tj
+T* (copy\(\): Makes a new, separate list with the same items.) Tj
+T* (List comprehension: A one-line way to build a list: [x for x in a if x > 0].) Tj
+T* () Tj
+T* (Module 03 Complete) Tj
+ET
+endstream
+endobj
+19 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 18 0 R >>
+endobj
+xref
+0 20
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000162 00000 n 
+0000000232 00000 n 
+0000001577 00000 n 
+0000001703 00000 n 
+0000002629 00000 n 
+0000002755 00000 n 
+0000003653 00000 n 
+0000003779 00000 n 
+0000004910 00000 n 
+0000005038 00000 n 
+0000006576 00000 n 
+0000006704 00000 n 
+0000008176 00000 n 
+0000008304 00000 n 
+0000009937 00000 n 
+0000010065 00000 n 
+0000011500 00000 n 
+trailer
+<< /Size 20 /Root 1 0 R >>
+startxref
+11628
+%%EOF

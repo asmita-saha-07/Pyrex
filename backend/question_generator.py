@@ -1545,7 +1545,7 @@ def generate_dynamic_questions(
                     prompt=raw_eq["prompt"],
                     choices=shuffled_choices,
                     correct_choice_index=shuffled_choices.index(correct_val),
-                    hint=f"Review {ch.title} in your study material.",
+                    hint=str(raw_eq.get("hint") or f"Review {ch.title} in your study material."),
                     explanation=f"Correct answer: `{correct_val}` (from {ch.title}).",
                     points=points,
                     xp_reward=xp_reward,

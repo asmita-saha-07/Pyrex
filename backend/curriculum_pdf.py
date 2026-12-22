@@ -313,8 +313,11 @@ def _extract_topics(text: str, chapter_title: str) -> list[str]:
     skip_titles = {
         "learning objectives",
         "practice questions",
+        "predict the output",
         "knowledge check: multiple choice quiz",
+        "backup questions: second chance",
         "module assessment and completion",
+        "answer keys and solutions",
         "key terms",
         "guided hands-on activities",
         "mini assignment: my first python profile",
@@ -324,7 +327,7 @@ def _extract_topics(text: str, chapter_title: str) -> list[str]:
         line = raw_line.strip()
         if not line or len(line) < 4 or len(line) > 95:
             continue
-        m_sec = re.match(r"^(\d{1,2})\s+([A-Z][A-Za-z0-9\s,&/()\-?:']{3,65})$", line)
+        m_sec = re.match(r"^(\d{1,2})\s+([A-Za-z][A-Za-z0-9\s,&/()\-?:']{3,65})$", line)
         m_sub = re.match(r"^(?:\d+\.\d+\.?|[-•*▪●])\s+(.+)$", line)
         if m_sec:
             candidate = m_sec.group(2).strip(" :-.")
@@ -482,27 +485,42 @@ def _extract_key_terms(text: str) -> list[str]:
     return found[:30]
 
 
-def _extract_answer_key(text: str) -> dict[int, int]:
-    """Extract a separate Quiz Answer Key like 'Q1 B Q2 B Q3 C ...'."""
-    key_map: dict[int, int] = {}
-    m = re.search(r"Quiz Answer Key(.*?)(?:\n\s*\d+\s+Key Terms|\n\s*Key Terms|\Z)", text, re.DOTALL | re.IGNORECASE)
-    if not m:
-        return key_map
-    block = m.group(1)
+def _extract_answer_key(text: str) -> tuple[dict[int, int], dict[int, int]]:
+    """Extract Quiz Answer Key (Q1..Q10) and Backup Answer Key (B1..B10)."""
+    quiz_key: dict[int, int] = {}
+    backup_key: dict[int, int] = {}
     letter_idx = {"a": 0, "b": 1, "c": 2, "d": 3}
-    for qm in re.finditer(r"Q\s*(\d+)\s*[:\-]?\s*([A-Da-d])\b", block):
-        qnum = int(qm.group(1))
-        ans = letter_idx.get(qm.group(2).lower())
-        if ans is not None:
-            key_map[qnum] = ans
-    return key_map
+
+    qm_block = re.search(
+        r"Quiz answer key(.*?)(?:Backup answer key|Predict the output|\n\s*\d+\s+Key Terms|\Z)",
+        text,
+        re.DOTALL | re.IGNORECASE,
+    )
+    if qm_block:
+        for qm in re.finditer(r"Q\s*(\d+)\s*[:\-]?\s*([A-Da-d])\b", qm_block.group(1)):
+            ans = letter_idx.get(qm.group(2).lower())
+            if ans is not None:
+                quiz_key[int(qm.group(1))] = ans
+
+    bm_block = re.search(
+        r"Backup answer key(.*?)(?:Predict the output|Practice questions|\n\s*\d+\s+Key Terms|\Z)",
+        text,
+        re.DOTALL | re.IGNORECASE,
+    )
+    if bm_block:
+        for bm in re.finditer(r"B\s*(\d+)\s*[:\-]?\s*([A-Da-d])\b", bm_block.group(1)):
+            ans = letter_idx.get(bm.group(2).lower())
+            if ans is not None:
+                backup_key[int(bm.group(1))] = ans
+
+    return quiz_key, backup_key
 
 
 def _extract_embedded_questions(text: str) -> list[dict[str, Any]]:
-    """Extract MCQ blocks (vertical OR horizontal A/B/C/D layout) + Answer Key + Key Term quizzes."""
+    """Extract Knowledge Check MCQs (Q1..Q10), Backup MCQs (B1..B10 with hints), and Key Terms."""
     questions: list[dict[str, Any]] = []
     letter_map = {"a": 0, "b": 1, "c": 2, "d": 3, "1": 0, "2": 1, "3": 2, "4": 3}
-    answer_key = _extract_answer_key(text)
+    quiz_key, backup_key = _extract_answer_key(text)
 
     # Pattern 1: Vertical MCQs with inline Answer: X
     vert_pattern = re.compile(
@@ -520,7 +538,7 @@ def _extract_embedded_questions(text: str) -> list[dict[str, Any]]:
         prompt = " ".join(m.group(3).split())
         choices = [" ".join(m.group(i).split()) for i in range(4, 8)]
         ans_raw = (m.group(8) or "").strip().lower()
-        correct_idx = letter_map.get(ans_raw) if ans_raw else answer_key.get(qnum)
+        correct_idx = letter_map.get(ans_raw) if ans_raw else quiz_key.get(qnum)
         if prompt and all(choices) and correct_idx is not None and prompt.lower() not in seen_prompts:
             seen_prompts.add(prompt.lower())
             questions.append(
@@ -531,15 +549,14 @@ def _extract_embedded_questions(text: str) -> list[dict[str, Any]]:
                 }
             )
 
-    # Pattern 2: Knowledge Check / horizontal or 2-column A ... B ... C ... D ... matched with Answer Key
+    # Pattern 2: Knowledge Check MCQs (horizontal/2-column A/B/C/D) matched with Quiz Answer Key
     kc_match = re.search(
-        r"(?:Knowledge Check[^\n]*|Multiple Choice Quiz[^\n]*)(.*?)(?:\n\s*\d+\s+Mini Assignment|\n\s*\d+\s+Module Assessment|\n\s*Quiz Answer Key|\Z)",
+        r"(?:Knowledge Check[^\n]*|Multiple Choice Quiz[^\n]*)(.*?)(?:\n\s*\d+\s+Backup Questions|\n\s*\d+\s+Mini Assignment|\n\s*\d+\s+Module Assessment|\n\s*Quiz answer key|\Z)",
         text,
         re.DOTALL | re.IGNORECASE,
     )
-    if kc_match and answer_key:
+    if kc_match and quiz_key:
         kc_block = kc_match.group(1)
-        # Split on numbered question headers: "\n1 Who created Python?"
         q_chunks = re.split(r"(?=(?:^|\n)\s*\d{1,2}\s+[A-Z])", kc_block)
         for chunk in q_chunks:
             chunk = chunk.strip()
@@ -547,11 +564,19 @@ def _extract_embedded_questions(text: str) -> list[dict[str, Any]]:
             if not hm:
                 continue
             qnum = int(hm.group(1))
-            if qnum not in answer_key:
+            if qnum not in quiz_key:
                 continue
-            prompt = " ".join(hm.group(2).split())
-            opt_text = " ".join(hm.group(3).split())
-            # Match A <choice1> B <choice2> C <choice3> D <choice4>
+            # Separate prompt (and optional code lines) from A/B/C/D options
+            body_lines = chunk.splitlines()
+            opt_start = next(
+                (i for i, ln in enumerate(body_lines) if re.match(r"^\s*A[\).:\s]+", ln)),
+                None,
+            )
+            if opt_start is None:
+                continue
+            prompt_lines = [re.sub(r"^\s*\d{1,2}\s+", "", body_lines[0])] + body_lines[1:opt_start]
+            prompt = "\n".join(ln.rstrip() for ln in prompt_lines if ln.strip()).strip()
+            opt_text = " ".join(ln.strip() for ln in body_lines[opt_start:])
             om = re.match(
                 r"^A[\).:\s]+(.+?)\s+B[\).:\s]+(.+?)\s+C[\).:\s]+(.+?)\s+D[\).:\s]+(.+?)$",
                 opt_text,
@@ -565,11 +590,60 @@ def _extract_embedded_questions(text: str) -> list[dict[str, Any]]:
                     {
                         "prompt": prompt,
                         "choices": choices,
-                        "correct_choice_index": answer_key[qnum],
+                        "correct_choice_index": quiz_key[qnum],
                     }
                 )
 
-    # Store Key Term definitions as structured records inside extracted_questions (with type="key_term")
+    # Pattern 3: Backup Questions (B1..B10 with hints) matched with Backup Answer Key
+    bk_match = re.search(
+        r"Backup multiple choice(.*?)(?:Backup challenge|\n\s*\d+\s+Mini Assignment|\n\s*\d+\s+Module Assessment|\Z)",
+        text,
+        re.DOTALL | re.IGNORECASE,
+    )
+    if bk_match and backup_key:
+        bk_block = bk_match.group(1)
+        b_chunks = re.split(r"(?=(?:^|\n)\s*B(\d{1,2})\s+)", bk_block)
+        for chunk in b_chunks:
+            chunk = chunk.strip()
+            hm = re.match(r"^B(\d{1,2})\s+(.+)$", chunk, re.DOTALL)
+            if not hm:
+                continue
+            bnum = int(hm.group(1))
+            if bnum not in backup_key:
+                continue
+            hint = ""
+            hint_m = re.search(r"(?:^|\n)\s*Hint:\s*(.+)$", chunk, re.IGNORECASE | re.MULTILINE)
+            if hint_m:
+                hint = hint_m.group(1).strip()
+                chunk = chunk[: hint_m.start()].strip()
+            body_lines = chunk.splitlines()
+            opt_start = next(
+                (i for i, ln in enumerate(body_lines) if re.match(r"^\s*A[\).:\s]+", ln)),
+                None,
+            )
+            if opt_start is None:
+                continue
+            prompt_lines = [re.sub(r"^\s*B\d{1,2}\s+", "", body_lines[0])] + body_lines[1:opt_start]
+            prompt = "\n".join(ln.rstrip() for ln in prompt_lines if ln.strip()).strip()
+            opt_text = " ".join(ln.strip() for ln in body_lines[opt_start:])
+            om = re.match(
+                r"^A[\).:\s]+(.+?)\s+B[\).:\s]+(.+?)\s+C[\).:\s]+(.+?)\s+D[\).:\s]+(.+?)$",
+                opt_text,
+            )
+            if not om:
+                continue
+            choices = [om.group(i).strip() for i in range(1, 5)]
+            if prompt and all(choices) and prompt.lower() not in seen_prompts:
+                seen_prompts.add(prompt.lower())
+                questions.append(
+                    {
+                        "prompt": prompt,
+                        "choices": choices,
+                        "correct_choice_index": backup_key[bnum],
+                        "hint": hint,
+                    }
+                )
+
     for pair in _extract_key_term_definitions(text):
         questions.append(
             {
@@ -579,7 +653,7 @@ def _extract_embedded_questions(text: str) -> list[dict[str, Any]]:
             }
         )
 
-    return questions[:50]
+    return questions[:80]
 
 
 def _detect_single_module_header(page1_text: str, source_filename: str) -> tuple[int, str, str] | None:
@@ -663,8 +737,11 @@ def _extract_study_sections(text: str, chapter_title: str) -> list[StudySectionD
     """Parse numbered instructional study sections (excluding quiz/answer-key sections)."""
     stop_sections = {
         "practice questions",
+        "predict the output",
         "knowledge check: multiple choice quiz",
+        "backup questions: second chance",
         "module assessment and completion",
+        "answer keys and solutions",
         "key terms",
     }
     skip_sections = {
@@ -673,8 +750,8 @@ def _extract_study_sections(text: str, chapter_title: str) -> list[StudySectionD
         "mini assignment: my first python profile",
     }
 
-    # Split text into numbered section blocks: "\n2 What Is Programming?"
-    section_re = re.compile(r"(?m)^\s*(\d{1,2})\s+([A-Z][A-Za-z0-9\s,&/()\-?:']{3,65})\s*$")
+    # Split text into numbered section blocks: "\n2 What Is Programming?" or "\n3 range()" or "\n5 break and continue"
+    section_re = re.compile(r"(?m)^\s*(\d{1,2})\s+([A-Za-z][A-Za-z0-9\s,&/()\-?:']{3,65})\s*$")
     matches = list(section_re.finditer(text))
     sections: list[StudySectionDoc] = []
 
@@ -683,7 +760,7 @@ def _extract_study_sections(text: str, chapter_title: str) -> list[StudySectionD
             sec_num = int(m.group(1))
             sec_title = m.group(2).strip()
             norm = sec_title.lower()
-            if norm in stop_sections or norm.startswith(("knowledge check", "practice questions", "module assessment")):
+            if norm in stop_sections or norm.startswith(("knowledge check", "practice questions", "predict the output", "backup questions", "module assessment", "answer keys")):
                 break
             if norm in skip_sections or norm.startswith(("mini assignment", "guided hands-on")):
                 continue
