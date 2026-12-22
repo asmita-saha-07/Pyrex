@@ -1,0 +1,303 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R 7 0 R 9 0 R 11 0 R 13 0 R 15 0 R 17 0 R 19 0 R 21 0 R] /Count 9 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Length 1234 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(MODULE 09) Tj
+T* (Python Functions) Tj
+T* (Write once, use again and again: pack your code into named blocks that take input and give answers back.) Tj
+T* (BEGINNER LEVEL | THEORY + PRACTICE | ESTIMATED TIME: 3-4 HOURS) Tj
+T* (This module shows learners how to package code into reusable blocks: defining functions with def, passing data in with parameters and arguments, sending results back with return, writing short lambda functions and solving problems with recursion.) Tj
+T* (LEVEL: Beginner) Tj
+T* () Tj
+T* (1 Learning Objectives) Tj
+T* (By the end of this module, learners should be able to:) Tj
+T* (- Explain what a function is and why programs use functions.) Tj
+T* (- Define a function with def and call it.) Tj
+T* (- Use parameters and arguments: positional, keyword, default, *args and **kwargs.) Tj
+T* (- Use return to send a value back, including several values at once.) Tj
+T* (- Explain the difference between print\(\) and return.) Tj
+T* (- Explain local and global variables and when global is needed.) Tj
+T* (- Write short lambda functions and use them with map\(\), filter\(\), sorted\(\) and max\(\).) Tj
+T* (- Write a recursive function with a base case and a recursive case.) Tj
+ET
+endstream
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 4 0 R >>
+endobj
+6 0 obj
+<< /Length 559 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(PYTHON LEARNING WEBSITE / MODULE 09) Tj
+T* (2 Defining Functions) Tj
+T* (A function is a named, reusable block of code defined with the def keyword, followed by a name, parentheses \(\), and a colon \(:\). The body is indented by 4 spaces and runs ONLY when the function is called \(e.g., greet\(\)\).) Tj
+T* (greet.py) Tj
+T* (def greet\(\):) Tj
+T* (    print\("Hello, Python!"\)) Tj
+T* (greet\(\)) Tj
+T* (- Define first, call later: writing def only creates the function; nothing runs until you call it with brackets \(\).) Tj
+ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 6 0 R >>
+endobj
+8 0 obj
+<< /Length 891 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(PYTHON LEARNING WEBSITE / MODULE 09) Tj
+T* (3 Parameters and Arguments) Tj
+T* (A parameter is the variable name in the def header; an argument is the actual value passed when calling the function.) Tj
+T* (Five ways of passing arguments:) Tj
+T* (- Positional: matched by order \(student\("Ravi", 20\)\).) Tj
+T* (- Keyword: matched by parameter name in any order \(student\(age=20, name="Ravi"\)\).) Tj
+T* (- Default: fallback value used when omitted \(def greet\(name="Student"\):\).) Tj
+T* (- *args: collects any number of extra positional arguments into a tuple.) Tj
+T* (- **kwargs: collects any number of extra keyword arguments into a dictionary.) Tj
+T* (- Parameter order: normal parameters, default parameters, *args, then **kwargs.) Tj
+T* (args.py) Tj
+T* (def total\(*numbers\):) Tj
+T* (    return sum\(numbers\)) Tj
+T* (print\(total\(1, 2, 3, 4\)\)) Tj
+ET
+endstream
+endobj
+9 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 8 0 R >>
+endobj
+10 0 obj
+<< /Length 946 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(PYTHON LEARNING WEBSITE / MODULE 09) Tj
+T* (4 The return Statement) Tj
+T* (The return statement sends a value back to the caller and immediately ends the function. Unlike print\(\) \(which only shows output on screen\), a returned value can be stored or reused in calculations.) Tj
+T* (- A function without a return statement returns None.) Tj
+T* (- Returning multiple values packs them as a tuple \(return a + b, a - b\) which can be unpacked.) Tj
+T* (- Scope: a local variable exists only inside its function; a global variable is created outside all functions. Functions can read globals, but modifying a global inside a function requires the global keyword.) Tj
+T* (return_value.py) Tj
+T* (def square\(n\):) Tj
+T* (    return n * n) Tj
+T* (print\(square\(6\)\)) Tj
+T* (multiple_return.py) Tj
+T* (def calculate\(a, b\):) Tj
+T* (    return a + b, a - b) Tj
+T* (s, d = calculate\(20, 8\)) Tj
+T* (print\(s, d\)) Tj
+ET
+endstream
+endobj
+11 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 10 0 R >>
+endobj
+12 0 obj
+<< /Length 661 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(PYTHON LEARNING WEBSITE / MODULE 09) Tj
+T* (5 Lambda Functions) Tj
+T* (A lambda is a small, anonymous single-line function written as lambda parameters: expression. It has no name and no return keywordits single expression is returned automatically.) Tj
+T* (- Useful with map\(\) \(transform every item\), filter\(\) \(keep items where True\), and key= in sort\(\), sorted\(\), and max\(\).) Tj
+T* (lambda_two.py) Tj
+T* (add = lambda a, b: a + b) Tj
+T* (print\(add\(15, 25\)\)) Tj
+T* (lambda_filter.py) Tj
+T* (numbers = [10, 15, 20, 25, 30]) Tj
+T* (even = list\(filter\(lambda x: x % 2 == 0, numbers\)\)) Tj
+T* (print\(even\)) Tj
+ET
+endstream
+endobj
+13 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 12 0 R >>
+endobj
+14 0 obj
+<< /Length 1294 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(PYTHON LEARNING WEBSITE / MODULE 09) Tj
+T* (6 Recursion) Tj
+T* (A recursive function calls itself to solve smaller subproblems. Every recursive function requires:) Tj
+T* (- Base case: the condition where the function stops and returns without calling itself.) Tj
+T* (- Recursive case: calls itself with a smaller value moving toward the base case.) Tj
+T* (- Missing a base case causes infinite calls and raises RecursionError.) Tj
+T* (factorial.py) Tj
+T* (def factorial\(n\):) Tj
+T* (    if n == 0:) Tj
+T* (        return 1) Tj
+T* (    return n * factorial\(n - 1\)) Tj
+T* (print\(factorial\(5\)\)) Tj
+T* (sum_to.py) Tj
+T* (def sum_to\(n\):) Tj
+T* (    if n == 0:) Tj
+T* (        return 0) Tj
+T* (    return n + sum_to\(n - 1\)) Tj
+T* (print\(sum_to\(4\)\)) Tj
+T* () Tj
+T* (7 Common Beginner Mistakes) Tj
+T* (- Missing colon: def greet\(\) raises SyntaxError. Fix: def greet\(\):.) Tj
+T* (- Forgetting to call: writing greet without \(\) does not execute the function. Fix: greet\(\).) Tj
+T* (- Missing return: computing a + b without return gives None. Fix: return a + b.) Tj
+T* (- Wrong number of arguments raises TypeError.) Tj
+T* (- Changing a global without global raises UnboundLocalError.) Tj
+T* (- Recursion without a base case raises RecursionError.) Tj
+ET
+endstream
+endobj
+15 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 14 0 R >>
+endobj
+16 0 obj
+<< /Length 1395 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(PYTHON LEARNING WEBSITE / MODULE 09) Tj
+T* (12 Knowledge Check: Multiple Choice Quiz) Tj
+T* (1 Which keyword is used to define a function?) Tj
+T* (A func B define C def D function) Tj
+T* (2 What happens when a function is defined but never called?) Tj
+T* (A Its code runs once B Python reports an error C Its code runs twice D Its code does not run) Tj
+T* (3 In def add\(a, b\):, what are a and b?) Tj
+T* (A Arguments B Parameters C Return values D Keywords) Tj
+T* (4 Which call uses keyword arguments?) Tj
+T* (A student\("Ravi", 20\) B student\(age=20, name="Ravi"\) C student[20, "Ravi"] D student 20 Ravi) Tj
+T* (5 What does *args collect?) Tj
+T* (A Extra positional arguments in a tuple B Keyword arguments in a dictionary C Only the first argument D Nothing at all) Tj
+T* (6 What does this print: def square\(n\): return n * n; print\(square\(4\)\)?) Tj
+T* (A 8 B 4 C 16 D None) Tj
+T* (7 What does a function give back if it has no return statement?) Tj
+T* (A None B 0 C An error D An empty string) Tj
+T* (8 What does this print: x = 100; def show\(\): x = 50; show\(\); print\(x\)?) Tj
+T* (A 50 B 100 C An error D None) Tj
+T* (9 What does \(lambda a, b: a + b\)\(2, 3\) give?) Tj
+T* (A 6 B 23 C An error D 5) Tj
+T* (10 What stops a recursive function from calling itself forever?) Tj
+T* (A The return type B A lambda C The base case D The global keyword) Tj
+ET
+endstream
+endobj
+17 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 16 0 R >>
+endobj
+18 0 obj
+<< /Length 1854 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(PYTHON LEARNING WEBSITE / MODULE 09) Tj
+T* (13 Backup Questions: Second Chance) Tj
+T* (Backup multiple choice) Tj
+T* (B1 Which is the correct first line of a function?) Tj
+T* (A def greet B def greet\(\): C function greet\(\): D def greet[]:) Tj
+T* (Hint: Every function header ends with a colon.) Tj
+T* (B2 How do you call a function named hello?) Tj
+T* (A call hello B def hello C hello\(\) D hello) Tj
+T* (Hint: A call needs the brackets.) Tj
+T* (B3 In the call greet\("Anita"\), what is "Anita"?) Tj
+T* (A A parameter B A return value C A loop D An argument) Tj
+T* (Hint: It is the actual value passed in.) Tj
+T* (B4 What is printed by: def greet\(name="Student"\): print\("Hello", name\); greet\(\)?) Tj
+T* (A Hello B Hello name C Hello Student D An error) Tj
+T* (Hint: No value is given, so the default is used.) Tj
+T* (B5 Which parameter collects extra keyword arguments?) Tj
+T* (A **kwargs B *args C *kwargs D &args) Tj
+T* (Hint: Two stars make a dictionary.) Tj
+T* (B6 What does return do?) Tj
+T* (A Prints a value on screen B Sends a value back to the caller C Starts a loop D Deletes the function) Tj
+T* (Hint: Think of handing the answer back.) Tj
+T* (B7 A variable created inside a function is...) Tj
+T* (A Local B Global C A constant D A lambda) Tj
+T* (Hint: It only exists while the function runs.) Tj
+T* (B8 Which keyword lets a function change a global variable?) Tj
+T* (A return B lambda C def D global) Tj
+T* (Hint: The name says it.) Tj
+T* (B9 What does lambda x: x * 2 give when x is 5?) Tj
+T* (A 7 B 25 C 10 D 52) Tj
+T* (Hint: Multiply the input by 2.) Tj
+T* (B10 What is the base case of a recursive function?) Tj
+T* (A The line that calls the function again B The condition that stops the recursion C The name of the function D The last line of the file) Tj
+T* (Hint: It is where the calls end.) Tj
+ET
+endstream
+endobj
+19 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 18 0 R >>
+endobj
+20 0 obj
+<< /Length 1769 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(PYTHON LEARNING WEBSITE / MODULE 09) Tj
+T* (16 Answer Keys and Solutions) Tj
+T* (Quiz answer key) Tj
+T* (Q1 C Q2 D Q3 B Q4 B Q5 A Q6 C Q7 A Q8 B Q9 D Q10 C) Tj
+T* (Backup answer key) Tj
+T* (B1 B B2 C B3 D B4 C B5 A B6 B B7 A B8 D B9 C B10 B) Tj
+T* () Tj
+T* (17 Key Terms) Tj
+T* (Function: A named block of code that does one job and can be reused.) Tj
+T* (def: The keyword that starts a function definition.) Tj
+T* (Call: Running a function by writing its name followed by brackets.) Tj
+T* (Parameter: The name in the def line that receives a value, such as name.) Tj
+T* (Argument: The actual value passed to a function when it is called.) Tj
+T* (Positional argument: An argument matched to a parameter by its position.) Tj
+T* (Keyword argument: An argument matched to a parameter by name, such as age=20.) Tj
+T* (Default argument: A value in the def line used when the caller gives none.) Tj
+T* (*args: Collects extra positional arguments into a tuple.) Tj
+T* (**kwargs: Collects extra keyword arguments into a dictionary.) Tj
+T* (return: Sends a value back to the caller and ends the function.) Tj
+T* (None: The value a function gives back when it has no return.) Tj
+T* (Local variable: A variable created inside a function. It exists only there.) Tj
+T* (Global variable: A variable created outside functions. Changing it inside a function needs global.) Tj
+T* (Lambda: A small anonymous function written as lambda x: expression.) Tj
+T* (Recursion: When a function calls itself to solve a smaller version of a problem.) Tj
+T* (Base case: The condition where a recursive function stops calling itself.) Tj
+T* (Recursive case: The step where a recursive function calls itself with a smaller value.) Tj
+T* () Tj
+T* (Module 09 Complete) Tj
+ET
+endstream
+endobj
+21 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 20 0 R >>
+endobj
+xref
+0 22
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000169 00000 n 
+0000000239 00000 n 
+0000001525 00000 n 
+0000001651 00000 n 
+0000002261 00000 n 
+0000002387 00000 n 
+0000003329 00000 n 
+0000003455 00000 n 
+0000004453 00000 n 
+0000004581 00000 n 
+0000005294 00000 n 
+0000005422 00000 n 
+0000006769 00000 n 
+0000006897 00000 n 
+0000008345 00000 n 
+0000008473 00000 n 
+0000010380 00000 n 
+0000010508 00000 n 
+0000012330 00000 n 
+trailer
+<< /Size 22 /Root 1 0 R >>
+startxref
+12458
+%%EOF

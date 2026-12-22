@@ -1,0 +1,273 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R 7 0 R 9 0 R 11 0 R 13 0 R 15 0 R 17 0 R 19 0 R] /Count 8 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Length 1318 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(MODULE 08) Tj
+T* (Python Dictionaries) Tj
+T* (Store data as key -> value pairs and look things up fast: create, read, update, loop, group and count with dictionaries.) Tj
+T* (BEGINNER LEVEL | THEORY + PRACTICE | ESTIMATED TIME: 3-4 HOURS) Tj
+T* (This module introduces the Python dictionary: a collection of key -> value pairs. Learners create dictionaries, look values up by key, add, update and remove items, and loop over keys, values and items. They also group and count data with setdefault\(\), defaultdict and Counter, and build and invert dictionaries with comprehensions.) Tj
+T* (LEVEL: Beginner) Tj
+T* () Tj
+T* (1 Learning Objectives) Tj
+T* (By the end of this module, learners should be able to:) Tj
+T* (- Explain what a dictionary is and how it differs from a list and a set.) Tj
+T* (- Create dictionaries with {}, dict\(\) and comprehensions, including an empty dictionary.) Tj
+T* (- Read values with d[key] and d.get\(key, default\).) Tj
+T* (- Add, update and remove items with assignment, update\(\), pop\(\), popitem\(\) and clear\(\).) Tj
+T* (- Loop over the keys, values and items of a dictionary.) Tj
+T* (- Group and count data with setdefault\(\), defaultdict and Counter.) Tj
+T* (- Build and invert dictionaries with comprehensions, and handle duplicate values.) Tj
+ET
+endstream
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 4 0 R >>
+endobj
+6 0 obj
+<< /Length 773 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(PYTHON LEARNING WEBSITE / MODULE 08) Tj
+T* (2 What Is a Dictionary?) Tj
+T* (A dictionary is a mutable collection of unique key -> value pairs written with curly braces {} and a colon between each key and value.) Tj
+T* (- Keys must be hashable \(immutable\): numbers, strings, and tuples of immutables. Lists cannot be dictionary keys.) Tj
+T* (- If a key repeats, the last value wins. Empty curly braces {} create an empty dictionary \(an empty set needs set\(\)\).) Tj
+T* (- Dictionaries preserve insertion order \(Python 3.7+\). len\(d\) counts items, and key in d checks keys only.) Tj
+T* (create_dict.py) Tj
+T* (person = {"name": "Asha", "age": 28, "city": "Bengaluru"}) Tj
+T* (print\(person["name"]\)) Tj
+T* (print\("age" in person\)) Tj
+ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 6 0 R >>
+endobj
+8 0 obj
+<< /Length 958 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(PYTHON LEARNING WEBSITE / MODULE 08) Tj
+T* (3 Reading and Changing Dictionaries) Tj
+T* (Square brackets d[key] read a value but raise KeyError if the key is missing. d.get\(key, default\) reads safely and returns default \(or None\) without raising an error.) Tj
+T* (- d[k] = v adds a new key or updates an existing one.) Tj
+T* (- d.update\(other\) merges another dictionary in place \(right-hand keys win\); {**a, **b} or a | b creates a new merged dictionary.) Tj
+T* (- d.setdefault\(k, default\) returns the value, adding k: default first if missing.) Tj
+T* (- d.pop\(k[, default]\) removes a key and returns its value; d.popitem\(\) removes and returns the last \(key, value\) pair \(LIFO\).) Tj
+T* (- d.clear\(\) removes all items.) Tj
+T* (modify.py) Tj
+T* (d = {"a": 1, "b": 2}) Tj
+T* (d["c"] = 3) Tj
+T* (d.update\({"a": 100, "d": 4}\)) Tj
+T* (val = d.pop\("b"\)) Tj
+T* (print\(val\)) Tj
+T* (print\(d.get\("z", 0\)\)) Tj
+ET
+endstream
+endobj
+9 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 8 0 R >>
+endobj
+10 0 obj
+<< /Length 842 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(PYTHON LEARNING WEBSITE / MODULE 08) Tj
+T* (4 Looping and Grouping) Tj
+T* (Three views let you iterate over a dictionary: d.keys\(\) \(keys\), d.values\(\) \(values\), and d.items\(\) \(\(key, value\) pairs\).) Tj
+T* (- for key in d: loops over keys. Use for k, v in d.items\(\): when you need both keys and values.) Tj
+T* (- key in d checks keys only; to search values use value in d.values\(\).) Tj
+T* (- Count word frequencies with counts[word] = counts.get\(word, 0\) + 1.) Tj
+T* (- Group values into lists per key with setdefault\(key, []\).append\(val\) or collections.defaultdict\(list\).) Tj
+T* (problem_4.py) Tj
+T* (text = "the cat and the dog and the bird") Tj
+T* (counts = {}) Tj
+T* (for word in text.split\(\):) Tj
+T* (    counts[word] = counts.get\(word, 0\) + 1) Tj
+T* (print\(counts["the"]\)) Tj
+ET
+endstream
+endobj
+11 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 10 0 R >>
+endobj
+12 0 obj
+<< /Length 1440 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(PYTHON LEARNING WEBSITE / MODULE 08) Tj
+T* (5 Comprehensions and Counting) Tj
+T* (A dictionary comprehension {k: v for k, v in d.items\(\) if ...} builds, filters, or inverts a dictionary in one line.) Tj
+T* (- When inverting \({v: k for k, v in d.items\(\)}\), duplicate values collide so the last key wins unless you collect keys into a list.) Tj
+T* (- Never add or delete keys while iterating directly over d \(raises RuntimeError: dictionary changed size during iteration\). Loop over list\(d\) or build a new dictionary with a comprehension.) Tj
+T* (- collections.Counter\(items\) counts occurrences and Counter\(items\).most_common\(n\) lists the top n items.) Tj
+T* (comprehension.py) Tj
+T* (orig = {"a": 1, "b": 2}) Tj
+T* (inv = {v: k for k, v in orig.items\(\)}) Tj
+T* (print\(inv\)) Tj
+T* (squares = {i: i * i for i in range\(4\)}) Tj
+T* (print\(squares\)) Tj
+T* () Tj
+T* (6 Common Beginner Mistakes) Tj
+T* (- Reading a missing key: d["z"] raises KeyError. Fix: d.get\("z"\) or check "z" in d.) Tj
+T* (- A list as a key: {[1, 2]: "x"} raises TypeError: unhashable type: 'list'. Fix: use a tuple \(1, 2\).) Tj
+T* (- Changing size while looping: deleting from d inside for k in d: raises RuntimeError. Fix: for k in list\(d\):.) Tj
+T* (- Indexing like a list: d[0] looks for key 0, raising KeyError if absent.) Tj
+T* (- Looking for a value with in: 1 in d checks keys only; use 1 in d.values\(\).) Tj
+ET
+endstream
+endobj
+13 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 12 0 R >>
+endobj
+14 0 obj
+<< /Length 1533 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(PYTHON LEARNING WEBSITE / MODULE 08) Tj
+T* (11 Knowledge Check: Multiple Choice Quiz) Tj
+T* (1 Which describes a dictionary?) Tj
+T* (A A list that is searched by position number B A collection of key -> value pairs with unique keys C A single number D Text written in quotes) Tj
+T* (2 How do you create an empty dictionary?) Tj
+T* (A \(\) B [] C {} D set\(\)) Tj
+T* (3 Which of these can NOT be used as a dictionary key?) Tj
+T* (A "name" B 42 C \(1, 2\) D [1, 2]) Tj
+T* (4 What does d.get\("z", 0\) return when "z" is not a key of d?) Tj
+T* (A 0 B KeyError C None D "z") Tj
+T* (5 Which method adds or changes many items at once?) Tj
+T* (A add\(\) B update\(\) C append\(\) D insert\(\)) Tj
+T* (6 What does d.pop\("b"\) do?) Tj
+T* (A Removes the last item B Removes every item C Removes key "b" and returns its value D Adds key "b" with the value 0) Tj
+T* (7 Which call gives every \(key, value\) pair?) Tj
+T* (A d.items\(\) B d.keys\(\) C d.values\(\) D d.get\(\)) Tj
+T* (8 How can you safely delete items while looping over a dictionary?) Tj
+T* (A Loop over d and use del B Loop over d.values\(\) and use del C Loop over list\(d\) and use del D Loop over d.items\(\) and use pop\(\)) Tj
+T* (9 For d = {"a": 1, "b": 2, "c": 1}, what is {v: k for k, v in d.items\(\)}?) Tj
+T* (A {1: 'a', 2: 'b'} B {'a': 1, 'b': 2, 'c': 1} C {1: ['a', 'c'], 2: ['b']} D {1: 'c', 2: 'b'}) Tj
+T* (10 Which tool counts how many times each item appears in a list?) Tj
+T* (A sorted\(\) B Counter C popitem\(\) D keys\(\)) Tj
+ET
+endstream
+endobj
+15 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 14 0 R >>
+endobj
+16 0 obj
+<< /Length 1897 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(PYTHON LEARNING WEBSITE / MODULE 08) Tj
+T* (12 Backup Questions: Second Chance) Tj
+T* (Backup multiple choice) Tj
+T* (B1 Which of these is a dictionary?) Tj
+T* (A [1, 2, 3] B \(1, 2, 3\) C {1, 2, 3} D {1: "a", 2: "b"}) Tj
+T* (Hint: A dictionary has a colon between each key and its value.) Tj
+T* (B2 What is printed by print\({"a": 1, "a": 5}\)?) Tj
+T* (A {'a': 1} B {'a': 1, 'a': 5} C {'a': 5} D {1: 5}) Tj
+T* (Hint: Each key appears once, and the last value wins.) Tj
+T* (B3 Which of these can be used as a dictionary key?) Tj
+T* (A \(1, 2\) B [1, 2] C {1, 2} D {"a": 1}) Tj
+T* (Hint: Keys must be unchangeable: numbers, text and tuples.) Tj
+T* (B4 After d = {"a": 1}, what does d.get\("b"\) return?) Tj
+T* (A 0 B KeyError C "b" D None) Tj
+T* (Hint: get\(\) stays quiet when the key is missing.) Tj
+T* (B5 After d = {"a": 1} and d.update\({"b": 2}\), what is d?) Tj
+T* (A {'a': 1} B {'b': 2} C {'a': 1, 'b': 2} D {'a': 2}) Tj
+T* (Hint: update\(\) merges the new items in.) Tj
+T* (B6 What does {"a": 1, "b": 2}.pop\("a"\) return?) Tj
+T* (A "a" B {'b': 2} C None D 1) Tj
+T* (Hint: pop\(\) hands back the value of the removed key.) Tj
+T* (B7 Which loop gives both the key and the value?) Tj
+T* (A for k in d: B for v in d.values\(\): C for k, v in d.items\(\): D for k in d.keys\(\):) Tj
+T* (Hint: Look for the method that gives pairs.) Tj
+T* (B8 Which loop avoids "dictionary changed size during iteration"?) Tj
+T* (A for k in d: B for k in list\(d\): C for k in d.items\(\): D for k in d.values\(\):) Tj
+T* (Hint: Loop over a copy of the keys.) Tj
+T* (B9 What is {v: k for k, v in {"x": 1, "y": 2}.items\(\)}?) Tj
+T* (A {'x': 1, 'y': 2} B {'x', 'y'} C {1, 2} D {1: 'x', 2: 'y'}) Tj
+T* (Hint: Values become keys, and keys become values.) Tj
+T* (B10 What is Counter\(["a", "b", "a"]\)["a"]?) Tj
+T* (A 1 B 2 C 3 D 0) Tj
+T* (Hint: Count how many times "a" appears.) Tj
+ET
+endstream
+endobj
+17 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 16 0 R >>
+endobj
+18 0 obj
+<< /Length 1641 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(PYTHON LEARNING WEBSITE / MODULE 08) Tj
+T* (15 Answer Keys and Solutions) Tj
+T* (Quiz answer key) Tj
+T* (Q1 B Q2 C Q3 D Q4 A Q5 B Q6 C Q7 A Q8 C Q9 D Q10 B) Tj
+T* (Backup answer key) Tj
+T* (B1 D B2 C B3 A B4 D B5 C B6 D B7 C B8 B B9 D B10 B) Tj
+T* () Tj
+T* (16 Key Terms) Tj
+T* (Dictionary: A collection of key -> value pairs with unique keys.) Tj
+T* (Key: The unique, hashable label used to look up a value.) Tj
+T* (Value: The data stored for a key. It can be any object.) Tj
+T* (Item: One key: value pair inside a dictionary.) Tj
+T* (Hashable: Unchangeable, so it can be a key: numbers, text, tuples.) Tj
+T* (Mutable: Can be changed after it is created. Dictionaries are; strings are not.) Tj
+T* (get\(\): Reads a value; gives a default instead of an error.) Tj
+T* (setdefault\(\): Gets a value, adding the key with a default if missing.) Tj
+T* (update\(\): Merges another dictionary in place; new values win.) Tj
+T* (pop\(\): Removes a key and returns its value.) Tj
+T* (popitem\(\): Removes and returns the last \(key, value\) pair added.) Tj
+T* (keys\(\), values\(\), items\(\): Views of the keys, the values or the pairs.) Tj
+T* (KeyError: The error for reading a missing key with d[key].) Tj
+T* (Comprehension: Builds a dictionary in one line: {k: v for ...}.) Tj
+T* (defaultdict: A dictionary that creates a missing value for you.) Tj
+T* (Counter: A dictionary made for counting; most_common\(n\) lists the top n.) Tj
+T* (Insertion order: Items stay in the order they were added \(Python 3.7+\).) Tj
+T* (Invert: Swap keys and values. Duplicate values need care.) Tj
+T* () Tj
+T* (Module 08 Complete) Tj
+ET
+endstream
+endobj
+19 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 18 0 R >>
+endobj
+xref
+0 20
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000162 00000 n 
+0000000232 00000 n 
+0000001602 00000 n 
+0000001728 00000 n 
+0000002552 00000 n 
+0000002678 00000 n 
+0000003687 00000 n 
+0000003813 00000 n 
+0000004707 00000 n 
+0000004835 00000 n 
+0000006328 00000 n 
+0000006456 00000 n 
+0000008042 00000 n 
+0000008170 00000 n 
+0000010120 00000 n 
+0000010248 00000 n 
+0000011942 00000 n 
+trailer
+<< /Size 20 /Root 1 0 R >>
+startxref
+12070
+%%EOF

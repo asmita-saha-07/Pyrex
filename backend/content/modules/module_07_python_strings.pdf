@@ -1,0 +1,274 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R 7 0 R 9 0 R 11 0 R 13 0 R 15 0 R 17 0 R 19 0 R] /Count 8 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Length 1478 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(MODULE 07) Tj
+T* (Python Strings) Tj
+T* (Work with text: index, slice, search, clean, format and check strings with Python's string methods.) Tj
+T* (BEGINNER LEVEL | THEORY + PRACTICE | ESTIMATED TIME: 3-4 HOURS) Tj
+T* (This module introduces the Python string: an ordered, unchangeable sequence of characters. Learners create strings, read characters with indexes and slices, use escape sequences, and apply string methods to change case, search, check, replace, split and join text. They also format messages and solve real-world problems such as palindromes, anagrams and counting letters.) Tj
+T* (LEVEL: Beginner) Tj
+T* () Tj
+T* (1 Learning Objectives) Tj
+T* (By the end of this module, learners should be able to:) Tj
+T* (- Explain what a string is and why strings are immutable.) Tj
+T* (- Create strings with single, double and triple quotes, including an empty string.) Tj
+T* (- Read characters with positive and negative indexes and slice with s[start:end:step].) Tj
+T* (- Use escape sequences such as \\n, \\t and \\\\ inside strings.) Tj
+T* (- Change case with upper\(\), lower\(\), title\(\), capitalize\(\) and swapcase\(\).) Tj
+T* (- Search and check text with count\(\), find\(\), startswith\(\), endswith\(\) and is...\(\) methods.) Tj
+T* (- Clean and rebuild text with replace\(\), strip\(\), split\(\) and join\(\).) Tj
+T* (- Format messages with format\(\) and f-strings, and solve problems such as palindromes and anagrams.) Tj
+ET
+endstream
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 4 0 R >>
+endobj
+6 0 obj
+<< /Length 880 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(PYTHON LEARNING WEBSITE / MODULE 07) Tj
+T* (2 What Is a String?) Tj
+T* (A string is an ordered, immutable sequence of characters written inside single quotes \(' '\), double quotes \(" "\), or triple quotes \(''' '''\).) Tj
+T* (- Every character has an index starting at 0; len\(s\) counts every character including spaces and punctuation.) Tj
+T* (- Strings are immutable: s[0] = "J" raises TypeError. Build a new string instead \(e.g., "b" + word[1:]\).) Tj
+T* (- Python has no separate character type: "P" is a string of length 1. An empty string is "".) Tj
+T* (- x in s checks whether a substring exists inside a string.) Tj
+T* (create_string.py) Tj
+T* (greeting = "Hello, World!") Tj
+T* (print\(greeting\)) Tj
+T* (print\(len\(greeting\)\)) Tj
+T* (immutable.py) Tj
+T* (word = "cat") Tj
+T* (new_word = "b" + word[1:]) Tj
+T* (print\(new_word\)) Tj
+ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 6 0 R >>
+endobj
+8 0 obj
+<< /Length 769 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(PYTHON LEARNING WEBSITE / MODULE 07) Tj
+T* (3 Accessing Strings) Tj
+T* (Positive indexes start at 0 from the left; negative indexes count from the right \(-1 is the last character, -2 is second from the end\).) Tj
+T* (Slicing uses s[start:end:step] \(end index is excluded\) and always returns a new string. s[::-1] reverses a string.) Tj
+T* (Strings can be unpacked into variables and iterated character-by-character with for ch in word: or enumerate\(word\).) Tj
+T* (slicing.py) Tj
+T* (language = "Python") Tj
+T* (print\(language[0:3]\)) Tj
+T* (print\(language[-3:]\)) Tj
+T* (print\(language[::2]\)) Tj
+T* (print\(language[::-1]\)) Tj
+T* (- Asking for an out-of-range index raises IndexError, whereas a slice never raises an error.) Tj
+ET
+endstream
+endobj
+9 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 8 0 R >>
+endobj
+10 0 obj
+<< /Length 1148 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(PYTHON LEARNING WEBSITE / MODULE 07) Tj
+T* (4 String Methods) Tj
+T* (String methods never modify the original string; they always return a new string, number, list, or boolean. Save the result: text = text.upper\(\).) Tj
+T* (- Case methods: capitalize\(\), title\(\), upper\(\), lower\(\), swapcase\(\).) Tj
+T* (- Search methods: count\(x\), find\(x\) \(returns first index or -1 if missing\), startswith\(x\), endswith\(x\).) Tj
+T* (- Validation methods: isalpha\(\) \(letters only\), isalnum\(\) \(letters/digits, no spaces\), isdigit\(\), isdecimal\(\), isnumeric\(\), islower\(\), isupper\(\).) Tj
+T* (- Clean/split/join: replace\(old, new\), strip\(\) \(trims ends\), split\(sep\) \(cuts into a list\), sep.join\(list\) \(glues a list of strings\).) Tj
+T* (- String comparison is case-sensitive: "Python" == "python" is False.) Tj
+T* (problem_5.py) Tj
+T* (text = "python is fun") Tj
+T* (print\(text.title\(\)\)) Tj
+T* (print\("banana".count\("a"\)\)) Tj
+T* (print\("hello world".find\("world"\)\)) Tj
+T* (problem_9.py) Tj
+T* (fruits = "apple,banana,cherry".split\(","\)) Tj
+T* (print\(" - ".join\(fruits\)\)) Tj
+ET
+endstream
+endobj
+11 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 10 0 R >>
+endobj
+12 0 obj
+<< /Length 1070 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(PYTHON LEARNING WEBSITE / MODULE 07) Tj
+T* (5 Format and Build) Tj
+T* (Join strings with +, repeat with *, format with format\(\) or f-strings \(f"My name is {name} and I am {age} years old."\), and convert numbers with str\(\) before concatenation.) Tj
+T* (Escape sequences start with a backslash: \\n \(new line\), \\t \(tab\), \\\\ \(backslash\), \\' and \\" \(quotes inside strings\).) Tj
+T* (formatting.py) Tj
+T* (name = "Alice") Tj
+T* (age = 25) Tj
+T* (print\(f"My name is {name} and I am {age} years old."\)) Tj
+T* (print\("ab" * 3\)) Tj
+T* () Tj
+T* (6 Common Beginner Mistakes) Tj
+T* (- Index out of range: s = "Hi"; print\(s[2]\) raises IndexError. Fix: use s[1] or s[-1].) Tj
+T* (- Changing a character: s[0] = "b" raises TypeError. Fix: s = "b" + s[1:].) Tj
+T* (- Forgetting to save the result: s.upper\(\) alone discards the new string. Fix: s = s.upper\(\).) Tj
+T* (- Mixing text and numbers: "Age: " + 25 raises TypeError. Fix: str\(age\) or f"Age: {age}".) Tj
+T* (- Case sensitivity: compare word.lower\(\) == "python".) Tj
+ET
+endstream
+endobj
+13 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 12 0 R >>
+endobj
+14 0 obj
+<< /Length 1239 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(PYTHON LEARNING WEBSITE / MODULE 07) Tj
+T* (11 Knowledge Check: Multiple Choice Quiz) Tj
+T* (1 Which describes a string?) Tj
+T* (A An unordered collection of unique items B A sequence of characters that cannot be changed C A list of numbers D A single number) Tj
+T* (2 How do you create an empty string?) Tj
+T* (A [] B {} C "" D \(\)) Tj
+T* (3 For s = "Python", what is s[-1]?) Tj
+T* (A 'n' B 'P' C 'o' D An error) Tj
+T* (4 What does s[0:3] return for s = "Python"?) Tj
+T* (A 'Python' B 'ytho' C 'Py' D 'Pyt') Tj
+T* (5 Which method returns -1 when the text is not found?) Tj
+T* (A index\(\) B find\(\) C count\(\) D split\(\)) Tj
+T* (6 What does "banana".count\("a"\) return?) Tj
+T* (A 1 B 2 C 3 D 6) Tj
+T* (7 What does "python is fun".title\(\) return?) Tj
+T* (A 'Python Is Fun' B 'Python is fun' C 'PYTHON IS FUN' D 'python is fun') Tj
+T* (8 What does "a,b,c".split\(","\) return?) Tj
+T* (A 'abc' B \('a', 'b', 'c'\) C 'a b c' D ['a', 'b', 'c']) Tj
+T* (9 What does "-".join\(["a", "b"]\) return?) Tj
+T* (A ['a-b'] B 'a-b' C 'ab' D An error) Tj
+T* (10 What happens when you run s = "cat" and then s[0] = "b"?) Tj
+T* (A s becomes "bat" B Nothing changes C A TypeError is raised D A b is added at the end) Tj
+ET
+endstream
+endobj
+15 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 14 0 R >>
+endobj
+16 0 obj
+<< /Length 1522 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(PYTHON LEARNING WEBSITE / MODULE 07) Tj
+T* (12 Backup Questions: Second Chance) Tj
+T* (Backup multiple choice) Tj
+T* (B1 Which of these is a string?) Tj
+T* (A [1, 2] B {1, 2} C "12" D \(1, 2\)) Tj
+T* (Hint: A string is written inside quotes.) Tj
+T* (B2 What is printed by print\(len\("Hello"\)\)?) Tj
+T* (A 4 B 5 C 6 D 1) Tj
+T* (Hint: Count every character.) Tj
+T* (B3 What is "Python"[0]?) Tj
+T* (A 'y' B 'n' C 'Pyt' D 'P') Tj
+T* (Hint: Counting starts at 0.) Tj
+T* (B4 What is "Python"[::2]?) Tj
+T* (A 'Pto' B 'yhn' C 'Python' D 'nohtyP') Tj
+T* (Hint: Take every second character, starting at the first.) Tj
+T* (B5 Which method turns every letter into a capital?) Tj
+T* (A lower\(\) B title\(\) C upper\(\) D strip\(\)) Tj
+T* (Hint: Think of upper case.) Tj
+T* (B6 What is "hello world".find\("world"\)?) Tj
+T* (A 6 B 5 C -1 D 7) Tj
+T* (Hint: Count the characters before "world", including the space.) Tj
+T* (B7 What is "I like Java".replace\("Java", "Python"\)?) Tj
+T* (A 'I like Java' B 'I like Python' C 'Python' D An error) Tj
+T* (Hint: replace\(\) swaps the old text for the new text.) Tj
+T* (B8 What does "123".isdigit\(\) return?) Tj
+T* (A False B None C "123" D True) Tj
+T* (Hint: Every character is a digit.) Tj
+T* (B9 What is "Hi" + " " + "there"?) Tj
+T* (A 'Hithere' B 'hi there' C 'Hi there' D An error) Tj
+T* (Hint: + joins the pieces, including the space.) Tj
+T* (B10 What is "ab" * 3?) Tj
+T* (A 'ab3' B 'ababab' C 'aaabbb' D An error) Tj
+T* (Hint: * repeats the string.) Tj
+ET
+endstream
+endobj
+17 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 16 0 R >>
+endobj
+18 0 obj
+<< /Length 1414 >>
+stream
+BT /F1 9 Tf 32 765 Td 12 TL
+(PYTHON LEARNING WEBSITE / MODULE 07) Tj
+T* (15 Answer Keys and Solutions) Tj
+T* (Quiz answer key) Tj
+T* (Q1 B Q2 C Q3 A Q4 D Q5 B Q6 C Q7 A Q8 D Q9 B Q10 C) Tj
+T* (Backup answer key) Tj
+T* (B1 C B2 B B3 D B4 A B5 C B6 A B7 B B8 D B9 C B10 B) Tj
+T* () Tj
+T* (16 Key Terms) Tj
+T* (String: An ordered sequence of characters inside quotes.) Tj
+T* (Character: One letter, digit, space or symbol in a string.) Tj
+T* (Index: The position of a character, starting at 0. Negative indexes count from the end.) Tj
+T* (Slice: A new string taken with s[start:end:step].) Tj
+T* (Immutable: Unable to be changed after it is created, like a string.) Tj
+T* (Concatenation: Joining strings with +.) Tj
+T* (Triple quotes: Quotes that let a string run over several lines.) Tj
+T* (Escape sequence: A backslash code such as \\n for a new line.) Tj
+T* (len\(\): Counts the characters in a string.) Tj
+T* (upper\(\) / lower\(\): Return the text in all capitals or all small letters.) Tj
+T* (find\(\): Index of the first match, or -1 if missing.) Tj
+T* (replace\(\): Returns a copy with old text swapped for new text.) Tj
+T* (strip\(\): Removes spaces from both ends of a string.) Tj
+T* (split\(\): Cuts a string into a list of pieces.) Tj
+T* (join\(\): Glues a list of strings into one string.) Tj
+T* (f-string: A string that starts with f and puts values inside {}.) Tj
+T* () Tj
+T* (Module 07 Complete) Tj
+ET
+endstream
+endobj
+19 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 18 0 R >>
+endobj
+xref
+0 20
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000162 00000 n 
+0000000232 00000 n 
+0000001762 00000 n 
+0000001888 00000 n 
+0000002819 00000 n 
+0000002945 00000 n 
+0000003765 00000 n 
+0000003891 00000 n 
+0000005092 00000 n 
+0000005220 00000 n 
+0000006343 00000 n 
+0000006471 00000 n 
+0000007763 00000 n 
+0000007891 00000 n 
+0000009466 00000 n 
+0000009594 00000 n 
+0000011061 00000 n 
+trailer
+<< /Size 20 /Root 1 0 R >>
+startxref
+11189
+%%EOF
