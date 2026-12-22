@@ -1,4 +1,5 @@
 import { BookOpen, Crown, Lock, Sparkles, Trophy } from 'lucide-react';
+import { useTheme } from '../../context/useTheme';
 import {
   WINDING_X_PCT,
   getWorldMeta,
@@ -6,6 +7,7 @@ import {
 } from '../../data/roadmapWorlds';
 import type { Lesson, ModuleItem } from '../../types/pyrex';
 import { RetroCoinAnimation } from '../LottieWidgets';
+import { PixelCloudSprite } from '../PixelCloudDecor';
 import { RoadmapMascotBubble } from './RoadmapMascotBubble';
 import { RoadmapNode } from './RoadmapNode';
 import { RoadmapSnakeGuide } from './RoadmapSnakeGuide';
@@ -37,6 +39,7 @@ export function RoadmapWorldSection({
   onOpenChapterQuiz,
   sectionRef,
 }: RoadmapWorldSectionProps) {
+  const { isLight } = useTheme();
   const meta = getWorldMeta(mod);
   const locked = mod.is_locked;
   const completedCount = mod.lessons.filter((l) => l.is_completed).length;
@@ -76,17 +79,27 @@ export function RoadmapWorldSection({
     >
       {/* World Banner Header */}
       <div
-        className={`relative overflow-hidden rounded-3xl border-2 bg-gradient-to-br p-5 shadow-xl transition-all sm:p-6 ${meta.bannerBg} ${
-          locked ? 'border-[#263640] opacity-85' : 'border-b-4'
-        }`}
+        className={`relative overflow-hidden rounded-3xl border-2 bg-gradient-to-br p-5 shadow-xl transition-all sm:p-6 ${
+          isLight ? meta.lightBannerBg : meta.bannerBg
+        } ${locked ? 'border-[#263640] opacity-90' : 'border-b-4'}`}
         style={!locked ? { borderColor: meta.accentColor } : undefined}
       >
+        {/* Subtle Decorative Cloud Accent in World Banner */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -top-2 right-6 opacity-50 sm:right-12"
+        >
+          <PixelCloudSprite width={96} variant="wispy" isLight={isLight} />
+        </div>
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
               <span
-                className="inline-flex items-center gap-1 rounded-lg px-2.5 py-0.5 font-pixel text-[9px] font-bold uppercase text-[#0B101E]"
-                style={{ backgroundColor: locked ? '#475569' : meta.accentColor }}
+                className="inline-flex items-center gap-1 rounded-lg px-2.5 py-0.5 font-pixel text-[9px] font-bold uppercase"
+                style={{
+                  backgroundColor: locked ? '#475569' : meta.accentColor,
+                  color: locked ? '#FFFFFF' : '#0B101E',
+                }}
               >
                 {isBossWorld && <Crown className="h-3 w-3" />}
                 {meta.realmTag}
@@ -177,6 +190,21 @@ export function RoadmapWorldSection({
 
       {/* Winding Adventure Path */}
       <div className="relative mx-auto mt-8 max-w-2xl">
+        {/* Decorative Sky Clouds Flanking Each World Trail */}
+        <div
+          aria-hidden="true"
+          className="animate-cloud-sway pointer-events-none absolute -left-16 top-20 hidden opacity-85 lg:block"
+        >
+          <PixelCloudSprite width={116} variant="fluffy" isLight={isLight} />
+        </div>
+        <div
+          aria-hidden="true"
+          className="animate-cloud-sway pointer-events-none absolute -right-14 bottom-24 hidden opacity-80 lg:block"
+          style={{ animationDelay: '-3.2s' }}
+        >
+          <PixelCloudSprite width={128} variant="cumulus" isLight={isLight} />
+        </div>
+
         {/* Curved SVG Winding Trail behind nodes */}
         <svg
           aria-hidden="true"
@@ -200,7 +228,7 @@ export function RoadmapWorldSection({
                 {/* Outer road bed */}
                 <path
                   d={d}
-                  stroke="#0B101E"
+                  stroke={isLight ? '#FFFFFF' : '#0B101E'}
                   strokeWidth="22"
                   strokeLinecap="round"
                   fill="none"
@@ -210,12 +238,16 @@ export function RoadmapWorldSection({
                   d={d}
                   stroke={
                     locked
-                      ? '#263640'
+                      ? isLight
+                        ? '#94A3B8'
+                        : '#263640'
                       : segmentDone
                         ? '#58CC02'
                         : segmentActive
                           ? meta.accentColor
-                          : '#334155'
+                          : isLight
+                            ? '#7DD3FC'
+                            : '#334155'
                   }
                   strokeWidth="10"
                   strokeDasharray={segmentActive ? '16 12' : locked ? '10 12' : undefined}

@@ -77,7 +77,10 @@ export function PracticePage() {
           ))}
         </div>
 
-        <div className="overflow-hidden rounded-3xl border-2 border-[#334155] bg-[#131F24] shadow-2xl">
+        <div
+          data-surface="dark-code"
+          className="overflow-hidden rounded-3xl border-2 border-[#334155] bg-[#131F24] shadow-2xl"
+        >
           <div className="flex items-center justify-between border-b-2 border-[#1E293B] bg-[#0F172A] px-5 py-3">
             <span className="font-code text-xs font-bold text-slate-400">sandbox.py</span>
             <div className="flex items-center gap-2">

@@ -448,7 +448,7 @@ export function LessonWorkspace({
         : code.trim().length > 0);
 
   return (
-    <div className="flex min-h-[82vh] flex-col justify-between bg-[#0B101E] text-slate-100">
+    <div className="bg-pixel-grid flex min-h-[82vh] flex-col justify-between bg-[#0B101E] text-slate-100">
       {/* Top Progress + Hearts Bar */}
       <div className="border-b-2 border-[#1E293B] bg-[#0B101E]/95 px-4 py-4 sm:px-8">
         <div className="mx-auto flex max-w-5xl items-center gap-4">
@@ -734,7 +734,10 @@ export function LessonWorkspace({
                   </div>
                 </div>
               ) : (
-                <div className="overflow-hidden rounded-2xl border-2 border-[#334155] bg-[#131F24] shadow-xl">
+                <div
+                  data-surface="dark-code"
+                  className="overflow-hidden rounded-2xl border-2 border-[#334155] bg-[#131F24] shadow-xl"
+                >
                   {/* Editor Top Chrome */}
                   <div className="flex items-center justify-between border-b-2 border-[#1E293B] bg-[#0F172A] px-4 py-2.5">
                     <div className="flex items-center gap-2">

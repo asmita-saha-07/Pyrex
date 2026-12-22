@@ -16,6 +16,7 @@ import { Link } from 'react-router-dom';
 import { formatQuestionTypeLabel } from '../components/LessonModal';
 import { PixelHourglassLoader, RetroCoinAnimation } from '../components/LottieWidgets';
 import { MascotGuideCard } from '../components/MascotStages';
+import { FloatingCloudPair } from '../components/PixelCloudDecor';
 import { useAuth } from '../context/useAuth';
 import { useMascot } from '../context/useMascot';
 import { fetchEventDetail, fetchEvents, runPythonCode, submitEventEntry } from '../services/api';
@@ -226,8 +227,9 @@ export function EventsPage() {
     <div className="bg-pixel-grid min-h-screen bg-[#0B101E] pb-20 pt-8 text-slate-100">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         {/* Events Header */}
-        <div className="mb-8 rounded-3xl border-2 border-[#263640] bg-[#131F24] p-6 shadow-xl sm:p-8">
-          <div className="grid items-center gap-6 lg:grid-cols-12">
+        <div className="relative mb-8 overflow-hidden rounded-3xl border-2 border-[#263640] bg-[#131F24] p-6 shadow-xl sm:p-8">
+          <FloatingCloudPair className="h-24 opacity-50" />
+          <div className="relative z-10 grid items-center gap-6 lg:grid-cols-12">
             <div className="lg:col-span-7">
               <span className="inline-flex items-center gap-1.5 font-pixel text-[10px] uppercase tracking-widest text-[#FF9600]">
                 <Swords className="h-3.5 w-3.5" />
@@ -283,8 +285,20 @@ export function EventsPage() {
                 <div>
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span
-                      className="rounded-lg px-2.5 py-0.5 font-pixel text-[9px] uppercase text-[#0B101E]"
-                      style={{ backgroundColor: ev.theme_color }}
+                      className="rounded-lg px-2.5 py-0.5 font-pixel text-[9px] uppercase"
+                      style={{
+                        backgroundColor:
+                          ev.theme_color.toLowerCase() === '#6366f1'
+                            ? '#4F46E5'
+                            : ev.theme_color.toLowerCase() === '#a855f7'
+                              ? '#7E22CE'
+                              : ev.theme_color,
+                        color:
+                          ev.theme_color.toLowerCase() === '#6366f1' ||
+                          ev.theme_color.toLowerCase() === '#a855f7'
+                            ? '#FFFFFF'
+                            : '#0B101E',
+                      }}
                     >
                       {ev.category}
                     </span>
@@ -530,7 +544,10 @@ export function EventsPage() {
                               })}
                             </div>
                           ) : usesCode ? (
-                            <div className="mt-3 overflow-hidden rounded-xl border border-[#334155] bg-[#0B101E]">
+                            <div
+                              data-surface="dark-code"
+                              className="mt-3 overflow-hidden rounded-xl border border-[#334155] bg-[#0B101E]"
+                            >
                               <div className="flex items-center justify-between border-b border-[#1E293B] bg-[#0F172A] px-3 py-1.5">
                                 <span className="font-code text-[11px] text-slate-400">
                                   {q.question_type === 'debugging' ? 'debug.py' : 'arena.py'}

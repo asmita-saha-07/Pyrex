@@ -22,10 +22,12 @@ import { RetroCoinAnimation, SlitheringLoaderBar } from '../components/LottieWid
 import { SpiritualMascot } from '../components/MascotStages';
 import { OwlMascot } from '../components/OwlMascot';
 import { ChapterPixelArt, PixelHeroLandscape, PixelTownBanner } from '../components/PixelArt';
+import { CloudHorizonBank } from '../components/PixelCloudDecor';
 import { RiveMascot } from '../components/RiveMascot';
 import { SnakeHeroGame } from '../components/SnakeHeroGame';
 import { useAuth } from '../context/useAuth';
 import { useMascot } from '../context/useMascot';
+import { useTheme } from '../context/useTheme';
 import { runPythonCode } from '../services/api';
 
 const CURRENT_YEAR = new Date().getFullYear();
@@ -38,11 +40,11 @@ const OWL_QUOTES = [
 ];
 
 const HERO_CLASSES_PREVIEW = [
-  { id: 'mage', name: 'Mage', role: 'Arcane Codemancer', color: '#A855F7' },
-  { id: 'swordmaster', name: 'Swordmaster', role: 'Blade of Logic', color: '#EF4444' },
-  { id: 'beast_tamer', name: 'Beast Tamer', role: 'Python Whisperer', color: '#22C55E' },
-  { id: 'healer', name: 'Healer', role: 'Debugger Sage', color: '#06B6D4' },
-  { id: 'wanderer', name: 'Wanderer', role: 'Char for All', color: '#FF9600' },
+  { id: 'mage', name: 'Mage', role: 'Arcane Codemancer', color: '#C084FC', lightColor: '#6D28D9' },
+  { id: 'swordmaster', name: 'Swordmaster', role: 'Blade of Logic', color: '#F87171', lightColor: '#B91C1C' },
+  { id: 'beast_tamer', name: 'Beast Tamer', role: 'Python Whisperer', color: '#4ADE80', lightColor: '#15803D' },
+  { id: 'healer', name: 'Healer', role: 'Debugger Sage', color: '#22D3EE', lightColor: '#0E7490' },
+  { id: 'wanderer', name: 'Wanderer', role: 'Char for All', color: '#FF9600', lightColor: '#9A3412' },
 ];
 
 const CHAPTER_PREVIEWS = [
@@ -91,6 +93,7 @@ const CHAPTER_PREVIEWS = [
 export function LandingPage() {
   const navigate = useNavigate();
   const { isAuthenticated, user } = useAuth();
+  const { isLight } = useTheme();
   const { setCurious, triggerCelebrate } = useMascot();
   const [quoteIdx, setQuoteIdx] = useState(0);
   const [demoCode, setDemoCode] = useState(
@@ -155,7 +158,7 @@ export function LandingPage() {
                 Trial Begins Now!! • Python RPG
               </div>
 
-              <h1 className="font-pixel text-2xl leading-relaxed text-white drop-shadow-[0_4px_0_#070B19] sm:text-4xl lg:leading-snug">
+              <h1 className="hero-title-shadow font-pixel text-2xl leading-relaxed text-white drop-shadow-[0_4px_0_#070B19] sm:text-4xl lg:leading-snug">
                 Start Your <span className="text-[#FF9600]">Python</span> Adventure
               </h1>
 
@@ -229,7 +232,8 @@ export function LandingPage() {
       </section>
 
       {/* 2. Storyline & Mascot Awakening Arc */}
-      <section className="border-b-2 border-[#1E293B] bg-[#0D1424] py-16">
+      <section className="relative border-b-2 border-[#1E293B] bg-[#0D1424] py-16">
+        <CloudHorizonBank flip className="absolute inset-x-0 top-0 h-10 opacity-45" />
         <div className="mx-auto max-w-6xl px-4 sm:px-6">
           <div className="grid items-center gap-8 rounded-3xl border-2 border-[#263640] bg-[#131F24] p-6 sm:p-8 lg:grid-cols-12">
             <div className="lg:col-span-5">
@@ -318,7 +322,10 @@ export function LandingPage() {
               >
                 <CharacterArt characterClass={hero.id} stage={3} size={86} />
                 <h3 className="font-silkscreen mt-3 text-sm font-bold text-white">{hero.name}</h3>
-                <p className="mt-0.5 text-[11px] font-bold" style={{ color: hero.color }}>
+                <p
+                  className="mt-0.5 text-[11px] font-bold"
+                  style={{ color: isLight ? hero.lightColor : hero.color }}
+                >
                   {hero.role}
                 </p>
               </Link>
@@ -341,6 +348,7 @@ export function LandingPage() {
 
           <div className="grid items-center gap-8 lg:grid-cols-12">
             <div
+              data-surface="dark-code"
               onMouseEnter={() => setCurious(true)}
               onMouseLeave={() => setCurious(false)}
               className="overflow-hidden rounded-2xl border-2 border-[#334155] bg-[#131F24] shadow-2xl lg:col-span-7"

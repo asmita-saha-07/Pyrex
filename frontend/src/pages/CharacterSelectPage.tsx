@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom';
 import { CharacterArt } from '../components/CharacterArt';
 import { PixelHourglassLoader } from '../components/LottieWidgets';
 import { MascotGuideCard } from '../components/MascotStages';
+import { FloatingCloudPair } from '../components/PixelCloudDecor';
 import { useAuth } from '../context/useAuth';
 import { useMascot } from '../context/useMascot';
 import { fetchCharacters, selectCharacterClass } from '../services/api';
@@ -85,8 +86,9 @@ export function CharacterSelectPage() {
     <div className="bg-pixel-grid min-h-screen bg-[#0B101E] px-4 py-10 text-slate-100 sm:px-6">
       <div className="mx-auto max-w-6xl">
         {/* Step Header */}
-        <div className="mb-8 text-center">
-          <span className="inline-flex items-center gap-2 rounded-full border border-[#FF9600]/40 bg-[#131F24] px-4 py-1 font-pixel text-[10px] uppercase tracking-widest text-[#FF9600]">
+        <div className="relative mb-8 text-center">
+          <FloatingCloudPair className="-top-4 h-28 opacity-75" />
+          <span className="relative z-10 inline-flex items-center gap-2 rounded-full border border-[#FF9600]/40 bg-[#131F24] px-4 py-1 font-pixel text-[10px] uppercase tracking-widest text-[#FF9600]">
             <Shield className="h-3.5 w-3.5" />
             Step 1 of 2 • Hero Forge
           </span>

@@ -75,7 +75,7 @@ export function EvolutionPage() {
 
   if (isLoading || loading) {
     return (
-      <div className="flex min-h-[80vh] items-center justify-center bg-[#0B101E]">
+      <div className="bg-pixel-grid flex min-h-[80vh] items-center justify-center bg-[#0B101E]">
         <PixelHourglassLoader size={56} label="Entering Evolution Chamber..." />
       </div>
     );
@@ -83,7 +83,7 @@ export function EvolutionPage() {
 
   if (error || !data) {
     return (
-      <div className="flex min-h-[75vh] items-center justify-center bg-[#0B101E] px-4">
+      <div className="bg-pixel-grid flex min-h-[75vh] items-center justify-center bg-[#0B101E] px-4">
         <div className="max-w-md rounded-3xl border-2 border-rose-500/40 bg-[#131F24] p-8 text-center">
           <p className="font-silkscreen text-lg text-white">Evolution Chamber Offline</p>
           <p className="mt-2 text-sm text-slate-300">{error ?? 'Missing progression data.'}</p>

@@ -1,3 +1,4 @@
+import { useTheme } from '../../context/useTheme';
 import { OwlMascot, type OwlMood } from '../OwlMascot';
 
 interface RoadmapMascotBubbleProps {
@@ -19,6 +20,7 @@ export function RoadmapMascotBubble({
   align = 'left',
   accentColor = '#FF9600',
 }: RoadmapMascotBubbleProps) {
+  const { isLight } = useTheme();
   const isRight = align === 'right';
 
   return (
@@ -36,7 +38,7 @@ export function RoadmapMascotBubble({
       >
         <p
           className="font-pixel text-[8px] uppercase tracking-wider"
-          style={{ color: accentColor }}
+          style={{ color: isLight ? '#075985' : accentColor }}
         >
           {title}
         </p>

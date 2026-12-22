@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { CharacterArt } from '../components/CharacterArt';
 import { PixelHourglassLoader, RetroCoinAnimation } from '../components/LottieWidgets';
+import { FloatingCloudPair } from '../components/PixelCloudDecor';
 import { useAuth } from '../context/useAuth';
 import { fetchLeaderboard } from '../services/api';
 import type { LeaderboardResponse } from '../types/pyrex';
@@ -52,8 +53,9 @@ export function LeaderboardPage() {
     <div className="bg-pixel-grid min-h-screen bg-[#0B101E] pb-20 pt-8 text-slate-100">
       <div className="mx-auto max-w-5xl px-4 sm:px-6">
         {/* Header & Weekly/All-Time Switcher */}
-        <div className="mb-8 flex flex-col items-start justify-between gap-5 rounded-3xl border-2 border-[#263640] bg-[#131F24] p-6 shadow-xl sm:flex-row sm:items-center">
-          <div>
+        <div className="relative mb-8 flex flex-col items-start justify-between gap-5 overflow-hidden rounded-3xl border-2 border-[#263640] bg-[#131F24] p-6 shadow-xl sm:flex-row sm:items-center">
+          <FloatingCloudPair className="h-24 opacity-55" />
+          <div className="relative z-10">
             <span className="inline-flex items-center gap-1.5 font-pixel text-[10px] uppercase tracking-widest text-[#FF9600]">
               <Trophy className="h-3.5 w-3.5" />
               Hall of Champions

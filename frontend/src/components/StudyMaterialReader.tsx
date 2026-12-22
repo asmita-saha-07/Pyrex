@@ -389,6 +389,7 @@ export function StudyMaterialReader({
                     return (
                       <div
                         key={key}
+                        data-surface="dark-code"
                         className="overflow-hidden rounded-2xl border-2 border-[#1E293B] bg-[#090D16]"
                       >
                         <div className="flex items-center justify-between border-b border-[#1E293B] bg-[#0F172A] px-3.5 py-2">

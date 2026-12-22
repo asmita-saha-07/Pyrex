@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { CharacterArt } from '../components/CharacterArt';
 import { PixelHourglassLoader } from '../components/LottieWidgets';
 import { MascotGuideCard } from '../components/MascotStages';
+import { FloatingCloudPair } from '../components/PixelCloudDecor';
 import { useAuth } from '../context/useAuth';
 import {
   createCommunityPost,
@@ -111,8 +112,9 @@ export function CommunityPage() {
   return (
     <div className="bg-pixel-grid min-h-screen bg-[#0B101E] pb-20 pt-8 text-slate-100">
       <div className="mx-auto max-w-5xl px-4 sm:px-6">
-        <div className="mb-8 flex flex-col justify-between gap-5 rounded-3xl border-2 border-[#263640] bg-[#131F24] p-6 shadow-xl sm:flex-row sm:items-center">
-          <div>
+        <div className="relative mb-8 flex flex-col justify-between gap-5 overflow-hidden rounded-3xl border-2 border-[#263640] bg-[#131F24] p-6 shadow-xl sm:flex-row sm:items-center">
+          <FloatingCloudPair className="h-24 opacity-50" />
+          <div className="relative z-10">
             <span className="inline-flex items-center gap-1.5 font-pixel text-[10px] uppercase tracking-widest text-[#1CB0F6]">
               <Users className="h-3.5 w-3.5" />
               Pyrex Guild Hall

@@ -17,6 +17,7 @@ import { useNavigate } from 'react-router-dom';
 import { formatQuestionTypeLabel } from '../components/LessonModal';
 import { PixelHourglassLoader, RetroCoinAnimation } from '../components/LottieWidgets';
 import { MascotGuideCard } from '../components/MascotStages';
+import { FloatingCloudPair } from '../components/PixelCloudDecor';
 import { StudyMaterialReader } from '../components/StudyMaterialReader';
 import { useAuth } from '../context/useAuth';
 import { useMascot } from '../context/useMascot';
@@ -596,8 +597,9 @@ export function AssessmentPage() {
   return (
     <div className="bg-pixel-grid min-h-screen bg-[#0B101E] px-4 py-12 text-slate-100 sm:px-6">
       <div className="mx-auto max-w-4xl">
-        <div className="mb-10 text-center">
-          <span className="inline-flex items-center gap-2 rounded-full border border-[#1CB0F6]/40 bg-[#131F24] px-4 py-1 font-pixel text-[10px] uppercase tracking-widest text-[#1CB0F6]">
+        <div className="relative mb-10 text-center">
+          <FloatingCloudPair className="-top-4 h-28 opacity-75" />
+          <span className="relative z-10 inline-flex items-center gap-2 rounded-full border border-[#1CB0F6]/40 bg-[#131F24] px-4 py-1 font-pixel text-[10px] uppercase tracking-widest text-[#1CB0F6]">
             Step 2 of 2 • Skill Calibration
           </span>
           <h1 className="font-silkscreen mt-3 text-3xl font-bold text-white sm:text-4xl">

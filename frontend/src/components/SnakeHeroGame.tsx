@@ -451,7 +451,10 @@ export function SnakeHeroGame() {
   }, [triggerCelebrate]);
 
   return (
-    <div className="relative overflow-hidden rounded-3xl border-4 border-[#334155] bg-[#0D152B] p-3 shadow-[0_20px_60px_rgba(0,0,0,0.65)] sm:p-4">
+    <div
+      data-surface="dark-code"
+      className="relative overflow-hidden rounded-3xl border-4 border-[#334155] bg-[#0D152B] p-3 shadow-[0_20px_60px_rgba(0,0,0,0.45)] sm:p-4"
+    >
       {/* Arcade Bezel Top HUD */}
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-[#1E293B] bg-[#090E1E] px-3.5 py-2.5">
         <div className="flex items-center gap-3">

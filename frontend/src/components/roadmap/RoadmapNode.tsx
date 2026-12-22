@@ -1,5 +1,6 @@
 import { Check, Code2, Crown, Flame, Lock, Play, Star, Swords } from 'lucide-react';
 import { useId } from 'react';
+import { useTheme } from '../../context/useTheme';
 import type { RoadmapNodeKind } from '../../data/roadmapWorlds';
 import type { Lesson } from '../../types/pyrex';
 
@@ -25,6 +26,7 @@ export function RoadmapNode({
   onSelectLocked,
 }: RoadmapNodeProps) {
   const hintId = useId();
+  const { isLight } = useTheme();
 
   const isMilestoneOrBoss = nodeKind === 'milestone' || nodeKind === 'boss';
   const sizeClass = isMilestoneOrBoss
@@ -139,7 +141,7 @@ export function RoadmapNode({
       <div className="mt-2.5 max-w-[190px] text-center sm:max-w-[220px]">
         <p
           className={`text-xs font-extrabold leading-snug sm:text-sm ${
-            isLocked ? 'text-slate-500' : 'text-white'
+            isLocked ? 'text-slate-400' : 'text-white'
           }`}
         >
           {lesson.title}
@@ -150,7 +152,16 @@ export function RoadmapNode({
           ) : lesson.is_completed ? (
             <span className="text-[#89E219]">Completed • +{lesson.xp_reward} XP</span>
           ) : (
-            <span style={{ color: accentColor }}>+{lesson.xp_reward} XP</span>
+            <span
+              className={
+                isLight
+                  ? 'inline-block rounded-full border border-[#BAE6FD] bg-white/90 px-2 py-0.5 text-[#075985] shadow-xs'
+                  : undefined
+              }
+              style={isLight ? undefined : { color: accentColor }}
+            >
+              +{lesson.xp_reward} XP
+            </span>
           )}
         </p>
       </div>

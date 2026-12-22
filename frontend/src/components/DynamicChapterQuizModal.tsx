@@ -500,7 +500,10 @@ export function DynamicChapterQuizModal({
                   )}
 
                   {usesCode && (
-                    <div className="mt-3 overflow-hidden rounded-xl border border-[#334155] bg-[#0B101E]">
+                    <div
+                      data-surface="dark-code"
+                      className="mt-3 overflow-hidden rounded-xl border border-[#334155] bg-[#0B101E]"
+                    >
                       <div className="flex items-center justify-between border-b border-[#1E293B] bg-[#0F172A] px-3 py-1.5">
                         <span className="font-code text-[11px] text-slate-400">
                           {q.question_type === 'debugging' ? 'fix_bug.py' : 'solution.py'}

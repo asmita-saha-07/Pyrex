@@ -10,6 +10,7 @@ import { GlobalWorkerOptions, getDocument } from 'pdfjs-dist';
 import type { PDFDocumentProxy } from 'pdfjs-dist';
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useTheme } from '../context/useTheme';
 import { fetchModulePdfBytes } from '../services/api';
 import {
   getModulePdfProgress,
@@ -49,6 +50,7 @@ export function ModulePdfPreview({
   onProgressChange,
   onExplored,
 }: ModulePdfPreviewProps) {
+  const { isLight } = useTheme();
   const scrollRef = useRef<HTMLDivElement>(null);
   const canvasRefs = useRef<(HTMLCanvasElement | null)[]>([]);
   const pageBoxRefs = useRef<(HTMLDivElement | null)[]>([]);
@@ -295,7 +297,11 @@ export function ModulePdfPreview({
   return (
     <div className="overflow-hidden rounded-3xl border-2 border-[#263640] bg-[#131F24] shadow-xl">
       {/* Sticky Top PDF Toolbar + Live Scroll-Tracked Progress Bar */}
-      <div className="border-b-2 border-[#263640] bg-[#0F172A] px-4 py-3.5 sm:px-5">
+      <div
+        className={`border-b-2 px-4 py-3.5 sm:px-5 ${
+          isLight ? 'border-[#BAE6FD] bg-[#F8FCFF]' : 'border-[#263640] bg-[#0F172A]'
+        }`}
+      >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-2.5">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[#1CB0F6]/40 bg-[#1CB0F6]/15 text-[#1CB0F6]">
@@ -414,11 +420,19 @@ export function ModulePdfPreview({
 
       {/* Scrollable Rendered Source PDF Canvas Stack */}
       {loading ? (
-        <div className="flex min-h-[380px] items-center justify-center bg-[#090D16]">
+        <div
+          className={`flex min-h-[380px] items-center justify-center ${
+            isLight ? 'bg-[#E2EEFA]' : 'bg-[#090D16]'
+          }`}
+        >
           <PixelHourglassLoader size={52} label="Loading Original Module PDF..." />
         </div>
       ) : error ? (
-        <div className="flex min-h-[260px] flex-col items-center justify-center bg-[#090D16] p-8 text-center">
+        <div
+          className={`flex min-h-[260px] flex-col items-center justify-center p-8 text-center ${
+            isLight ? 'bg-[#E2EEFA]' : 'bg-[#090D16]'
+          }`}
+        >
           <p className="font-silkscreen text-base font-bold text-rose-300">
             PDF Preview Unavailable
           </p>
@@ -428,7 +442,9 @@ export function ModulePdfPreview({
         <div
           ref={scrollRef}
           onScroll={handleScroll}
-          className="max-h-[66vh] space-y-5 overflow-y-auto bg-[#090D16] px-3 py-5 sm:px-6"
+          className={`max-h-[66vh] space-y-5 overflow-y-auto px-3 py-5 sm:px-6 ${
+            isLight ? 'bg-[#E2EEFA]' : 'bg-[#090D16]'
+          }`}
         >
           {pageSizes.map((natural, idx) => {
             const pageNum = idx + 1;

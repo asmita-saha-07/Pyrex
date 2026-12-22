@@ -1,36 +1,5 @@
 import { useTheme } from '../context/useTheme';
-
-interface PixelCloudProps {
-  width: number;
-  className?: string;
-  isLight: boolean;
-}
-
-function PixelCloud({ width, className = '', isLight }: PixelCloudProps) {
-  const mainFill = isLight ? '#FFFFFF' : '#131D3B';
-  const shadeFill = isLight ? '#D7EEFF' : '#0B1228';
-  const height = Math.round(width * 0.48);
-
-  return (
-    <svg
-      width={width}
-      height={height}
-      viewBox="0 0 120 58"
-      fill="none"
-      className={className}
-      aria-hidden="true"
-    >
-      {/* Stepped pixel cloud silhouette */}
-      <rect x="34" y="4" width="38" height="12" fill={mainFill} />
-      <rect x="20" y="14" width="68" height="14" fill={mainFill} />
-      <rect x="6" y="26" width="102" height="18" fill={mainFill} />
-      <rect x="0" y="38" width="120" height="12" fill={mainFill} />
-      {/* Subtle underside pixel shading */}
-      <rect x="0" y="48" width="120" height="6" fill={shadeFill} />
-      <rect x="10" y="54" width="96" height="4" fill={shadeFill} opacity="0.6" />
-    </svg>
-  );
-}
+import { CloudHorizonBank, PixelCloudSprite, type CloudVariant } from './PixelCloudDecor';
 
 const SPARKLES = [
   { left: '7%', top: '12%', size: 6, delay: '0s', duration: '3.2s' },
@@ -46,10 +15,33 @@ const SPARKLES = [
   { left: '92%', top: '72%', size: 5, delay: '0.9s', duration: '3.3s' },
 ];
 
+const PARALLAX_CLOUDS: Array<{
+  top: string;
+  width: number;
+  variant: CloudVariant;
+  duration: string;
+  delay: string;
+  lightOpacity: string;
+  darkOpacity: string;
+}> = [
+  // High wispy layer (slow, soft depth)
+  { top: '6%', width: 148, variant: 'wispy', duration: '92s', delay: '-18s', lightOpacity: 'opacity-75', darkOpacity: 'opacity-55' },
+  { top: '16%', width: 126, variant: 'wispy', duration: '104s', delay: '-64s', lightOpacity: 'opacity-65', darkOpacity: 'opacity-45' },
+  // Mid billowing layer
+  { top: '11%', width: 196, variant: 'fluffy', duration: '66s', delay: '-10s', lightOpacity: 'opacity-95', darkOpacity: 'opacity-80' },
+  { top: '27%', width: 152, variant: 'cumulus', duration: '76s', delay: '-42s', lightOpacity: 'opacity-90', darkOpacity: 'opacity-70' },
+  { top: '42%', width: 224, variant: 'fluffy', duration: '62s', delay: '-24s', lightOpacity: 'opacity-90', darkOpacity: 'opacity-75' },
+  { top: '56%', width: 142, variant: 'wispy', duration: '84s', delay: '-56s', lightOpacity: 'opacity-80', darkOpacity: 'opacity-60' },
+  // Lower foreground layer
+  { top: '68%', width: 184, variant: 'cumulus', duration: '70s', delay: '-48s', lightOpacity: 'opacity-85', darkOpacity: 'opacity-65' },
+  { top: '81%', width: 168, variant: 'fluffy', duration: '60s', delay: '-8s', lightOpacity: 'opacity-90', darkOpacity: 'opacity-70' },
+];
+
 /**
  * Global animated pixel backdrop shared across all pages in both modes:
- * - Light (White) mode: bright sky-blue gradient, glowing pixel sun, drifting white pixel clouds, sparkles.
- * - Dark mode: #000018 midnight space, glowing pixel moon, drifting indigo pixel clouds, twinkling stars.
+ * - Light mode: luminous sky-blue gradient, radiant pixel sun with beams, 3-depth drifting white pixel clouds,
+ *   sparkle motes, and a soft horizon cloud bank along the bottom.
+ * - Dark mode: #000018 midnight space, glowing cratered pixel moon, drifting indigo clouds, twinkling stars.
  */
 export function AnimatedPixelBackdrop() {
   const { isLight } = useTheme();
@@ -57,11 +49,12 @@ export function AnimatedPixelBackdrop() {
   return (
     <div
       aria-hidden="true"
+      data-testid="animated-pixel-backdrop"
       className="pointer-events-none fixed inset-0 z-0 overflow-hidden transition-colors duration-300"
       style={{
         background: isLight
-          ? 'linear-gradient(180deg, #A3D9FF 0%, #CBE8FF 48%, #E6F4FF 100%)'
-          : '#000018',
+          ? 'linear-gradient(180deg, #7CC9FF 0%, #B4E2FF 38%, #DBF1FF 74%, #EFF9FF 100%)'
+          : 'linear-gradient(180deg, #000018 0%, #040826 60%, #081034 100%)',
       }}
     >
       {/* Subtle pixel grid overlay */}
@@ -69,7 +62,7 @@ export function AnimatedPixelBackdrop() {
         className="absolute inset-0"
         style={{
           backgroundImage: isLight
-            ? 'linear-gradient(to right, rgba(59, 130, 246, 0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(59, 130, 246, 0.06) 1px, transparent 1px)'
+            ? 'linear-gradient(to right, rgba(14, 165, 233, 0.055) 1px, transparent 1px), linear-gradient(to bottom, rgba(14, 165, 233, 0.055) 1px, transparent 1px)'
             : 'linear-gradient(to right, rgba(56, 189, 248, 0.05) 1px, transparent 1px), linear-gradient(to bottom, rgba(56, 189, 248, 0.05) 1px, transparent 1px)',
           backgroundSize: '24px 24px',
         }}
@@ -79,24 +72,36 @@ export function AnimatedPixelBackdrop() {
       <div className="absolute right-6 top-16 sm:right-14 sm:top-20">
         {isLight ? (
           <div className="relative flex items-center justify-center">
-            <div className="h-28 w-28 rounded-full bg-[#FEF08A]/50 blur-xl" />
+            <div className="absolute h-40 w-40 rounded-full bg-[#FEF08A]/55 blur-2xl" />
             <svg
-              width="72"
-              height="72"
-              viewBox="0 0 72 72"
+              width="82"
+              height="82"
+              viewBox="0 0 82 82"
               className="pixel-celestial-bob relative"
               fill="none"
             >
-              <rect x="16" y="4" width="40" height="8" fill="#FEF08A" />
-              <rect x="8" y="12" width="56" height="8" fill="#FEF08A" />
-              <rect x="4" y="20" width="64" height="32" fill="#FDE047" />
-              <rect x="8" y="52" width="56" height="8" fill="#FACC15" />
-              <rect x="16" y="60" width="40" height="8" fill="#FACC15" />
+              {/* Stepped pixel sun rays */}
+              <rect x="38" y="0" width="6" height="8" fill="#FEF08A" />
+              <rect x="38" y="74" width="6" height="8" fill="#FDE047" />
+              <rect x="0" y="38" width="8" height="6" fill="#FEF08A" />
+              <rect x="74" y="38" width="8" height="6" fill="#FDE047" />
+              <rect x="11" y="11" width="6" height="6" fill="#FEF08A" />
+              <rect x="65" y="11" width="6" height="6" fill="#FEF08A" />
+              <rect x="11" y="65" width="6" height="6" fill="#FACC15" />
+              <rect x="65" y="65" width="6" height="6" fill="#FACC15" />
+              {/* Pixel sun core */}
+              <rect x="21" y="13" width="40" height="8" fill="#FEF08A" />
+              <rect x="13" y="21" width="56" height="8" fill="#FEF08A" />
+              <rect x="9" y="29" width="64" height="24" fill="#FDE047" />
+              <rect x="13" y="53" width="56" height="8" fill="#FACC15" />
+              <rect x="21" y="61" width="40" height="8" fill="#FACC15" />
+              {/* Crisp pixel specular highlight */}
+              <rect x="23" y="23" width="12" height="6" fill="#FFFFFF" opacity="0.65" />
             </svg>
           </div>
         ) : (
           <div className="relative flex items-center justify-center">
-            <div className="h-28 w-28 rounded-full bg-[#FDE047]/15 blur-xl" />
+            <div className="absolute h-32 w-32 rounded-full bg-[#FDE047]/15 blur-xl" />
             <svg
               width="72"
               height="72"
@@ -116,7 +121,7 @@ export function AnimatedPixelBackdrop() {
         )}
       </div>
 
-      {/* Twinkling Pixel Stars / Sparkles (same motion in both modes) */}
+      {/* Twinkling Pixel Stars / Sky Sparkles */}
       {SPARKLES.map((s, idx) => (
         <span
           key={idx}
@@ -133,41 +138,33 @@ export function AnimatedPixelBackdrop() {
         />
       ))}
 
-      {/* Drifting Pixel Clouds (same moving clouds in both white & dark mode) */}
-      <div
-        className="pixel-cloud-drift absolute top-[9%]"
-        style={{ animationDuration: '58s', animationDelay: '-12s' }}
-      >
-        <PixelCloud width={180} isLight={isLight} className="opacity-95" />
-      </div>
+      {/* Multi-Depth Parallax Drifting Pixel Clouds */}
+      {PARALLAX_CLOUDS.map((cloud, idx) => (
+        <div
+          key={idx}
+          data-cloud-layer="backdrop"
+          className="pixel-cloud-drift absolute"
+          style={{
+            top: cloud.top,
+            animationDuration: cloud.duration,
+            animationDelay: cloud.delay,
+          }}
+        >
+          <PixelCloudSprite
+            width={cloud.width}
+            variant={cloud.variant}
+            isLight={isLight}
+            className={isLight ? cloud.lightOpacity : cloud.darkOpacity}
+          />
+        </div>
+      ))}
 
-      <div
-        className="pixel-cloud-drift absolute top-[24%]"
-        style={{ animationDuration: '74s', animationDelay: '-38s' }}
-      >
-        <PixelCloud width={135} isLight={isLight} className="opacity-85" />
-      </div>
-
-      <div
-        className="pixel-cloud-drift absolute top-[44%]"
-        style={{ animationDuration: '64s', animationDelay: '-22s' }}
-      >
-        <PixelCloud width={205} isLight={isLight} className="opacity-90" />
-      </div>
-
-      <div
-        className="pixel-cloud-drift absolute top-[66%]"
-        style={{ animationDuration: '82s', animationDelay: '-50s' }}
-      >
-        <PixelCloud width={150} isLight={isLight} className="opacity-80" />
-      </div>
-
-      <div
-        className="pixel-cloud-drift absolute top-[84%]"
-        style={{ animationDuration: '68s', animationDelay: '-8s' }}
-      >
-        <PixelCloud width={165} isLight={isLight} className="opacity-85" />
-      </div>
+      {/* Dreamy Bottom Cloud Bank Horizon in Light Mode */}
+      {isLight && (
+        <div className="absolute inset-x-0 bottom-0 opacity-75">
+          <CloudHorizonBank className="h-16 sm:h-20" />
+        </div>
+      )}
     </div>
   );
 }

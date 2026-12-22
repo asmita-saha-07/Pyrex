@@ -2,6 +2,7 @@ import { Eye, EyeOff, Moon, Sun, X } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { MascotSpeechBubble } from '../components/OwlMascot';
+import { FloatingCloudPair } from '../components/PixelCloudDecor';
 import { useAuth } from '../context/useAuth';
 import { useTheme } from '../context/useTheme';
 import { ApiError } from '../services/api';
@@ -104,9 +105,10 @@ export function AuthPage() {
       </div>
 
       {/* Centered Duolingo-style Auth Form */}
-      <main className="mx-auto mt-6 max-w-md sm:mt-10">
+      <main className="relative mx-auto mt-6 max-w-md sm:mt-10">
+        <FloatingCloudPair className="-top-6 h-28 opacity-80" />
         {/* Mascot Header */}
-        <div className="mb-6 flex justify-center">
+        <div className="relative z-10 mb-6 flex justify-center">
           <MascotSpeechBubble mood="happy" owlSize={76}>
             <p className="font-bold text-white">
               {isSignUp

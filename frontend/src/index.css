@@ -1,12 +1,37 @@
 @import "tailwindcss";
 
 :root {
-  color-scheme: dark;
+  color-scheme: light dark;
   --font-pixel: "Press Start 2P", "Silkscreen", monospace;
   --font-display: "Silkscreen", "Press Start 2P", monospace;
   --font-vt: "VT323", monospace;
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Semantic theme tokens with automatic light/dark fallbacks */
+  --pyrex-accent-light: #0284c7;
+  --pyrex-accent-dark: #1cb0f6;
+  --pyrex-accent: var(--pyrex-accent-dark);
+  --pyrex-scrollbar-track: #0b101e;
+  --pyrex-scrollbar-thumb: #334155;
+}
+
+html[data-theme="dark"] {
+  color-scheme: dark;
+  --pyrex-accent: var(--pyrex-accent-dark);
+  --pyrex-scrollbar-track: #0b101e;
+  --pyrex-scrollbar-thumb: #334155;
+  accent-color: var(--pyrex-accent);
+  scrollbar-color: var(--pyrex-scrollbar-thumb) var(--pyrex-scrollbar-track);
+}
+
+html[data-theme="light"] {
+  color-scheme: light;
+  --pyrex-accent: var(--pyrex-accent-light);
+  --pyrex-scrollbar-track: #e0f2fe;
+  --pyrex-scrollbar-thumb: #7dd3fc;
+  accent-color: var(--pyrex-accent);
+  scrollbar-color: var(--pyrex-scrollbar-thumb) var(--pyrex-scrollbar-track);
 }
 
 body {
@@ -14,80 +39,335 @@ body {
   background-color: #000018;
   color: #f1f5f9;
   margin: 0;
+  overflow-x: clip;
   transition: background-color 0.25s ease, color 0.25s ease;
 }
 
-html[data-theme="light"] {
-  color-scheme: light;
-}
-
 html[data-theme="light"] body {
-  background-color: #cbe8ff;
+  background-color: #bae6fd;
   color: #0f172a;
 }
 
-/* Dark mode uses #000018 as the primary base, letting the moving pixel backdrop shine */
-html[data-theme="dark"] .bg-pixel-grid {
-  background-color: transparent !important;
-  background-image: none !important;
-}
-
-/* White (Light) mode overrides matching the sky-blue & crisp white screenshots */
+/* ============================================================================
+   Global Transparent Grid Surfaces (so AnimatedPixelBackdrop & Clouds show)
+   ============================================================================ */
+html[data-theme="dark"] .bg-pixel-grid,
 html[data-theme="light"] .bg-pixel-grid {
   background-color: transparent !important;
   background-image: none !important;
 }
 
+/* ============================================================================
+   Comprehensive Light Mode Surface, Border, Text & Interactive Polish
+   ============================================================================ */
+
+/* Sticky Header & Mobile Drawer */
 html[data-theme="light"] header.sticky {
-  background-color: rgba(255, 255, 255, 0.9) !important;
-  border-color: #bfdbfe !important;
+  background-color: rgba(255, 255, 255, 0.88) !important;
+  border-color: #bae6fd !important;
+  box-shadow: 0 4px 20px rgba(14, 116, 144, 0.08);
+}
+
+html[data-theme="light"] .bg-\[\#0E1628\] {
+  background-color: rgba(248, 252, 255, 0.98) !important;
+}
+
+/* Page & Section Deep Backgrounds -> Soft Frosted Sky / Cloud Glass */
+html[data-theme="light"] .bg-\[\#0D1424\] {
+  background-color: rgba(240, 249, 255, 0.65) !important;
+}
+
+html[data-theme="light"] footer > div.bg-\[\#090D16\] {
+  background-color: rgba(240, 249, 255, 0.94) !important;
+  border-color: #bae6fd !important;
 }
 
 html[data-theme="light"] .bg-\[\#0B101E\],
 html[data-theme="light"] .bg-\[\#0B101E\]\/95,
 html[data-theme="light"] .bg-\[\#0B101E\]\/90,
 html[data-theme="light"] .bg-\[\#0B101E\]\/80,
-html[data-theme="light"] .bg-\[\#0B101E\]\/60 {
-  background-color: #f0f8ff !important;
+html[data-theme="light"] .bg-\[\#0B101E\]\/60,
+html[data-theme="light"] .bg-\[\#0B101E\]\/50 {
+  background-color: #f0f9ff !important;
 }
 
+/* Primary Cards & Elevated Panels -> Crisp Cloud-White Glass with Soft Sky Shadow */
 html[data-theme="light"] .bg-\[\#131F24\],
 html[data-theme="light"] .bg-\[\#131F24\]\/95,
+html[data-theme="light"] .bg-\[\#131F24\]\/90,
 html[data-theme="light"] .bg-\[\#131F24\]\/80,
 html[data-theme="light"] .bg-\[\#131F24\]\/70,
 html[data-theme="light"] .bg-\[\#1A2029\],
 html[data-theme="light"] .bg-\[\#202F36\] {
-  background-color: rgba(255, 255, 255, 0.92) !important;
+  background-color: rgba(255, 255, 255, 0.94) !important;
+  box-shadow: 0 8px 28px rgba(14, 116, 144, 0.08);
 }
 
+/* Secondary / Selected / Hover Dark Surface Variants in Light Mode */
+html[data-theme="light"] .bg-\[\#1E293B\],
+html[data-theme="light"] .bg-\[\#1E293B\]\/80,
+html[data-theme="light"] .bg-\[\#1E293B\]\/50 {
+  background-color: #e0f2fe !important;
+}
+
+html[data-theme="light"] .bg-\[\#263640\] {
+  background-color: #7dd3fc !important;
+}
+
+html[data-theme="light"] .hover\:bg-\[\#1E293B\]\/50:hover,
+html[data-theme="light"] .hover\:bg-\[\#1E293B\]:hover,
+html[data-theme="light"] .hover\:bg-\[\#1A2930\]:hover,
+html[data-theme="light"] .hover\:bg-\[\#263840\]:hover,
+html[data-theme="light"] .hover\:bg-\[\#19272E\]:hover {
+  background-color: #e0f2fe !important;
+}
+
+html[data-theme="light"] .bg-\[\#17252D\],
+html[data-theme="light"] .bg-\[\#1A2830\],
+html[data-theme="light"] .bg-\[\#1A242B\],
+html[data-theme="light"] .bg-\[\#1B2228\],
+html[data-theme="light"] .bg-\[\#152834\] {
+  background-color: #e0f2fe !important;
+}
+
+html[data-theme="light"] .bg-\[\#1A2530\] {
+  background-color: #cbd5e1 !important;
+}
+
+/* Leaderboard Podium Cards in Light Mode */
+html[data-theme="light"] .bg-\[\#1B1D1A\] {
+  background-color: #fefce8 !important;
+}
+html[data-theme="light"] .bg-\[\#151E28\] {
+  background-color: #f8fafc !important;
+}
+html[data-theme="light"] .bg-\[\#1A181B\] {
+  background-color: #fffbeb !important;
+}
+
+/* Status Banners, Badges & Alerts in Light Mode */
+html[data-theme="light"] .bg-\[\#142913\],
+html[data-theme="light"] .bg-\[\#142913\]\/60,
+html[data-theme="light"] .bg-\[\#142619\] {
+  background-color: #ecfdf5 !important;
+}
+
+html[data-theme="light"] .bg-\[\#2C1418\],
+html[data-theme="light"] .bg-\[\#2C1418\]\/60,
+html[data-theme="light"] .bg-\[\#2A0E12\] {
+  background-color: #fff1f2 !important;
+}
+
+html[data-theme="light"] .bg-\[\#1F1A14\],
+html[data-theme="light"] .bg-\[\#261708\] {
+  background-color: #fffbeb !important;
+}
+
+html[data-theme="light"] .bg-slate-800 {
+  background-color: #e2e8f0 !important;
+}
+
+/* Borders in Light Mode -> Crisp Sky-Slate (meets 3:1 non-text contrast) */
 html[data-theme="light"] .border-\[\#1E293B\],
 html[data-theme="light"] .border-\[\#263640\],
+html[data-theme="light"] .border-\[\#2A3942\],
 html[data-theme="light"] .border-\[\#37464F\],
-html[data-theme="light"] .border-\[\#334155\] {
-  border-color: #bfdbfe !important;
+html[data-theme="light"] .border-\[\#334155\],
+html[data-theme="light"] .border-slate-700,
+html[data-theme="light"] .border-slate-600 {
+  border-color: #93c5fd !important;
 }
 
+/* Base Text Hierarchy in Light Mode (WCAG AA 4.5:1+) */
 html[data-theme="light"] .text-white,
 html[data-theme="light"] .text-slate-100 {
   color: #0f172a !important;
 }
 
+html[data-theme="light"] .hover\:text-white:hover {
+  color: #0284c7 !important;
+}
+
 html[data-theme="light"] .text-slate-200,
 html[data-theme="light"] .text-slate-300 {
-  color: #334155 !important;
+  color: #1e293b !important;
 }
 
 html[data-theme="light"] .text-slate-400 {
+  color: #334155 !important;
+}
+
+html[data-theme="light"] .text-slate-500 {
   color: #475569 !important;
 }
 
-/* Keep solid colored buttons legible in light mode */
-html[data-theme="light"] .bg-\[\#1CB0F6\].text-\[\#0B101E\],
-html[data-theme="light"] .bg-\[\#58CC02\].text-\[\#0B101E\],
-html[data-theme="light"] .bg-\[\#FF9600\].text-\[\#0B101E\] {
+/* Accessible Saturated Brand Accents on Light Backgrounds (WCAG AA 5.5:1+ on both white & sky) */
+html[data-theme="light"] .text-\[\#FF9600\] {
+  color: #9a3412 !important;
+}
+
+html[data-theme="light"] .text-\[\#1CB0F6\] {
+  color: #075985 !important;
+}
+
+html[data-theme="light"] .text-\[\#58CC02\],
+html[data-theme="light"] .text-\[\#89E219\] {
+  color: #166534 !important;
+}
+
+html[data-theme="light"] .text-\[\#A855F7\] {
+  color: #6d28d9 !important;
+}
+
+html[data-theme="light"] .text-amber-100,
+html[data-theme="light"] .text-amber-200,
+html[data-theme="light"] .text-amber-300,
+html[data-theme="light"] .text-amber-300\/90,
+html[data-theme="light"] .text-\[\#FDBA74\] {
+  color: #92400e !important;
+}
+
+html[data-theme="light"] .text-rose-100,
+html[data-theme="light"] .text-rose-200,
+html[data-theme="light"] .text-rose-300,
+html[data-theme="light"] .text-rose-400,
+html[data-theme="light"] .text-\[\#FCA5A5\],
+html[data-theme="light"] .text-\[\#FF6B6B\] {
+  color: #be123c !important;
+}
+
+html[data-theme="light"] .text-emerald-100,
+html[data-theme="light"] .text-emerald-200,
+html[data-theme="light"] .text-emerald-200\/80,
+html[data-theme="light"] .text-emerald-300 {
+  color: #047857 !important;
+}
+
+html[data-theme="light"] .text-purple-200 {
+  color: #6d28d9 !important;
+}
+
+/* Keep solid colored buttons & pills crisp dark ink in light mode */
+html[data-theme="light"] .bg-\[\#1CB0F6\],
+html[data-theme="light"] .bg-\[\#58CC02\],
+html[data-theme="light"] .bg-\[\#FF9600\],
+html[data-theme="light"] .bg-\[\#FACC15\] {
   color: #0b101e !important;
 }
 
+html[data-theme="light"] .bg-\[\#1CB0F6\] .text-white,
+html[data-theme="light"] .bg-\[\#58CC02\] .text-white,
+html[data-theme="light"] .bg-\[\#FF9600\] .text-white {
+  color: #0b101e !important;
+}
+
+/* Hero Headline Crisp Highlight Drop-Shadow in Light Mode */
+html[data-theme="light"] .hero-title-shadow {
+  filter: drop-shadow(0 3px 0 rgba(255, 255, 255, 0.9));
+}
+
+/* Light Mode Dialogs & Modals */
+html[data-theme="light"] dialog {
+  background-color: #f8fcff !important;
+  border-color: #93c5fd !important;
+  color: #0f172a !important;
+  box-shadow: 0 24px 70px rgba(15, 23, 42, 0.22);
+}
+
+html[data-theme="light"] dialog::backdrop {
+  background-color: rgba(15, 23, 42, 0.42);
+  backdrop-filter: blur(6px);
+}
+
+/* ============================================================================
+   Component-Specific Dark Surfaces (Code Editors, Terminals, Arcade Game, PDF Chrome)
+   Follows Modern Web Guidance: preserves rich dark IDE/arcade contrast in Light Mode!
+   ============================================================================ */
+[data-surface="dark-code"] {
+  color-scheme: only dark;
+  color: #f1f5f9 !important;
+}
+
+html[data-theme="light"] [data-surface="dark-code"],
+html[data-theme="light"] [data-surface="dark-code"] .bg-\[\#0B101E\],
+html[data-theme="light"] [data-surface="dark-code"] .bg-\[\#0B101E\]\/95 {
+  background-color: #0b101e !important;
+}
+
+html[data-theme="light"] [data-surface="dark-code"] .bg-\[\#090D16\],
+html[data-theme="light"] [data-surface="dark-code"] .bg-\[\#060910\],
+html[data-theme="light"] [data-surface="dark-code"] .bg-\[\#090E1E\],
+html[data-theme="light"] [data-surface="dark-code"] .bg-\[\#090F24\] {
+  background-color: #090d16 !important;
+}
+
+html[data-theme="light"] [data-surface="dark-code"] .bg-\[\#0F172A\],
+html[data-theme="light"] [data-surface="dark-code"] .bg-\[\#0D152B\] {
+  background-color: #0f172a !important;
+}
+
+html[data-theme="light"] [data-surface="dark-code"] .bg-\[\#131F24\] {
+  background-color: #131f24 !important;
+}
+
+html[data-theme="light"] [data-surface="dark-code"] .border-\[\#1E293B\],
+html[data-theme="light"] [data-surface="dark-code"] .border-\[\#263640\],
+html[data-theme="light"] [data-surface="dark-code"] .border-\[\#334155\],
+html[data-theme="light"] [data-surface="dark-code"] .border-slate-700 {
+  border-color: #334155 !important;
+}
+
+html[data-theme="light"] [data-surface="dark-code"] .text-white,
+html[data-theme="light"] [data-surface="dark-code"] .text-slate-100 {
+  color: #f8fafc !important;
+}
+
+html[data-theme="light"] [data-surface="dark-code"] .text-slate-200,
+html[data-theme="light"] [data-surface="dark-code"] .text-slate-300 {
+  color: #cbd5e1 !important;
+}
+
+html[data-theme="light"] [data-surface="dark-code"] .text-slate-400,
+html[data-theme="light"] [data-surface="dark-code"] .text-slate-500 {
+  color: #94a3b8 !important;
+}
+
+html[data-theme="light"] [data-surface="dark-code"] .text-emerald-300 {
+  color: #6ee7b7 !important;
+}
+
+html[data-theme="light"] [data-surface="dark-code"] .text-rose-400 {
+  color: #fb7185 !important;
+}
+
+html[data-theme="light"] [data-surface="dark-code"] .text-\[\#FF9600\] {
+  color: #ff9600 !important;
+}
+
+html[data-theme="light"] [data-surface="dark-code"] .text-\[\#1CB0F6\] {
+  color: #38bdf8 !important;
+}
+
+html[data-theme="light"] [data-surface="dark-code"] .text-\[\#58CC02\],
+html[data-theme="light"] [data-surface="dark-code"] .text-\[\#89E219\] {
+  color: #89e219 !important;
+}
+
+html[data-theme="light"] [data-surface="dark-code"] .hover\:text-white:hover {
+  color: #ffffff !important;
+}
+
+/* Standalone inline <pre> code blocks stay dark IDE theme with legible emerald code */
+html[data-theme="light"] pre.bg-\[\#090D16\] {
+  color-scheme: only dark;
+  background-color: #0f172a !important;
+  border-color: #334155 !important;
+  color: #6ee7b7 !important;
+}
+
+/* ============================================================================
+   Typography, Pixel Utilities & Animations
+   ============================================================================ */
 .font-pixel {
   font-family: var(--font-pixel);
 }
@@ -168,9 +448,23 @@ dialog::backdrop {
   }
 }
 
+@keyframes cloudSway {
+  0%,
+  100% {
+    transform: translateX(0px) translateY(0px);
+  }
+  50% {
+    transform: translateX(10px) translateY(-4px);
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .animate-float-slow {
     animation: floatSlow 3.6s ease-in-out infinite;
+  }
+
+  .animate-cloud-sway {
+    animation: cloudSway 7.5s ease-in-out infinite;
   }
 
   .roadmap-snake-float {
@@ -210,10 +504,10 @@ dialog::backdrop {
 
 @keyframes pixelCloudDrift {
   0% {
-    transform: translateX(-240px);
+    transform: translateX(-280px);
   }
   100% {
-    transform: translateX(calc(100vw + 240px));
+    transform: translateX(calc(100vw + 280px));
   }
 }
 

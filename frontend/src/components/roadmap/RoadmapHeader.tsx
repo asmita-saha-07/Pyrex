@@ -187,7 +187,7 @@ export function RoadmapHeader({
                       : allDone
                         ? 'border-[#58CC02]/50 bg-[#58CC02]/10 text-[#89E219]'
                         : mod.is_locked
-                          ? 'border-[#263640] bg-[#0B101E]/80 text-slate-500 hover:border-slate-600'
+                          ? 'border-[#263640] bg-[#0B101E]/80 text-slate-400 hover:border-slate-500'
                           : 'border-[#37464F] bg-[#0B101E] text-slate-200 hover:border-[#FF9600]'
                   }`}
                 >
