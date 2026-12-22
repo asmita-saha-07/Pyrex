@@ -1,0 +1,308 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R 7 0 R 9 0 R 11 0 R 13 0 R 15 0 R 17 0 R 19 0 R 21 0 R] /Count 9 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Length 1274 >>
+stream
+BT /F1 10 Tf 36 760 Td 13 TL
+(MODULE 01) Tj
+T* (Introduction to Python) Tj
+T* (Start your programming journey with clear concepts, practical examples and guided activities.) Tj
+T* (BEGINNER LEVEL  |  THEORY + PRACTICE  |  ESTIMATED TIME: 2-3 HOURS) Tj
+T* () Tj
+T* (This module introduces Python as a programming language and helps learners understand where it is used, why it is popular, and how to run a first program. No previous programming experience is required.) Tj
+T* () Tj
+T* (PREREQUISITE: No prior coding knowledge required.) Tj
+T* (LEVEL: Beginner) Tj
+T* (LEARNING FORMAT: Reading, demonstrations, coding practice and quiz) Tj
+T* (WHAT YOU WILL MAKE: A simple Python program that displays messages) Tj
+T* () Tj
+T* (1 Learning Objectives) Tj
+T* (By the end of this module, learners should be able to:) Tj
+T* (- Define programming and explain what Python is.) Tj
+T* (- Describe a brief history of Python and identify its creator.) Tj
+T* (- Recognise important features of the Python language.) Tj
+T* (- Identify common areas where Python is used.) Tj
+T* (- Distinguish source code, interpreter and program output at a basic level.) Tj
+T* (- Choose a suitable tool to write and run a Python program.) Tj
+T* (- Write, run and explain a simple Python statement.) Tj
+ET
+endstream
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 4 0 R >>
+endobj
+6 0 obj
+<< /Length 1734 >>
+stream
+BT /F1 10 Tf 36 760 Td 13 TL
+(PYTHON LEARNING WEBSITE / MODULE 01) Tj
+T* (2 What Is Programming?) Tj
+T* (Programming is the process of giving a computer a set of instructions to perform a task. These instructions are written in a programming language. A program can perform calculations, organise information, display content or automate repetitive work.) Tj
+T* () Tj
+T* (Simple example: A program can ask for two numbers, add them and show the result. The programmer writes the instructions; the computer follows them.) Tj
+T* () Tj
+T* (3 What Is Python?) Tj
+T* (Python is a high-level, general-purpose programming language. It is designed to be readable and relatively easy to learn. Python is used for many kinds of work, including web applications, data analysis, automation, scientific computing and artificial intelligence.) Tj
+T* (HIGH-LEVEL: The language uses concepts and words that are easier for people to read than low-level machine instructions.) Tj
+T* (GENERAL-PURPOSE: It can be used to build many different kinds of programs.) Tj
+T* () Tj
+T* (4 A Brief History of Python) Tj
+T* (Python was created by Guido van Rossum. Work on the language began in the late 1980s, and its first public release appeared in 1991.) Tj
+T* (LATE 1980s: Guido van Rossum begins work on the language.) Tj
+T* (1991: First public release appears.) Tj
+T* (TODAY: Open-source, with a worldwide community and a large ecosystem.) Tj
+T* (Python has continued to develop through contributions from a worldwide community. Today, it is maintained as an open-source language with a large ecosystem of tools and libraries.) Tj
+T* (Fun fact: The name was inspired by the television comedy series Monty Python's Flying Circus, rather than the snake.) Tj
+ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 6 0 R >>
+endobj
+8 0 obj
+<< /Length 1564 >>
+stream
+BT /F1 10 Tf 36 760 Td 13 TL
+(PYTHON LEARNING WEBSITE / MODULE 01) Tj
+T* (5 Key Features of Python) Tj
+T* (- Readable syntax: Python code is designed to be clear and concise.) Tj
+T* (- Interpreted execution: Python programs are commonly run using an implementation that executes the code for the user.) Tj
+T* (- Cross-platform: Python is available on major operating systems, including Windows, macOS and Linux.) Tj
+T* (- Open source: The language and its standard implementation are freely available to use.) Tj
+T* (- Large ecosystem: A wide range of standard-library modules and third-party packages are available.) Tj
+T* (- Multiple programming styles: Python supports procedural, object-oriented and functional approaches.) Tj
+T* () Tj
+T* (6 Where Is Python Used?) Tj
+T* (- Web development: Building server-side applications and web services.) Tj
+T* (- Data science: Cleaning, analysing and visualising data.) Tj
+T* (- Artificial intelligence: Developing machine-learning and AI applications.) Tj
+T* (- Automation: Automating repetitive computer tasks and file operations.) Tj
+T* (- Scientific computing: Supporting research, simulations and numerical work.) Tj
+T* (- Education: Teaching programming concepts and problem-solving.) Tj
+T* () Tj
+T* (7 How a Python Program Runs) Tj
+T* (A beginner-friendly view of running a Python program: the learner writes source code in a file or editor, runs it with a Python interpreter, and sees the result or an error message. The interpreter and Python implementation handle the work needed to execute the program.) Tj
+ET
+endstream
+endobj
+9 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 8 0 R >>
+endobj
+10 0 obj
+<< /Length 1296 >>
+stream
+BT /F1 10 Tf 36 760 Td 13 TL
+(PYTHON LEARNING WEBSITE / MODULE 01) Tj
+T* (1. Write code: Create instructions in a .py file.) Tj
+T* (2. Run Python: Use a Python interpreter to execute the file.) Tj
+T* (3. See the result: Read the output or error message.) Tj
+T* (Remember: An error message is useful feedback. Read it carefully, check the line mentioned and correct the code.) Tj
+T* () Tj
+T* (8 Setting Up Your Python Environment) Tj
+T* (To practise Python, learners need access to a Python interpreter and a place to write code. They may install Python on their computer and use an editor such as IDLE or Visual Studio Code. A browser-based Python environment can also be used when installation is not possible.) Tj
+T* (Basic setup checklist:) Tj
+T* (- Choose a trusted Python distribution and install a current stable version.) Tj
+T* (- Choose a code editor or beginner-friendly environment.) Tj
+T* (- Open the editor and create a new file named hello.py.) Tj
+T* (- Write the sample code in the next section.) Tj
+T* (- Run the file and confirm that the output appears.) Tj
+T* () Tj
+T* (9 Your First Python Program) Tj
+T* (The traditional first program displays the message Hello, World! on the screen.) Tj
+T* (hello.py) Tj
+T* (print\("Hello, World!"\)) Tj
+T* (OUTPUT) Tj
+T* (Hello, World!) Tj
+ET
+endstream
+endobj
+11 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 10 0 R >>
+endobj
+12 0 obj
+<< /Length 1669 >>
+stream
+BT /F1 10 Tf 36 760 Td 13 TL
+(PYTHON LEARNING WEBSITE / MODULE 01) Tj
+T* (Explanation:) Tj
+T* (- print\(\) is a built-in function that displays information.) Tj
+T* (- The text inside quotation marks is a string.) Tj
+T* (- The opening and closing parentheses contain the value passed to print\(\).) Tj
+T* (- Python executes the statement and displays the text as output.) Tj
+T* () Tj
+T* (10 Understanding Basic Syntax) Tj
+T* (Syntax means the rules used to write valid code in a programming language. Python uses indentation to group blocks of code. In this first lesson, focus on writing function names correctly, matching parentheses and quotation marks, and keeping spelling consistent.) Tj
+T* (syntax.py) Tj
+T* (print\("I am learning Python."\)) Tj
+T* (print\("This is my first program."\)) Tj
+T* (OUTPUT) Tj
+T* (I am learning Python.) Tj
+T* (This is my first program.) Tj
+T* () Tj
+T* (Common beginner mistakes:) Tj
+T* (- Missing a closing quotation mark.) Tj
+T* (- Missing a closing parenthesis.) Tj
+T* (- Misspelling the function name, for example writing Print instead of print.) Tj
+T* (- Using curly quotation marks instead of ordinary straight quotation marks in code.) Tj
+T* () Tj
+T* (11 Guided Hands-on Activities) Tj
+T* (Activity 1: Introduce Yourself - Write a program that displays your name, course and a hobby on separate lines.) Tj
+T* (Activity 2: Welcome Message - Display the message Welcome to Python Programming.) Tj
+T* (Activity 3: Multiple Messages - Use three print\(\) statements to display three different messages.) Tj
+T* (Activity 4: Simple Information Card - Display a small text card with a student's name, subject and learning goal.) Tj
+ET
+endstream
+endobj
+13 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 12 0 R >>
+endobj
+14 0 obj
+<< /Length 1131 >>
+stream
+BT /F1 10 Tf 36 760 Td 13 TL
+(PYTHON LEARNING WEBSITE / MODULE 01) Tj
+T* (12 Practice Questions) Tj
+T* (1 In your own words, define programming.) Tj
+T* (2 What is Python, and why is it considered a high-level language?) Tj
+T* (3 Who created Python, and when was it first released?) Tj
+T* (4 Write any four features of Python.) Tj
+T* (5 Name three areas where Python is used.) Tj
+T* (6 What does the print\(\) function do?) Tj
+T* (7 What is the difference between source code and output?) Tj
+T* () Tj
+T* (13 Knowledge Check: Multiple Choice Quiz) Tj
+T* (Choose one answer for each question. The answer key is provided at the end so learners can check their understanding.) Tj
+T* (1 Who created Python?) Tj
+T* (A Dennis Ritchie B Guido van Rossum C James Gosling D Bjarne Stroustrup) Tj
+T* (2 In which year was Python first released?) Tj
+T* (A 1985 B 1991 C 2000 D 2010) Tj
+T* (3 Which function is commonly used to display output?) Tj
+T* (A input\(\) B display\(\) C print\(\) D show\(\)) Tj
+T* (4 Python is best described as:) Tj
+T* (A A general-purpose programming language B A web browser C An operating system D A database) Tj
+ET
+endstream
+endobj
+15 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 14 0 R >>
+endobj
+16 0 obj
+<< /Length 959 >>
+stream
+BT /F1 10 Tf 36 760 Td 13 TL
+(PYTHON LEARNING WEBSITE / MODULE 01) Tj
+T* (5 Which file extension is commonly used for Python source files?) Tj
+T* (A .html B .py C .css D .jpg) Tj
+T* (6 What is the output of print\(2 + 3\) ?) Tj
+T* (A 23 B 5 C 2 + 3 D Error) Tj
+T* (7 Which of these is a common use of Python?) Tj
+T* (A Data analysis B Only image editing C Only writing documents D None of these) Tj
+T* (8 What does syntax mean?) Tj
+T* (A The rules for writing code B The computer screen C A type of keyboard D The program output) Tj
+T* () Tj
+T* (14 Mini Assignment: My First Python Profile) Tj
+T* (Task: Create a Python program that displays a simple personal learning profile. Use at least four print\(\) statements. Your program should display:) Tj
+T* (- A welcome heading) Tj
+T* (- Your name or a sample learner name) Tj
+T* (- The course name: Python Programming) Tj
+T* (- One reason you want to learn Python) Tj
+T* (- A closing motivational message) Tj
+ET
+endstream
+endobj
+17 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 16 0 R >>
+endobj
+18 0 obj
+<< /Length 951 >>
+stream
+BT /F1 10 Tf 36 760 Td 13 TL
+(PYTHON LEARNING WEBSITE / MODULE 01) Tj
+T* (Sample solution \(for reference\)) Tj
+T* (profile.py) Tj
+T* (print\("=== My Python Learning Profile ==="\)) Tj
+T* (print\("Name: Alex"\)) Tj
+T* (print\("Course: Python Programming"\)) Tj
+T* (print\("Goal: Build useful programs"\)) Tj
+T* (print\("Let us start coding!"\)) Tj
+T* () Tj
+T* (Make it yours: Learners should personalise the sample rather than copy it unchanged.) Tj
+T* () Tj
+T* (15 Module Assessment and Completion) Tj
+T* (How the module is graded \(suggested weights\): 20% Concept questions, 30% MCQ quiz, 30% Hands-on activities, 20% Mini assignment.) Tj
+T* (Completion criteria: Learners should be able to explain what Python is, identify two or more uses, run a Python file, and write a simple program using print\(\).) Tj
+T* () Tj
+T* (Quiz Answer Key) Tj
+T* (Q1 B) Tj
+T* (Q2 B) Tj
+T* (Q3 C) Tj
+T* (Q4 A) Tj
+T* (Q5 B) Tj
+T* (Q6 B) Tj
+T* (Q7 A) Tj
+T* (Q8 A) Tj
+ET
+endstream
+endobj
+19 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 18 0 R >>
+endobj
+20 0 obj
+<< /Length 758 >>
+stream
+BT /F1 10 Tf 36 760 Td 13 TL
+(PYTHON LEARNING WEBSITE / MODULE 01) Tj
+T* (16 Key Terms) Tj
+T* (Programming: Giving a computer instructions to perform tasks.) Tj
+T* (Programming language: A formal language used to write computer programs.) Tj
+T* (Python: A high-level, general-purpose programming language.) Tj
+T* (Source code: The instructions written by a programmer.) Tj
+T* (Interpreter: A program that runs or executes code.) Tj
+T* (Syntax: The rules for writing valid statements in a language.) Tj
+T* (Output: The result produced by a program.) Tj
+T* () Tj
+T* (Module 01 Complete) Tj
+T* (Well done! You have completed the introduction to Python. You are now ready to learn variables, data types, input and output in Module 02: Python Fundamentals.) Tj
+ET
+endstream
+endobj
+21 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 20 0 R >>
+endobj
+xref
+0 22
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000169 00000 n 
+0000000239 00000 n 
+0000001565 00000 n 
+0000001691 00000 n 
+0000003477 00000 n 
+0000003603 00000 n 
+0000005219 00000 n 
+0000005345 00000 n 
+0000006694 00000 n 
+0000006822 00000 n 
+0000008544 00000 n 
+0000008672 00000 n 
+0000009856 00000 n 
+0000009984 00000 n 
+0000010995 00000 n 
+0000011123 00000 n 
+0000012126 00000 n 
+0000012254 00000 n 
+0000013064 00000 n 
+trailer
+<< /Size 22 /Root 1 0 R >>
+startxref
+13192
+%%EOF

@@ -3,7 +3,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from fastapi import Depends, FastAPI, HTTPException, Query, status
+from fastapi import Depends, FastAPI, File, HTTPException, Query, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
 from pymongo import ASCENDING, DESCENDING, ReturnDocument
 from pymongo.database import Database
@@ -16,29 +16,43 @@ from auth import (
     hash_password,
     verify_password,
 )
+from curriculum_pdf import (
+    ensure_curriculum_synced,
+    get_active_curriculum_document,
+    get_configured_pdf_path,
+    get_modules_pdf_dir,
+    ingest_pdf_bytes,
+    list_module_pdf_files,
+)
 from database import close_db, connect_db, get_db, get_next_sequence
 from game_data import (
     ACHIEVEMENTS_CATALOG,
-    ASSESSMENT_QUESTION_MAP,
     CHARACTER_CLASSES,
     COSMETICS_CATALOG,
     MASCOT_STAGES,
     compute_level_info,
-    evaluate_assessment_level,
+    evaluate_dynamic_assessment,
     get_evolution_progress,
-    select_assessment_questions,
 )
 from models import (
     AssessmentDoc,
     CommunityPostDoc,
+    CurriculumDocumentDoc,
+    DynamicQuestionDoc,
     EventDoc,
     EventEntryDoc,
     LessonDoc,
     ModuleDoc,
+    QuizSessionDoc,
     UserAchievementDoc,
     UserDoc,
     UserProgressDoc,
     XPTransactionDoc,
+)
+from question_generator import (
+    generate_dynamic_questions,
+    grade_dynamic_question,
+    is_gemini_configured,
 )
 from sandbox import execute_python_safely
 from schemas import (
@@ -57,14 +71,23 @@ from schemas import (
     CommunityPostOut,
     CosmeticEquipRequest,
     CosmeticOut,
+    CurriculumChapterSummaryOut,
     CurriculumOut,
+    CurriculumSourceOut,
     DashboardOut,
+    DynamicQuestionGradeOut,
+    DynamicQuestionOut,
+    DynamicQuizStartRequest,
+    DynamicQuizStartResponse,
+    DynamicQuizSubmitRequest,
+    DynamicQuizSubmitResponse,
     EventDetailOut,
     EventQuestionOut,
     EventRankingOut,
     EventSubmitRequest,
     EventSubmitResponse,
     EventSummaryOut,
+    KeyTermOut,
     LeaderboardEntryOut,
     LeaderboardOut,
     LessonOut,
@@ -72,7 +95,9 @@ from schemas import (
     LessonSubmitResponse,
     MascotStageOut,
     ModuleOut,
+    ModuleStudyMaterialOut,
     ProgressionOut,
+    StudySectionOut,
     TokenResponse,
     UserLogin,
     UserOut,
@@ -373,6 +398,10 @@ def _serialize_module(
             title=lesson.title,
             lesson_type=lesson.lesson_type,
             is_milestone=lesson.is_milestone,
+            topic=lesson.topic,
+            difficulty=lesson.difficulty,
+            preferred_question_types=list(lesson.preferred_question_types),
+            is_dynamic=lesson.is_dynamic,
             concept_intro=lesson.concept_intro,
             mascot_tip=lesson.mascot_tip,
             prompt=lesson.prompt,
@@ -394,10 +423,98 @@ def _serialize_module(
         xp_reward=module.xp_reward,
         badge_title=module.badge_title,
         theme_color=module.theme_color,
+        topics=list(module.topics),
         is_locked=is_locked,
         unlock_requirement=unlock_req,
         lessons=lessons_out,
     )
+
+
+def _serialize_dynamic_question(q: DynamicQuestionDoc) -> DynamicQuestionOut:
+    """Strip all server-side answer keys before returning a dynamic question to the client."""
+    return DynamicQuestionOut(
+        id=q.id,
+        question_type=q.question_type,
+        difficulty=q.difficulty,
+        topic=q.topic,
+        module_id=q.module_id,
+        lesson_id=q.lesson_id,
+        title=q.title,
+        concept_intro=q.concept_intro,
+        prompt=q.prompt,
+        code_snippet=q.code_snippet,
+        starter_code=q.starter_code,
+        choices=list(q.choices),
+        hint=q.hint,
+        points=q.points,
+        xp_reward=q.xp_reward,
+        source=q.source,
+    )
+
+
+def _serialize_curriculum_source(doc: CurriculumDocumentDoc) -> CurriculumSourceOut:
+    pdf_path = get_configured_pdf_path()
+    mod_pdfs = list_module_pdf_files()
+    has_disk_pdfs = bool(mod_pdfs) or (pdf_path.exists() and pdf_path.is_file())
+    configured_loc = str(get_modules_pdf_dir()) if mod_pdfs else str(pdf_path)
+    return CurriculumSourceOut(
+        source_filename=doc.source_filename,
+        source_type=doc.source_type,
+        content_hash=doc.content_hash,
+        page_count=doc.page_count,
+        raw_text_length=doc.raw_text_length,
+        uploaded_at=doc.uploaded_at,
+        gemini_enabled=is_gemini_configured(),
+        pdf_exists_on_disk=has_disk_pdfs,
+        configured_pdf_path=configured_loc,
+        chapters=[
+            CurriculumChapterSummaryOut(
+                order_index=ch.order_index,
+                slug=ch.slug,
+                title=ch.title,
+                subtitle=ch.subtitle,
+                difficulty=ch.difficulty,
+                topics=list(ch.topics),
+                code_example_count=len(ch.code_examples),
+                page_start=ch.page_start,
+                page_end=ch.page_end,
+            )
+            for ch in doc.chapters
+        ],
+    )
+
+
+def _require_curriculum_admin(current_user: UserDoc) -> None:
+    """Enforce PYREX_ADMIN_EMAILS when configured; otherwise allow authenticated devs."""
+    raw = os.getenv("PYREX_ADMIN_EMAILS", "").strip()
+    if not raw:
+        return
+    allowed = {e.strip().lower() for e in raw.split(",") if e.strip()}
+    if current_user.email.lower() not in allowed:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin privileges required to modify the curriculum PDF.",
+        )
+
+
+def _extract_flexible_answer(
+    raw_ans: Any, question_type: str
+) -> tuple[int | None, str | None, str | None]:
+    """Parse flexible answer payloads (int choice index, string answer/code, or structured dict)."""
+    if isinstance(raw_ans, dict):
+        return (
+            raw_ans.get("selected_choice_index"),
+            raw_ans.get("text_answer"),
+            raw_ans.get("code"),
+        )
+    if isinstance(raw_ans, int) and not isinstance(raw_ans, bool):
+        return raw_ans, None, None
+    if raw_ans is None:
+        return None, None, None
+    sval = str(raw_ans)
+    if question_type in ("code", "debugging"):
+        return None, None, sval
+    return None, sval, None
 
 
 def _event_leaderboard(
@@ -604,17 +721,60 @@ def start_assessment(
     current_user: UserDoc = Depends(get_current_user),
     db: Database[dict[str, Any]] = Depends(get_db),
 ):
-    questions = select_assessment_questions(payload.self_rating)
+    curr_doc = get_active_curriculum_document(db)
+    chapter_orders = [ch.order_index for ch in curr_doc.chapters] or [1]
+
+    # Calibrate difficulty mix across the active curriculum based on self-rating
+    if payload.self_rating == "new":
+        # Complete beginners are tested strictly on Module 1 (the material they just studied!)
+        diff_batches = [("easy", 4), ("medium", 2), ("hard", 1)]
+    elif payload.self_rating == "skilled":
+        diff_batches = [("easy", 2), ("medium", 3), ("hard", 2)]
+    else:
+        diff_batches = [("easy", 1), ("medium", 2), ("hard", 4)]
+
+    generated: list[DynamicQuestionDoc] = []
+    sources_used: set[str] = set()
+    preferred_types = ["mcq", "output_prediction", "fill_blank"]
+
+    for diff, cnt in diff_batches:
+        if payload.self_rating == "new":
+            target_ch = [chapter_orders[0]]
+        elif diff == "easy":
+            target_ch = chapter_orders[: max(1, len(chapter_orders) // 2)]
+        elif diff == "medium":
+            target_ch = chapter_orders
+        else:
+            target_ch = chapter_orders[len(chapter_orders) // 2 :] or chapter_orders
+
+        qs, src, _ = generate_dynamic_questions(
+            db,
+            chapter_orders=target_ch,
+            count=cnt,
+            difficulty=diff,
+            preferred_types=preferred_types,
+            allow_code_execution=False,
+            user=current_user,
+            scope="assessment",
+            xp_reward=15,
+            points=15,
+        )
+        generated.extend(qs)
+        sources_used.add(src)
+
+    gen_source = "gemini" if sources_used == {"gemini"} else "+".join(sorted(sources_used))
     assessment_id = get_next_sequence(db, "assessments")
 
     doc = AssessmentDoc(
         id=assessment_id,
         user_id=current_user.id,
         self_rating=payload.self_rating,
-        question_ids=[q["id"] for q in questions],
+        question_ids=[q.id for q in generated],
+        questions=generated,
+        generation_source=gen_source,
         time_limit_seconds=180,
-        min_answers_required=5,
-        total_questions=len(questions),
+        min_answers_required=min(5, max(1, len(generated))),
+        total_questions=len(generated),
     )
     db["assessments"].insert_one(doc.model_dump())
 
@@ -623,17 +783,20 @@ def start_assessment(
         self_rating=payload.self_rating,
         time_limit_seconds=doc.time_limit_seconds,
         min_answers_required=doc.min_answers_required,
+        generation_source=gen_source,
         questions=[
             AssessmentQuestionOut(
-                id=q["id"],
-                difficulty=q["difficulty"],
-                topic=q["topic"],
-                prompt=q["prompt"],
-                code_snippet=q["code_snippet"],
-                choices=q["choices"],
-                hint=q["hint"],
+                id=q.id,
+                question_type=q.question_type,
+                difficulty=q.difficulty,
+                topic=q.topic,
+                prompt=q.prompt,
+                code_snippet=q.code_snippet,
+                starter_code=q.starter_code,
+                choices=list(q.choices),
+                hint=q.hint,
             )
-            for q in questions
+            for q in generated
         ],
     )
 
@@ -664,16 +827,18 @@ def submit_assessment(
     if started.tzinfo is None:
         started = started.replace(tzinfo=timezone.utc)
     elapsed = (now - started).total_seconds()
-    # Allow 10s grace for network latency
     timed_out = elapsed > (assessment.time_limit_seconds + 10)
 
-    # Validate answers only against this session's questions
+    modules = _all_modules_sorted(db)
+    valid_qids = {q.id for q in assessment.questions}
     valid_answers = {
-        qid: ans
-        for qid, ans in payload.answers.items()
-        if qid in ASSESSMENT_QUESTION_MAP and qid in assessment.question_ids
+        qid: ans for qid, ans in payload.answers.items() if qid in valid_qids
     }
-    evaluation = evaluate_assessment_level(assessment.question_ids, valid_answers)
+    evaluation = evaluate_dynamic_assessment(
+        assessment.questions,
+        valid_answers,
+        max_level=max(1, len(modules)),
+    )
 
     passed = evaluation["passed"] and not timed_out
     recommended_level = evaluation["recommended_level"] if passed else 1
@@ -919,6 +1084,401 @@ def get_curriculum(
     return CurriculumOut(modules=serialized, total_xp_available=total_xp)
 
 
+@app.get("/api/curriculum/source", response_model=CurriculumSourceOut)
+def get_curriculum_source(db: Database[dict[str, Any]] = Depends(get_db)):
+    """Return metadata and parsed chapters of the active curriculum PDF / syllabus."""
+    doc = get_active_curriculum_document(db)
+    return _serialize_curriculum_source(doc)
+
+
+@app.post("/api/admin/curriculum/upload-pdf", response_model=CurriculumSourceOut)
+async def upload_curriculum_pdf(
+    file: UploadFile = File(...),
+    current_user: UserDoc = Depends(get_current_user),
+    db: Database[dict[str, Any]] = Depends(get_db),
+):
+    """Upload a study material PDF, parse chapters into MongoDB, and sync curriculum modules."""
+    _require_curriculum_admin(current_user)
+    filename = (file.filename or "curriculum.pdf").strip()
+    if not filename.lower().endswith(".pdf"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Please upload a valid .pdf study material file.",
+        )
+
+    pdf_bytes = await file.read()
+    if len(pdf_bytes) > 25 * 1024 * 1024:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail="PDF file exceeds the 25 MB limit.",
+        )
+
+    try:
+        synced = ingest_pdf_bytes(
+            db,
+            pdf_bytes,
+            source_filename=filename,
+            save_to_disk=True,
+            force=True,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail=f"Failed to parse PDF: {exc}",
+        ) from exc
+
+    return _serialize_curriculum_source(synced)
+
+
+@app.post("/api/admin/curriculum/reload", response_model=CurriculumSourceOut)
+def reload_curriculum_pdf(
+    current_user: UserDoc = Depends(get_current_user),
+    db: Database[dict[str, Any]] = Depends(get_db),
+):
+    """Re-ingest PDFs from backend/content/modules/ (or backend/content/curriculum.pdf) into MongoDB."""
+    _require_curriculum_admin(current_user)
+    mod_pdfs = list_module_pdf_files()
+    pdf_path = get_configured_pdf_path()
+    if not mod_pdfs and not (pdf_path.exists() and pdf_path.is_file()):
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"No curriculum PDFs found in {get_modules_pdf_dir()} or {pdf_path}.",
+        )
+    try:
+        synced = ensure_curriculum_synced(db, force=True)
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    return _serialize_curriculum_source(synced)
+
+
+# ---------------------------------------------------------------------------
+# Dynamic Quiz Session Endpoints (Curriculum-Grounded, Multi-Type, Non-Repeating)
+# ---------------------------------------------------------------------------
+
+
+@app.post("/api/quiz/start", response_model=DynamicQuizStartResponse)
+def start_dynamic_quiz(
+    payload: DynamicQuizStartRequest,
+    user: UserDoc | None = Depends(get_optional_user),
+    db: Database[dict[str, Any]] = Depends(get_db),
+):
+    """Generate a fresh, curriculum-grounded dynamic quiz session for a module or specific lesson."""
+    modules = _all_modules_sorted(db)
+    module = next((m for m in modules if m.id == payload.module_id), None)
+    if module is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Module not found.")
+
+    if module.order_index > 1 and user is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Sign in to generate quizzes beyond Level 1.",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    completed_ids = _completed_lesson_ids(db, user)
+    unlocked_ids = _compute_unlocked_module_ids(modules, user, completed_ids)
+    if module.id not in unlocked_ids:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=f"Level {module.order_index} is locked. Complete the Level {module.order_index - 1} Star Trial first!",
+        )
+
+    lesson: LessonDoc | None = None
+    if payload.lesson_id is not None:
+        lesson = next((l for l in module.lessons if l.id == payload.lesson_id), None)
+        if lesson is None:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Lesson not found.")
+
+    count = 1 if (lesson is not None and payload.count == 1) else payload.count
+    preferred_types = payload.question_types
+    topic_focus = ""
+    difficulty = payload.difficulty
+    xp_reward = 25
+
+    if lesson is not None:
+        if not preferred_types and lesson.preferred_question_types:
+            preferred_types = list(lesson.preferred_question_types)
+        topic_focus = lesson.topic or lesson.title
+        if difficulty == "auto" and lesson.difficulty in ("easy", "medium", "hard"):
+            difficulty = lesson.difficulty
+        xp_reward = lesson.xp_reward
+
+    questions, gen_source, curr_doc = generate_dynamic_questions(
+        db,
+        chapter_orders=[module.order_index],
+        count=count,
+        difficulty=difficulty,
+        preferred_types=preferred_types,
+        allow_code_execution=True,
+        user=user,
+        scope=f"module:{module.id}",
+        topic_focus=topic_focus,
+        lesson_id=lesson.id if lesson else None,
+        xp_reward=xp_reward,
+        points=20,
+    )
+
+    session_id = get_next_sequence(db, "quiz_sessions")
+    session_doc = QuizSessionDoc(
+        id=session_id,
+        session_type="lesson" if lesson is not None and count == 1 else "module_quiz",
+        user_id=user.id if user else None,
+        module_id=module.id,
+        lesson_id=lesson.id if lesson else None,
+        difficulty=difficulty,
+        curriculum_hash=curr_doc.content_hash,
+        generation_source=gen_source,
+        questions=questions,
+        total_questions=len(questions),
+    )
+    db["quiz_sessions"].insert_one(session_doc.model_dump())
+
+    return DynamicQuizStartResponse(
+        session_id=session_id,
+        module_id=module.id,
+        lesson_id=lesson.id if lesson else None,
+        module_title=module.title,
+        difficulty=difficulty,
+        generation_source=gen_source,
+        curriculum_source=curr_doc.source_filename,
+        questions=[_serialize_dynamic_question(q) for q in questions],
+    )
+
+
+@app.post("/api/quiz/submit", response_model=DynamicQuizSubmitResponse)
+def submit_dynamic_quiz(
+    payload: DynamicQuizSubmitRequest,
+    user: UserDoc | None = Depends(get_optional_user),
+    db: Database[dict[str, Any]] = Depends(get_db),
+):
+    """Grade a dynamically generated quiz session server-side and award XP/progress."""
+    raw = db["quiz_sessions"].find_one({"id": payload.session_id})
+    if raw is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Quiz session not found.")
+
+    session = QuizSessionDoc.model_validate(raw)
+    if session.user_id is not None and (user is None or user.id != session.user_id):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You do not have access to submit this quiz session.",
+        )
+
+    modules = _all_modules_sorted(db)
+    module = next((m for m in modules if m.id == session.module_id), None)
+    if module is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Module not found.")
+
+    ans_map = {a.question_id: a for a in payload.answers}
+    results: list[DynamicQuestionGradeOut] = []
+    correct_count = 0
+
+    for q in session.questions:
+        ans = ans_map.get(q.id)
+        graded = grade_dynamic_question(
+            q,
+            selected_choice_index=ans.selected_choice_index if ans else None,
+            text_answer=ans.text_answer if ans else None,
+            code=ans.code if ans else None,
+        )
+        if graded["correct"]:
+            correct_count += 1
+        results.append(DynamicQuestionGradeOut(**graded))
+
+    total_questions = len(session.questions)
+    accuracy_pct = int(round((correct_count / max(1, total_questions)) * 100))
+    passed = accuracy_pct >= 60 if total_questions > 1 else correct_count == total_questions
+
+    now = datetime.now(timezone.utc)
+    xp_earned = 0
+    leveled_up = False
+    new_level: int | None = None
+    evolved = False
+    evolution_stage: int | None = None
+    mascot_stage: int | None = None
+    unlocked_next_module: int | None = None
+    new_achievements: list[AchievementOut] = []
+
+    if passed:
+        if user is not None:
+            completed_ids = _completed_lesson_ids(db, user)
+            unlocked_ids = _compute_unlocked_module_ids(modules, user, completed_ids)
+
+            if session.lesson_id is not None:
+                lesson = next((l for l in module.lessons if l.id == session.lesson_id), None)
+                reward_xp = lesson.xp_reward if lesson else 25
+                progress = UserProgressDoc(
+                    user_id=user.id,
+                    lesson_id=session.lesson_id,
+                    module_id=module.id,
+                    completed=True,
+                    xp_earned=reward_xp,
+                )
+                try:
+                    db["user_progress"].insert_one(progress.model_dump())
+                except DuplicateKeyError:
+                    pass
+                else:
+                    user, xp_meta, xp_achs = _award_xp(
+                        db,
+                        user,
+                        reward_xp,
+                        source="lesson",
+                        reference_id=f"lesson:{session.lesson_id}",
+                        description=f"Cleared {lesson.title if lesson else 'Dynamic Lesson'}",
+                    )
+                    xp_earned = reward_xp
+                    leveled_up = xp_meta["leveled_up"]
+                    new_level = xp_meta["new_level"]
+                    evolved = xp_meta["evolved"]
+                    evolution_stage = xp_meta["evolution_stage"]
+                    mascot_stage = xp_meta["mascot_stage"]
+                    new_achievements.extend(xp_achs)
+
+                    first_ach = _grant_achievement(db, user.id, "first_spark")
+                    if first_ach:
+                        new_achievements.append(first_ach)
+
+                    if lesson and lesson.is_milestone:
+                        chap_ach = _grant_achievement(
+                            db, user.id, f"chapter_{module.order_index}_master"
+                        )
+                        if chap_ach:
+                            new_achievements.append(chap_ach)
+                        next_mod = next(
+                            (m for m in modules if m.order_index == module.order_index + 1), None
+                        )
+                        if next_mod and next_mod.id not in unlocked_ids:
+                            unlocked_next_module = next_mod.id
+            elif session.submitted_at is None:
+                # Full dynamic chapter quiz awards XP once per session
+                reward_xp = max(15, correct_count * 15)
+                user, xp_meta, xp_achs = _award_xp(
+                    db,
+                    user,
+                    reward_xp,
+                    source="quiz",
+                    reference_id=f"quiz_session:{session.id}",
+                    description=f"Dynamic Quiz: {module.title} ({correct_count}/{total_questions})",
+                )
+                xp_earned = reward_xp
+                leveled_up = xp_meta["leveled_up"]
+                new_level = xp_meta["new_level"]
+                evolved = xp_meta["evolved"]
+                evolution_stage = xp_meta["evolution_stage"]
+                mascot_stage = xp_meta["mascot_stage"]
+                new_achievements.extend(xp_achs)
+        else:
+            xp_earned = max(15, correct_count * 15)
+
+    db["quiz_sessions"].update_one(
+        {"id": session.id},
+        {
+            "$set": {
+                "submitted_at": now,
+                "score": accuracy_pct,
+                "correct_count": correct_count,
+                "passed": passed,
+                "xp_awarded": xp_earned,
+            }
+        },
+    )
+
+    if passed:
+        mascot_feedback = (
+            f"Brilliant mastery! {correct_count}/{total_questions} ({accuracy_pct}%) on {module.title}!"
+        )
+        if unlocked_next_module:
+            mascot_feedback += " You also unlocked the next chapter!"
+    else:
+        mascot_feedback = (
+            f"You scored {correct_count}/{total_questions} ({accuracy_pct}%). Review the feedback and try a fresh set of questions!"
+        )
+
+    return DynamicQuizSubmitResponse(
+        session_id=session.id,
+        module_id=module.id,
+        lesson_id=session.lesson_id,
+        correct_count=correct_count,
+        total_questions=total_questions,
+        accuracy_pct=accuracy_pct,
+        passed=passed,
+        xp_earned=xp_earned,
+        total_xp=user.xp if user else None,
+        mascot_feedback=mascot_feedback,
+        results=results,
+        leveled_up=leveled_up,
+        new_level=new_level,
+        evolved=evolved,
+        evolution_stage=evolution_stage,
+        mascot_stage=mascot_stage,
+        unlocked_next_module=unlocked_next_module,
+        new_achievements=new_achievements,
+    )
+
+
+@app.get("/api/curriculum/modules/{module_id}/study", response_model=ModuleStudyMaterialOut)
+def get_module_study_material(
+    module_id: int,
+    user: UserDoc | None = Depends(get_optional_user),
+    db: Database[dict[str, Any]] = Depends(get_db),
+):
+    """Return structured study material (sections, code examples, objectives, key terms) from the PDF."""
+    modules = _all_modules_sorted(db)
+    module = next((m for m in modules if m.id == module_id), None)
+    if module is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Module not found.")
+
+    if module.order_index > 1:
+        if user is None:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Sign in to study modules beyond Module 1.",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+        completed_ids = _completed_lesson_ids(db, user)
+        unlocked_ids = _compute_unlocked_module_ids(modules, user, completed_ids)
+        if module.id not in unlocked_ids:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Module {module.order_index} is locked. Complete Module {module.order_index - 1} first!",
+            )
+
+    curr_doc = get_active_curriculum_document(db)
+    chapter = next((ch for ch in curr_doc.chapters if ch.order_index == module.order_index), None)
+    if chapter is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Study material not found.")
+
+    key_terms_list = chapter.key_term_definitions or [
+        {"term": q["term"], "definition": q["definition"]}
+        for q in chapter.extracted_questions
+        if q.get("kind") == "key_term" and q.get("term")
+    ]
+
+    return ModuleStudyMaterialOut(
+        module_id=module.id,
+        order_index=module.order_index,
+        title=chapter.title,
+        subtitle=chapter.subtitle,
+        difficulty=chapter.difficulty,
+        description=chapter.description,
+        source_filename=curr_doc.source_filename,
+        learning_objectives=list(chapter.learning_objectives),
+        sections=[
+            StudySectionOut(
+                number=sec.number,
+                title=sec.title,
+                body=sec.body,
+                bullets=list(sec.bullets),
+                code_examples=list(sec.code_examples),
+            )
+            for sec in chapter.study_sections
+        ],
+        key_terms=[KeyTermOut(term=kt["term"], definition=kt["definition"]) for kt in key_terms_list],
+    )
+
+
 @app.get("/api/curriculum/modules/{module_id}", response_model=ModuleOut)
 def get_module_detail(
     module_id: int,
@@ -1003,8 +1563,52 @@ def submit_lesson(
     error = None
     correct = False
     mascot_feedback = ""
+    explanation = ""
 
-    if lesson.lesson_type == "quiz":
+    if payload.session_id is not None:
+        raw_session = db["quiz_sessions"].find_one({"id": payload.session_id})
+        if raw_session is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND, detail="Quiz session not found."
+            )
+        session = QuizSessionDoc.model_validate(raw_session)
+        if session.user_id is not None and (user is None or user.id != session.user_id):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="You do not have access to this quiz session.",
+            )
+        target_q = (
+            next((q for q in session.questions if q.id == payload.question_id), None)
+            if payload.question_id
+            else (session.questions[0] if session.questions else None)
+        )
+        if target_q is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND, detail="Dynamic question not found in session."
+            )
+        graded = grade_dynamic_question(
+            target_q,
+            selected_choice_index=payload.selected_choice_index,
+            text_answer=payload.text_answer,
+            code=payload.code,
+        )
+        correct = bool(graded["correct"])
+        stdout = str(graded["stdout"])
+        error = graded["error"]
+        mascot_feedback = str(graded["feedback"])
+        explanation = str(graded.get("explanation", ""))
+        if correct:
+            db["quiz_sessions"].update_one(
+                {"id": session.id},
+                {
+                    "$set": {
+                        "submitted_at": datetime.now(timezone.utc),
+                        "correct_count": 1,
+                        "passed": True,
+                    }
+                },
+            )
+    elif lesson.lesson_type == "quiz" and lesson.choices:
         if payload.selected_choice_index is None:
             return LessonSubmitResponse(
                 correct=False,
@@ -1018,7 +1622,7 @@ def submit_lesson(
             if correct
             else f"Not quite! Hint: {lesson.mascot_tip}"
         )
-    else:
+    elif lesson.expected_output:
         code = (payload.code or "").strip()
         if not code:
             return LessonSubmitResponse(
@@ -1060,6 +1664,11 @@ def submit_lesson(
             mascot_feedback = (
                 f"Almost there! Expected `{expected_out}` but got `{actual_out or '(nothing)'}`."
             )
+    else:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="This lesson uses dynamically generated questions. Start a session via POST /api/quiz/start and pass session_id.",
+        )
 
     xp_earned = 0
     leveled_up = False
@@ -1129,6 +1738,7 @@ def submit_lesson(
         xp_earned=xp_earned,
         total_xp=user.xp if user else None,
         mascot_feedback=mascot_feedback,
+        explanation=explanation,
         stdout=stdout,
         error=error,
         leveled_up=leveled_up,
@@ -1259,7 +1869,7 @@ def list_events(
                 description=ev.description,
                 difficulty=ev.difficulty,
                 time_limit_seconds=ev.time_limit_seconds,
-                question_count=len(ev.questions),
+                question_count=ev.question_count or len(ev.questions) or 4,
                 xp_reward=ev.xp_reward,
                 reward_cosmetic=cosmetic_out,
                 theme_color=ev.theme_color,
@@ -1270,6 +1880,51 @@ def list_events(
             )
         )
     return results
+
+
+def _create_dynamic_event_session(
+    db: Database[dict[str, Any]],
+    ev: EventDoc,
+    user: UserDoc | None,
+) -> tuple[QuizSessionDoc, str]:
+    """Generate fresh curriculum-grounded questions for a competitive event run."""
+    diff_map = {
+        "beginner": "easy",
+        "intermediate": "medium",
+        "intermediate+": "medium",
+        "advanced": "hard",
+    }
+    diff = diff_map.get(ev.difficulty.lower(), "auto")
+    q_count = ev.question_count or 4
+    points_each = max(20, int(round(100 / max(1, q_count))))
+
+    questions, gen_source, curr_doc = generate_dynamic_questions(
+        db,
+        chapter_orders=ev.target_chapters or None,
+        count=q_count,
+        difficulty=diff,
+        preferred_types=ev.question_types or ["mcq", "output_prediction", "fill_blank"],
+        allow_code_execution=True,
+        user=user,
+        scope=f"event:{ev.id}",
+        xp_reward=25,
+        points=points_each,
+    )
+
+    session_id = get_next_sequence(db, "quiz_sessions")
+    session_doc = QuizSessionDoc(
+        id=session_id,
+        session_type="event",
+        user_id=user.id if user else None,
+        event_id=ev.id,
+        difficulty=diff,
+        curriculum_hash=curr_doc.content_hash,
+        generation_source=gen_source,
+        questions=questions,
+        total_questions=len(questions),
+    )
+    db["quiz_sessions"].insert_one(session_doc.model_dump())
+    return session_doc, gen_source
 
 
 @app.get("/api/events/{event_id}", response_model=EventDetailOut)
@@ -1283,6 +1938,7 @@ def get_event_detail(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Event not found.")
     ev = EventDoc.model_validate(raw)
     rankings = _event_leaderboard(db, ev.id)
+    session_doc, gen_source = _create_dynamic_event_session(db, ev, user)
 
     user_best = None
     user_rank = None
@@ -1308,7 +1964,7 @@ def get_event_detail(
         description=ev.description,
         difficulty=ev.difficulty,
         time_limit_seconds=ev.time_limit_seconds,
-        question_count=len(ev.questions),
+        question_count=len(session_doc.questions),
         xp_reward=ev.xp_reward,
         reward_cosmetic=cosmetic_out,
         theme_color=ev.theme_color,
@@ -1316,15 +1972,22 @@ def get_event_detail(
         participant_count=db["event_entries"].count_documents({"event_id": ev.id}),
         user_best_score=user_best,
         user_rank=user_rank,
+        session_id=session_doc.id,
+        generation_source=gen_source,
         questions=[
             EventQuestionOut(
                 id=q.id,
+                question_type=q.question_type,
+                difficulty=q.difficulty,
+                topic=q.topic,
                 prompt=q.prompt,
                 code_snippet=q.code_snippet,
-                choices=q.choices,
+                starter_code=q.starter_code,
+                choices=list(q.choices),
+                hint=q.hint,
                 points=q.points,
             )
-            for q in ev.questions
+            for q in session_doc.questions
         ],
         leaderboard=rankings,
     )
@@ -1342,15 +2005,58 @@ def submit_event_entry(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Event not found.")
     ev = EventDoc.model_validate(raw)
 
+    session: QuizSessionDoc | None = None
+    if payload.session_id is not None:
+        raw_sess = db["quiz_sessions"].find_one(
+            {"id": payload.session_id, "session_type": "event", "event_id": ev.id}
+        )
+        if raw_sess is not None:
+            session = QuizSessionDoc.model_validate(raw_sess)
+    else:
+        # Fallback: locate the user's most recent event session for this event
+        raw_sess = db["quiz_sessions"].find_one(
+            {"session_type": "event", "event_id": ev.id, "user_id": current_user.id},
+            sort=[("started_at", DESCENDING)],
+        )
+        if raw_sess is not None:
+            session = QuizSessionDoc.model_validate(raw_sess)
+
+    if session is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Active event session not found. Open the event arena first.",
+        )
+
     correct_count = 0
     score = 0
-    for q in ev.questions:
-        selected = payload.answers.get(q.id)
-        if selected is not None and selected == q.correct_index:
+    for q in session.questions:
+        if q.id not in payload.answers or payload.answers[q.id] is None:
+            continue
+        sel_idx, txt_ans, code_ans = _extract_flexible_answer(
+            payload.answers[q.id], q.question_type
+        )
+        graded = grade_dynamic_question(
+            q,
+            selected_choice_index=sel_idx,
+            text_answer=txt_ans,
+            code=code_ans,
+        )
+        if graded["correct"]:
             correct_count += 1
             score += q.points
 
-    total_questions = len(ev.questions)
+    total_questions = len(session.questions)
+    db["quiz_sessions"].update_one(
+        {"id": session.id},
+        {
+            "$set": {
+                "submitted_at": datetime.now(timezone.utc),
+                "score": score,
+                "correct_count": correct_count,
+                "passed": correct_count >= max(1, total_questions // 2),
+            }
+        },
+    )
     accuracy = correct_count / max(1, total_questions)
     clamped_time = min(payload.time_taken_seconds, ev.time_limit_seconds)
 

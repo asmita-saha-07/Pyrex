@@ -1,0 +1,442 @@
+import {
+  CheckCircle2,
+  Play,
+  RefreshCw,
+  Sparkles,
+  Terminal,
+  Trophy,
+  X,
+  XCircle,
+} from 'lucide-react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useAuth } from '../context/useAuth';
+import { useMascot } from '../context/useMascot';
+import { runPythonCode, startDynamicQuiz, submitDynamicQuiz } from '../services/api';
+import type {
+  DynamicAnswerPayload,
+  DynamicQuizStartResponse,
+  DynamicQuizSubmitResponse,
+  ModuleItem,
+} from '../types/pyrex';
+import { formatQuestionTypeLabel } from './LessonModal';
+import { PixelHourglassLoader, RetroCoinAnimation } from './LottieWidgets';
+import { MascotGuideCard } from './MascotStages';
+
+interface DynamicChapterQuizModalProps {
+  open: boolean;
+  module: ModuleItem | null;
+  onClose: () => void;
+}
+
+export function DynamicChapterQuizModal({
+  open,
+  module,
+  onClose,
+}: DynamicChapterQuizModalProps) {
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const { user, refreshUser } = useAuth();
+  const { triggerCelebrate } = useMascot();
+
+  const [difficulty, setDifficulty] = useState<'auto' | 'easy' | 'medium' | 'hard'>('auto');
+  const [session, setSession] = useState<DynamicQuizStartResponse | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const [choiceAnswers, setChoiceAnswers] = useState<Record<string, number>>({});
+  const [textAnswers, setTextAnswers] = useState<Record<string, string>>({});
+  const [codeAnswers, setCodeAnswers] = useState<Record<string, string>>({});
+  const [sandboxOutputs, setSandboxOutputs] = useState<
+    Record<string, { stdout: string; error: string | null; running: boolean }>
+  >({});
+  const [result, setResult] = useState<DynamicQuizSubmitResponse | null>(null);
+
+  const loadQuiz = useCallback(
+    async (modId: number, diff: 'auto' | 'easy' | 'medium' | 'hard') => {
+      setLoading(true);
+      setError(null);
+      setResult(null);
+      setChoiceAnswers({});
+      setTextAnswers({});
+      setSandboxOutputs({});
+
+      try {
+        const res = await startDynamicQuiz({
+          module_id: modId,
+          difficulty: diff,
+          count: 5,
+        });
+        setSession(res);
+        const initialCode: Record<string, string> = {};
+        for (const q of res.questions) {
+          if (q.question_type === 'code' || q.question_type === 'debugging') {
+            initialCode[q.id] = q.starter_code || '';
+          }
+        }
+        setCodeAnswers(initialCode);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Unable to generate chapter quiz.');
+      } finally {
+        setLoading(false);
+      }
+    },
+    []
+  );
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+
+    if (open && module) {
+      if (!dialog.open) dialog.showModal();
+      void loadQuiz(module.id, difficulty);
+    } else if (!open && dialog.open) {
+      dialog.close();
+    }
+
+    const handleClose = () => {
+      dialog.returnValue = '';
+      onClose();
+    };
+    dialog.addEventListener('close', handleClose);
+    return () => dialog.removeEventListener('close', handleClose);
+  }, [open, module, difficulty, loadQuiz, onClose]);
+
+  const handleRunSnippet = async (questionId: string) => {
+    const code = codeAnswers[questionId] || '';
+    setSandboxOutputs((prev) => ({
+      ...prev,
+      [questionId]: { stdout: '', error: null, running: true },
+    }));
+    try {
+      const res = await runPythonCode(code);
+      setSandboxOutputs((prev) => ({
+        ...prev,
+        [questionId]: { stdout: res.stdout, error: res.error, running: false },
+      }));
+    } catch (err) {
+      setSandboxOutputs((prev) => ({
+        ...prev,
+        [questionId]: {
+          stdout: '',
+          error: err instanceof Error ? err.message : 'Execution failed',
+          running: false,
+        },
+      }));
+    }
+  };
+
+  const handleSubmit = async () => {
+    if (!session) return;
+    setSubmitting(true);
+    setError(null);
+
+    const answers: DynamicAnswerPayload[] = session.questions.map((q) => ({
+      question_id: q.id,
+      selected_choice_index: choiceAnswers[q.id],
+      text_answer: textAnswers[q.id],
+      code: codeAnswers[q.id],
+    }));
+
+    try {
+      const res = await submitDynamicQuiz({
+        session_id: session.session_id,
+        answers,
+      });
+      setResult(res);
+      if (res.passed) {
+        triggerCelebrate();
+        void refreshUser();
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to grade quiz.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <dialog
+      ref={dialogRef}
+      aria-labelledby={titleId}
+      className="m-auto max-h-[92vh] w-[min(96vw,900px)] overflow-y-auto rounded-3xl border-2 border-[#334155] bg-[#0B101E] p-0 text-slate-100 shadow-2xl"
+    >
+      <div className="p-6 sm:p-8">
+        {/* Header */}
+        <div className="mb-5 flex flex-wrap items-start justify-between gap-4 border-b border-[#1E293B] pb-4">
+          <div>
+            <span className="inline-flex items-center gap-1.5 font-pixel text-[9px] uppercase tracking-widest text-[#1CB0F6]">
+              <Sparkles className="h-3.5 w-3.5" />
+              Dynamic Syllabus Quiz • All 5 Formats
+            </span>
+            <h1 id={titleId} className="font-silkscreen mt-1 text-xl font-bold text-white sm:text-2xl">
+              {module?.title ?? 'Chapter Quiz'}
+            </h1>
+            {session && (
+              <p className="mt-1 text-xs font-bold text-slate-400">
+                Source: {session.curriculum_source} • Engine:{' '}
+                {session.generation_source.includes('gemini') ? 'Gemini AI' : 'Dynamic Syllabus'}
+              </p>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2">
+            <select
+              aria-label="Quiz difficulty"
+              value={difficulty}
+              onChange={(e) =>
+                setDifficulty(e.target.value as 'auto' | 'easy' | 'medium' | 'hard')
+              }
+              className="rounded-xl border border-[#37464F] bg-[#131F24] px-3 py-2 text-xs font-bold text-slate-200"
+            >
+              <option value="auto">Auto Difficulty</option>
+              <option value="easy">Easy</option>
+              <option value="medium">Medium</option>
+              <option value="hard">Hard</option>
+            </select>
+            {module && (
+              <button
+                type="button"
+                onClick={() => void loadQuiz(module.id, difficulty)}
+                className="inline-flex items-center gap-1 rounded-xl border border-[#37464F] bg-[#131F24] px-3 py-2 text-xs font-extrabold text-[#1CB0F6] hover:border-[#1CB0F6]"
+              >
+                <RefreshCw className="h-3.5 w-3.5" />
+                Fresh Set
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => dialogRef.current?.close()}
+              aria-label="Close quiz modal"
+              className="rounded-xl border border-slate-700 bg-[#131F24] p-2 text-slate-400 hover:text-white"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+
+        {loading ? (
+          <div className="flex min-h-[280px] items-center justify-center">
+            <PixelHourglassLoader size={52} label="Forging 5 Fresh Curriculum Challenges..." />
+          </div>
+        ) : error ? (
+          <div className="rounded-2xl border-2 border-rose-500/40 bg-[#2C1418] p-6 text-center">
+            <p className="text-sm font-bold text-rose-200">{error}</p>
+          </div>
+        ) : result && session ? (
+          <div className="space-y-6">
+            <div className="rounded-3xl border-2 border-[#58CC02]/60 bg-[#131F24] p-6 text-center">
+              <Trophy className="mx-auto h-10 w-10 text-[#FACC15]" />
+              <h2 className="font-silkscreen mt-2 text-2xl font-bold text-white">
+                {result.correct_count}/{result.total_questions} Correct ({result.accuracy_pct}%)
+              </h2>
+              {result.xp_earned > 0 && (
+                <p className="mt-2 inline-flex items-center gap-1 rounded-xl border border-[#FF9600]/40 bg-[#FF9600]/15 px-3 py-1 font-silkscreen text-xs font-bold text-[#FF9600]">
+                  <RetroCoinAnimation size={16} />+{result.xp_earned} XP Earned
+                </p>
+              )}
+            </div>
+
+            <MascotGuideCard stage={user?.mascot_stage ?? 1} title="Pip — Syllabus Verdict">
+              {result.mascot_feedback}
+            </MascotGuideCard>
+
+            <div className="space-y-3">
+              {session.questions.map((q, idx) => {
+                const g = result.results.find((r) => r.question_id === q.id);
+                const ok = Boolean(g?.correct);
+                return (
+                  <div
+                    key={q.id}
+                    className={`rounded-2xl border-2 p-4 ${
+                      ok
+                        ? 'border-[#58CC02]/50 bg-[#142913]/60'
+                        : 'border-rose-500/40 bg-[#2C1418]/60'
+                    }`}
+                  >
+                    <div className="flex items-start gap-3">
+                      {ok ? (
+                        <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-[#58CC02]" />
+                      ) : (
+                        <XCircle className="mt-0.5 h-5 w-5 shrink-0 text-rose-400" />
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <p className="text-xs font-extrabold uppercase text-slate-400">
+                          Q{idx + 1} • {formatQuestionTypeLabel(q.question_type)} • {q.difficulty}
+                        </p>
+                        <p className="mt-1 text-sm font-bold text-white">{q.prompt}</p>
+                        <p className="mt-1.5 text-xs font-semibold text-slate-200">
+                          {g?.feedback}
+                        </p>
+                        {g?.explanation && (
+                          <p className="mt-1 text-xs text-slate-300">{g.explanation}</p>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="flex justify-end gap-3">
+              {module && (
+                <button
+                  type="button"
+                  onClick={() => void loadQuiz(module.id, difficulty)}
+                  className="btn-3d inline-flex items-center gap-1.5 rounded-xl border-2 border-[#37464F] border-b-4 bg-[#202F36] px-4 py-2.5 text-xs font-extrabold uppercase text-[#1CB0F6]"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  New Non-Repeating Quiz
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => dialogRef.current?.close()}
+                className="btn-3d rounded-xl border-b-4 border-[#46A302] bg-[#58CC02] px-5 py-2.5 text-xs font-black uppercase text-[#0B101E]"
+              >
+                Done
+              </button>
+            </div>
+          </div>
+        ) : session ? (
+          <div className="space-y-5">
+            {session.questions.map((q, qIdx) => {
+              const usesChoices =
+                q.question_type === 'mcq' ||
+                (q.question_type === 'output_prediction' && q.choices.length > 0);
+              const usesText =
+                q.question_type === 'fill_blank' ||
+                (q.question_type === 'output_prediction' && q.choices.length === 0);
+              const usesCode = q.question_type === 'code' || q.question_type === 'debugging';
+              const sb = sandboxOutputs[q.id];
+
+              return (
+                <div
+                  key={q.id}
+                  className="rounded-2xl border-2 border-[#263640] bg-[#131F24] p-5"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-extrabold">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-slate-400">Q{qIdx + 1}</span>
+                      <span className="rounded-md bg-[#1CB0F6]/15 px-2 py-0.5 uppercase text-[#1CB0F6]">
+                        {formatQuestionTypeLabel(q.question_type)}
+                      </span>
+                      <span className="rounded-md bg-[#0B101E] px-2 py-0.5 uppercase text-slate-300">
+                        {q.difficulty}
+                      </span>
+                    </div>
+                    <span className="text-slate-400">{q.topic}</span>
+                  </div>
+
+                  <p className="mt-2 whitespace-pre-line font-bold text-white">{q.prompt}</p>
+
+                  {q.code_snippet && (
+                    <pre className="font-code mt-3 overflow-x-auto rounded-xl border border-[#1E293B] bg-[#090D16] p-3 text-xs text-emerald-300">
+                      {q.code_snippet}
+                    </pre>
+                  )}
+
+                  {usesChoices && (
+                    <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                      {q.choices.map((ch, cIdx) => {
+                        const selected = choiceAnswers[q.id] === cIdx;
+                        return (
+                          <button
+                            key={`${cIdx}-${ch}`}
+                            type="button"
+                            onClick={() =>
+                              setChoiceAnswers((prev) => ({ ...prev, [q.id]: cIdx }))
+                            }
+                            className={`rounded-xl border-2 px-3.5 py-2.5 text-left font-code text-xs font-bold transition-colors ${
+                              selected
+                                ? 'border-[#1CB0F6] bg-[#1CB0F6]/20 text-white'
+                                : 'border-[#263640] bg-[#0B101E] text-slate-300 hover:border-slate-500'
+                            }`}
+                          >
+                            {ch}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+
+                  {usesText && (
+                    <input
+                      type="text"
+                      value={textAnswers[q.id] ?? ''}
+                      onChange={(e) =>
+                        setTextAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))
+                      }
+                      placeholder={
+                        q.question_type === 'output_prediction'
+                          ? 'Type exact printed output...'
+                          : 'Fill in the blank...'
+                      }
+                      className="font-code mt-3 w-full rounded-xl border-2 border-[#37464F] bg-[#0B101E] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-[#1CB0F6] focus:outline-none"
+                    />
+                  )}
+
+                  {usesCode && (
+                    <div className="mt-3 overflow-hidden rounded-xl border border-[#334155] bg-[#0B101E]">
+                      <div className="flex items-center justify-between border-b border-[#1E293B] bg-[#0F172A] px-3 py-1.5">
+                        <span className="font-code text-[11px] text-slate-400">
+                          {q.question_type === 'debugging' ? 'fix_bug.py' : 'solution.py'}
+                        </span>
+                        <button
+                          type="button"
+                          disabled={sb?.running}
+                          onClick={() => void handleRunSnippet(q.id)}
+                          className="inline-flex items-center gap-1 rounded-lg bg-[#1CB0F6] px-2.5 py-1 text-[11px] font-black uppercase text-[#0B101E]"
+                        >
+                          <Play className="h-3 w-3 fill-current" />
+                          {sb?.running ? 'Running...' : 'Run'}
+                        </button>
+                      </div>
+                      <textarea
+                        value={codeAnswers[q.id] ?? ''}
+                        onChange={(e) =>
+                          setCodeAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))
+                        }
+                        rows={5}
+                        spellCheck={false}
+                        className="font-code w-full resize-y bg-[#0B101E] p-3 text-xs text-emerald-300 focus:outline-none"
+                      />
+                      {sb && (sb.stdout || sb.error) && (
+                        <div className="border-t border-[#1E293B] bg-[#090D16] px-3 py-2">
+                          <p className="mb-1 flex items-center gap-1 text-[10px] font-bold uppercase text-slate-400">
+                            <Terminal className="h-3 w-3 text-[#FF9600]" />
+                            Output
+                          </p>
+                          <pre
+                            className={`font-code whitespace-pre-wrap text-xs ${
+                              sb.error ? 'text-rose-400' : 'text-slate-100'
+                            }`}
+                          >
+                            {sb.error || sb.stdout}
+                          </pre>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+
+            <div className="flex justify-end gap-3 pt-2">
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => void handleSubmit()}
+                className="btn-3d inline-flex items-center gap-2 rounded-2xl border-b-4 border-[#46A302] bg-[#58CC02] px-6 py-3 font-silkscreen text-xs font-bold uppercase text-[#0B101E] disabled:opacity-60 active:border-b-0"
+              >
+                <CheckCircle2 className="h-4 w-4" />
+                {submitting ? 'Grading Quiz...' : 'Submit Dynamic Quiz'}
+              </button>
+            </div>
+          </div>
+        ) : null}
+      </div>
+    </dialog>
+  );
+}

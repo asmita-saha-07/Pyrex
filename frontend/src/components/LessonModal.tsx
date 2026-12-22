@@ -1,23 +1,38 @@
 import {
+  BookOpen,
   CheckCircle2,
   Heart,
   Lock,
   Play,
+  RefreshCw,
   RotateCcw,
+  Sparkles,
   Terminal,
   Volume2,
   VolumeX,
   X,
   XCircle,
 } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/useAuth';
 import { useMascot } from '../context/useMascot';
-import { ApiError, runPythonCode, submitLesson } from '../services/api';
-import type { Lesson, LessonSubmitResponse } from '../types/pyrex';
-import { RetroCoinAnimation, SlitheringLoaderBar } from './LottieWidgets';
+import {
+  ApiError,
+  fetchModuleStudyMaterial,
+  runPythonCode,
+  startDynamicQuiz,
+  submitLesson,
+} from '../services/api';
+import type {
+  DynamicQuestion,
+  Lesson,
+  LessonSubmitResponse,
+  ModuleStudyMaterial,
+} from '../types/pyrex';
+import { PixelHourglassLoader, RetroCoinAnimation, SlitheringLoaderBar } from './LottieWidgets';
 import { MascotSpeechBubble, OwlMascot } from './OwlMascot';
+import { StudyMaterialReader } from './StudyMaterialReader';
 
 /**
  * Light-dismiss fallback for browsers lacking native <dialog closedby="any">.
@@ -87,6 +102,23 @@ function playFeedbackTone(kind: 'success' | 'error') {
     }
   } catch {
     // Ignore audio context restrictions
+  }
+}
+
+export function formatQuestionTypeLabel(qtype: string): string {
+  switch (qtype) {
+    case 'mcq':
+      return 'Multiple Choice';
+    case 'fill_blank':
+      return 'Fill in the Blank';
+    case 'output_prediction':
+      return 'Output Prediction';
+    case 'debugging':
+      return 'Debugging';
+    case 'code':
+      return 'Code Quest';
+    default:
+      return qtype.toUpperCase();
   }
 }
 
@@ -205,8 +237,9 @@ interface LessonWorkspaceProps {
 }
 
 /**
- * Shared Duolingo-style interactive lesson experience used in both
- * /lesson/:moduleId/:lessonId and LessonModal.
+ * Shared Duolingo-style interactive lesson experience powered by dynamically
+ * generated curriculum questions (MCQ, fill-in-the-blank, output prediction,
+ * debugging, and Python coding).
  */
 export function LessonWorkspace({
   lesson,
@@ -220,8 +253,17 @@ export function LessonWorkspace({
 }: LessonWorkspaceProps) {
   const { applyXpUpdate, refreshUser } = useAuth();
   const { triggerCelebrate } = useMascot();
-  const [code, setCode] = useState(lesson.starter_code || '');
+
+  const [sessionId, setSessionId] = useState<number | null>(null);
+  const [question, setQuestion] = useState<DynamicQuestion | null>(null);
+  const [generationSource, setGenerationSource] = useState<string>('curriculum_engine');
+  const [difficultyPref, setDifficultyPref] = useState<'auto' | 'easy' | 'medium' | 'hard'>('auto');
+  const [loadingQuestion, setLoadingQuestion] = useState<boolean>(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  const [code, setCode] = useState('');
   const [selectedChoice, setSelectedChoice] = useState<number | null>(null);
+  const [textAnswer, setTextAnswer] = useState('');
   const [stdout, setStdout] = useState('');
   const [runError, setRunError] = useState<string | null>(null);
   const [isRunning, setIsRunning] = useState(false);
@@ -230,8 +272,72 @@ export function LessonWorkspace({
   const [hearts, setHearts] = useState(5);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [authError, setAuthError] = useState(false);
+  const [showStudyPanel, setShowStudyPanel] = useState(false);
+  const [studyMaterial, setStudyMaterial] = useState<ModuleStudyMaterial | null>(null);
 
-  const progressPercent = Math.round(((lessonIndex + (submitResult?.correct ? 1 : 0)) / Math.max(totalLessons, 1)) * 100);
+  useEffect(() => {
+    let active = true;
+    fetchModuleStudyMaterial(lesson.module_id)
+      .then((mat) => {
+        if (active) setStudyMaterial(mat);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [lesson.module_id]);
+
+  const loadFreshQuestion = useCallback(
+    async (diff: 'auto' | 'easy' | 'medium' | 'hard') => {
+      setLoadingQuestion(true);
+      setLoadError(null);
+      setAuthError(false);
+      setSubmitResult(null);
+      setSelectedChoice(null);
+      setTextAnswer('');
+      setStdout('');
+      setRunError(null);
+
+      try {
+        const res = await startDynamicQuiz({
+          module_id: lesson.module_id,
+          lesson_id: lesson.id,
+          difficulty: diff,
+          count: 1,
+        });
+        const first = res.questions[0] ?? null;
+        setSessionId(res.session_id);
+        setQuestion(first);
+        setGenerationSource(res.generation_source);
+        setCode(first?.starter_code || '');
+      } catch (err) {
+        if (err instanceof ApiError && err.status === 401) {
+          setAuthError(true);
+        } else {
+          setLoadError(err instanceof Error ? err.message : 'Unable to generate question.');
+        }
+      } finally {
+        setLoadingQuestion(false);
+      }
+    },
+    [lesson.id, lesson.module_id]
+  );
+
+  useEffect(() => {
+    void loadFreshQuestion(difficultyPref);
+  }, [loadFreshQuestion, difficultyPref]);
+
+  const progressPercent = Math.round(
+    ((lessonIndex + (submitResult?.correct ? 1 : 0)) / Math.max(totalLessons, 1)) * 100
+  );
+
+  const qType = question?.question_type ?? 'mcq';
+  const usesChoiceCards =
+    qType === 'mcq' || (qType === 'output_prediction' && (question?.choices.length ?? 0) > 0);
+  const usesTextInput =
+    qType === 'fill_blank' ||
+    (qType === 'output_prediction' && (question?.choices.length ?? 0) === 0);
+  const usesCodeEditor = qType === 'code' || qType === 'debugging';
 
   const handleRunCode = async () => {
     setIsRunning(true);
@@ -248,17 +354,21 @@ export function LessonWorkspace({
   };
 
   const handleCheck = async () => {
+    if (!question || sessionId === null) return;
     setIsSubmitting(true);
     setAuthError(false);
     try {
       const res = await submitLesson({
         module_id: lesson.module_id,
         lesson_id: lesson.id,
-        code: lesson.lesson_type === 'code' ? code : undefined,
-        selected_choice_index: lesson.lesson_type === 'quiz' ? selectedChoice ?? undefined : undefined,
+        session_id: sessionId,
+        question_id: question.id,
+        code: usesCodeEditor ? code : undefined,
+        selected_choice_index: usesChoiceCards ? selectedChoice ?? undefined : undefined,
+        text_answer: usesTextInput ? textAnswer : undefined,
       });
       setSubmitResult(res);
-      if (lesson.lesson_type === 'code') {
+      if (usesCodeEditor) {
         setStdout(res.stdout);
         setRunError(res.error);
       }
@@ -299,23 +409,29 @@ export function LessonWorkspace({
     }
   };
 
-  // Support number key selection 1-4 on quizzes
+  // Support number key selection 1-4 on choice-based questions
   useEffect(() => {
-    if (lesson.lesson_type !== 'quiz' || submitResult?.correct) return;
+    if (!usesChoiceCards || !question || submitResult?.correct) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       const idx = Number(e.key) - 1;
-      if (idx >= 0 && idx < lesson.choices.length) {
+      if (idx >= 0 && idx < question.choices.length) {
         setSelectedChoice(idx);
         setSubmitResult(null);
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [lesson.lesson_type, lesson.choices.length, submitResult?.correct]);
+  }, [usesChoiceCards, question, submitResult?.correct]);
 
   const canCheck =
-    lesson.lesson_type === 'quiz' ? selectedChoice !== null : code.trim().length > 0;
+    !loadingQuestion &&
+    question !== null &&
+    (usesChoiceCards
+      ? selectedChoice !== null
+      : usesTextInput
+        ? textAnswer.trim().length > 0
+        : code.trim().length > 0);
 
   return (
     <div className="flex min-h-[82vh] flex-col justify-between bg-[#0B101E] text-slate-100">
@@ -352,7 +468,11 @@ export function LessonWorkspace({
             aria-label={soundEnabled ? 'Mute sound effects' : 'Enable sound effects'}
             className="rounded-xl border border-slate-700 bg-[#131F24] p-2 text-slate-300 hover:text-white"
           >
-            {soundEnabled ? <Volume2 className="h-4 w-4 text-[#1CB0F6]" /> : <VolumeX className="h-4 w-4" />}
+            {soundEnabled ? (
+              <Volume2 className="h-4 w-4 text-[#1CB0F6]" />
+            ) : (
+              <VolumeX className="h-4 w-4" />
+            )}
           </button>
 
           <div className="flex items-center gap-1.5 rounded-xl border-2 border-[#37464F] bg-[#131F24] px-3 py-1.5 text-sm font-black text-rose-400">
@@ -364,176 +484,320 @@ export function LessonWorkspace({
 
       {/* Main Challenge Body */}
       <div className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-8 sm:py-8">
-        <div className="grid gap-6 lg:grid-cols-12">
-          {/* Left Column: Mascot & Concept */}
-          <div className="space-y-5 lg:col-span-5">
-            <div className="flex items-center gap-2">
-              <span className="rounded-lg border border-[#FF9600]/40 bg-[#FF9600]/15 px-2.5 py-1 font-pixel text-[10px] text-[#FF9600]">
-                +{lesson.xp_reward} XP
-              </span>
-              <span className="rounded-lg border border-[#1CB0F6]/40 bg-[#1CB0F6]/15 px-2.5 py-1 text-xs font-extrabold uppercase text-[#1CB0F6]">
-                {lesson.lesson_type === 'code' ? 'Code Quest' : 'Quick Quiz'}
-              </span>
-            </div>
-
-            <h1 className="font-silkscreen text-2xl font-bold text-white">{lesson.title}</h1>
-
-            <MascotSpeechBubble
-              mood={submitResult?.correct ? 'celebrating' : submitResult && !submitResult.correct ? 'thinking' : 'happy'}
-              owlSize={70}
-            >
-              <p className="text-xs font-extrabold uppercase tracking-wider text-[#FF9600]">
-                Pyrex Concept
-              </p>
-              <p className="mt-1 text-sm text-slate-200">{lesson.concept_intro}</p>
-            </MascotSpeechBubble>
-
-            <div className="rounded-2xl border-2 border-[#263640] bg-[#131F24] p-4">
-              <p className="text-xs font-extrabold uppercase tracking-wider text-[#1CB0F6]">
-                Your Mission
-              </p>
-              <p className="mt-1.5 text-base font-bold text-white">{lesson.prompt}</p>
-              <p className="mt-3 text-xs font-semibold text-slate-400">
-                Tip: {lesson.mascot_tip}
-              </p>
-            </div>
+        {loadingQuestion ? (
+          <div className="flex min-h-[340px] items-center justify-center">
+            <PixelHourglassLoader size={56} label="Generating Fresh Syllabus Question..." />
           </div>
+        ) : authError ? (
+          <div className="mx-auto max-w-lg rounded-3xl border-2 border-[#FF9600]/40 bg-[#131F24] p-8 text-center">
+            <OwlMascot size={78} mood="wink" className="mx-auto mb-3" />
+            <h2 className="font-silkscreen text-lg font-bold text-white">
+              Sign in to access this chapter
+            </h2>
+            <p className="mt-2 text-sm text-slate-300">
+              Level 1 is open to everyone, while higher chapters unlock with a free Pyrex account.
+            </p>
+          </div>
+        ) : loadError || !question ? (
+          <div className="mx-auto max-w-lg rounded-3xl border-2 border-rose-500/40 bg-[#131F24] p-8 text-center">
+            <p className="font-silkscreen text-lg text-white">Could Not Generate Question</p>
+            <p className="mt-2 text-sm text-slate-300">{loadError ?? 'No question returned.'}</p>
+            <button
+              type="button"
+              onClick={() => void loadFreshQuestion(difficultyPref)}
+              className="btn-3d mt-5 rounded-2xl border-b-4 border-[#1899D6] bg-[#1CB0F6] px-5 py-2.5 text-xs font-black uppercase text-[#0B101E]"
+            >
+              Try Again
+            </button>
+          </div>
+        ) : (
+          <div className="grid gap-6 lg:grid-cols-12">
+            {/* Left Column: Mascot, Syllabus Context & Controls */}
+            <div className="space-y-5 lg:col-span-5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded-lg border border-[#FF9600]/40 bg-[#FF9600]/15 px-2.5 py-1 font-pixel text-[10px] text-[#FF9600]">
+                  +{lesson.xp_reward} XP
+                </span>
+                <span className="rounded-lg border border-[#1CB0F6]/40 bg-[#1CB0F6]/15 px-2.5 py-1 text-xs font-extrabold uppercase text-[#1CB0F6]">
+                  {formatQuestionTypeLabel(question.question_type)}
+                </span>
+                <span className="rounded-lg border border-slate-700 bg-[#131F24] px-2.5 py-1 text-[11px] font-extrabold uppercase text-slate-300">
+                  {question.difficulty}
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-lg border border-purple-500/40 bg-purple-500/15 px-2 py-1 text-[10px] font-bold uppercase text-purple-200">
+                  <Sparkles className="h-3 w-3" />
+                  {generationSource.includes('gemini') ? 'Gemini AI' : 'Dynamic Syllabus'}
+                </span>
+              </div>
 
-          {/* Right Column: Interactive Editor or Quiz Cards */}
-          <div className="lg:col-span-7">
-            {authError ? (
-              <div className="rounded-3xl border-2 border-[#FF9600]/40 bg-[#131F24] p-6 text-center">
-                <OwlMascot size={78} mood="wink" className="mx-auto mb-3" />
-                <h2 className="font-silkscreen text-lg font-bold text-white">
-                  Sign in to access this module
-                </h2>
-                <p className="mt-2 text-sm text-slate-300">
-                  Module 1 is unlocked for everyone, while Chapters 2–4 unlock with a free Pyrex account.
+              <h1 className="font-silkscreen text-2xl font-bold text-white">
+                {question.title || lesson.title}
+              </h1>
+
+              {/* Difficulty Selector + Fresh Question Regenerate */}
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  aria-label="Question difficulty"
+                  value={difficultyPref}
+                  onChange={(e) =>
+                    setDifficultyPref(e.target.value as 'auto' | 'easy' | 'medium' | 'hard')
+                  }
+                  className="rounded-xl border border-[#37464F] bg-[#131F24] px-3 py-1.5 text-xs font-bold text-slate-200 focus:border-[#1CB0F6] focus:outline-none"
+                >
+                  <option value="auto">Difficulty: Auto</option>
+                  <option value="easy">Easy</option>
+                  <option value="medium">Medium</option>
+                  <option value="hard">Hard</option>
+                </select>
+                <button
+                  type="button"
+                  onClick={() => void loadFreshQuestion(difficultyPref)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#37464F] bg-[#131F24] px-3 py-1.5 text-xs font-extrabold text-[#1CB0F6] hover:border-[#1CB0F6]"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  Fresh Question
+                </button>
+                {studyMaterial && (
+                  <button
+                    type="button"
+                    onClick={() => setShowStudyPanel((s) => !s)}
+                    className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-extrabold transition-colors ${
+                      showStudyPanel
+                        ? 'border-[#58CC02] bg-[#58CC02]/20 text-[#89E219]'
+                        : 'border-[#37464F] bg-[#131F24] text-[#58CC02] hover:border-[#58CC02]'
+                    }`}
+                  >
+                    <BookOpen className="h-3.5 w-3.5" />
+                    {showStudyPanel ? 'Hide Study Guide' : 'Study Material'}
+                  </button>
+                )}
+              </div>
+
+              {showStudyPanel && studyMaterial && (
+                <div className="rounded-2xl border-2 border-[#58CC02]/40 bg-[#0B101E] p-3">
+                  <StudyMaterialReader
+                    material={studyMaterial}
+                    primaryActionLabel="Back to Question"
+                    onPrimaryAction={() => setShowStudyPanel(false)}
+                  />
+                </div>
+              )}
+
+              <MascotSpeechBubble
+                mood={
+                  submitResult?.correct
+                    ? 'celebrating'
+                    : submitResult && !submitResult.correct
+                      ? 'thinking'
+                      : 'happy'
+                }
+                owlSize={70}
+              >
+                <p className="text-xs font-extrabold uppercase tracking-wider text-[#FF9600]">
+                  Curriculum Concept • {question.topic}
+                </p>
+                <p className="mt-1 text-sm text-slate-200">
+                  {question.concept_intro || lesson.concept_intro}
+                </p>
+              </MascotSpeechBubble>
+
+              <div className="rounded-2xl border-2 border-[#263640] bg-[#131F24] p-4">
+                <p className="text-xs font-extrabold uppercase tracking-wider text-[#1CB0F6]">
+                  Your Mission
+                </p>
+                <p className="mt-1.5 whitespace-pre-line text-base font-bold text-white">
+                  {question.prompt}
+                </p>
+                <p className="mt-3 text-xs font-semibold text-slate-400">
+                  Tip: {question.hint || lesson.mascot_tip}
                 </p>
               </div>
-            ) : lesson.lesson_type === 'quiz' ? (
-              <div className="space-y-3">
-                {lesson.choices.map((choice, idx) => {
-                  const isSelected = selectedChoice === idx;
-                  return (
-                    <button
-                      key={choice}
-                      type="button"
-                      onClick={() => {
-                        setSelectedChoice(idx);
-                        setSubmitResult(null);
-                      }}
-                      className={`btn-3d flex w-full items-center gap-4 rounded-2xl border-2 border-b-4 px-5 py-4 text-left transition-colors active:border-b-2 ${
-                        isSelected
-                          ? 'border-[#1CB0F6] bg-[#1CB0F6]/15 text-white'
-                          : 'border-[#37464F] bg-[#131F24] text-slate-200 hover:border-slate-500 hover:bg-[#19272E]'
-                      }`}
-                    >
-                      <span
-                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border-2 font-silkscreen text-xs font-bold ${
-                          isSelected
-                            ? 'border-[#1CB0F6] bg-[#1CB0F6] text-[#0B101E]'
-                            : 'border-[#37464F] bg-[#0B101E] text-slate-400'
-                        }`}
-                      >
-                        {idx + 1}
-                      </span>
-                      <code className="font-code text-sm sm:text-base">{choice}</code>
-                    </button>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="overflow-hidden rounded-2xl border-2 border-[#334155] bg-[#131F24] shadow-xl">
-                {/* Editor Top Chrome */}
-                <div className="flex items-center justify-between border-b-2 border-[#1E293B] bg-[#0F172A] px-4 py-2.5">
-                  <div className="flex items-center gap-2">
-                    <span className="h-3 w-3 rounded-full bg-rose-500/80" />
-                    <span className="h-3 w-3 rounded-full bg-amber-400/80" />
-                    <span className="h-3 w-3 rounded-full bg-emerald-500/80" />
-                    <span className="ml-2 font-code text-xs font-semibold text-slate-400">
-                      quest.py
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setCode(lesson.starter_code || '');
-                        setStdout('');
-                        setRunError(null);
-                        setSubmitResult(null);
-                      }}
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-[#131F24] px-2.5 py-1 text-xs font-bold text-slate-300 hover:text-white"
-                    >
-                      <RotateCcw className="h-3 w-3" />
-                      Reset
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleRunCode}
-                      disabled={isRunning}
-                      className="btn-3d inline-flex items-center gap-1.5 rounded-xl border-b-4 border-[#1899D6] bg-[#1CB0F6] px-3.5 py-1.5 text-xs font-black uppercase tracking-wider text-[#0B101E] hover:brightness-105 disabled:opacity-60 active:border-b-0"
-                    >
-                      <Play className="h-3.5 w-3.5 fill-current" />
-                      {isRunning ? 'Running...' : 'Run Code'}
-                    </button>
-                  </div>
-                </div>
+            </div>
 
-                {/* Code Textarea */}
-                <label htmlFor="pyrex-lesson-editor" className="sr-only">
-                  Python Code Editor
-                </label>
-                <textarea
-                  id="pyrex-lesson-editor"
-                  value={code}
-                  onChange={(e) => {
-                    setCode(e.target.value);
-                    if (submitResult) setSubmitResult(null);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Tab') {
-                      e.preventDefault();
-                      const textarea = e.currentTarget;
-                      const start = textarea.selectionStart;
-                      const end = textarea.selectionEnd;
-                      const next = code.substring(0, start) + '    ' + code.substring(end);
-                      setCode(next);
-                      requestAnimationFrame(() => {
-                        textarea.selectionStart = textarea.selectionEnd = start + 4;
-                      });
-                    }
-                  }}
-                  spellCheck={false}
-                  rows={8}
-                  className="font-code w-full resize-y bg-[#0B101E] p-4 text-sm leading-relaxed text-emerald-300 focus:outline-none"
-                  placeholder="# Write your Python code here..."
-                />
-
-                {/* Output Console */}
-                <div className="border-t-2 border-[#1E293B] bg-[#090D16] p-4">
-                  <div className="mb-1.5 flex items-center justify-between text-xs font-extrabold uppercase tracking-wider text-slate-400">
-                    <span className="inline-flex items-center gap-2">
-                      <Terminal className="h-3.5 w-3.5 text-[#FF9600]" />
-                      Console Output
-                    </span>
-                    {(isRunning || isSubmitting) && <SlitheringLoaderBar width={110} />}
-                  </div>
-                  {runError ? (
-                    <pre className="font-code whitespace-pre-wrap text-xs text-rose-400">{runError}</pre>
-                  ) : stdout ? (
-                    <pre className="font-code whitespace-pre-wrap text-xs text-slate-100">{stdout}</pre>
-                  ) : (
-                    <p className="font-code text-xs text-slate-500">
-                      Click &ldquo;Run Code&rdquo; to preview your output, or &ldquo;Check&rdquo; to submit.
-                    </p>
+            {/* Right Column: Dynamic Question Interactive Workspace */}
+            <div className="lg:col-span-7">
+              {usesChoiceCards ? (
+                <div className="space-y-4">
+                  {question.code_snippet && (
+                    <pre className="font-code overflow-x-auto rounded-2xl border-2 border-[#1E293B] bg-[#090D16] p-4 text-sm text-emerald-300">
+                      {question.code_snippet}
+                    </pre>
                   )}
+                  <div className="space-y-3">
+                    {question.choices.map((choice, idx) => {
+                      const isSelected = selectedChoice === idx;
+                      return (
+                        <button
+                          key={`${idx}-${choice}`}
+                          type="button"
+                          onClick={() => {
+                            setSelectedChoice(idx);
+                            setSubmitResult(null);
+                          }}
+                          className={`btn-3d flex w-full items-center gap-4 rounded-2xl border-2 border-b-4 px-5 py-4 text-left transition-colors active:border-b-2 ${
+                            isSelected
+                              ? 'border-[#1CB0F6] bg-[#1CB0F6]/15 text-white'
+                              : 'border-[#37464F] bg-[#131F24] text-slate-200 hover:border-slate-500 hover:bg-[#19272E]'
+                          }`}
+                        >
+                          <span
+                            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border-2 font-silkscreen text-xs font-bold ${
+                              isSelected
+                                ? 'border-[#1CB0F6] bg-[#1CB0F6] text-[#0B101E]'
+                                : 'border-[#37464F] bg-[#0B101E] text-slate-400'
+                            }`}
+                          >
+                            {idx + 1}
+                          </span>
+                          <code className="font-code text-sm sm:text-base">{choice}</code>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
-            )}
+              ) : usesTextInput ? (
+                <div className="space-y-4 rounded-2xl border-2 border-[#334155] bg-[#131F24] p-5 shadow-xl">
+                  {question.code_snippet && (
+                    <div>
+                      <p className="mb-2 text-xs font-extrabold uppercase tracking-wider text-slate-400">
+                        {qType === 'output_prediction'
+                          ? 'Trace This Python Code'
+                          : 'Complete the Blank (____)'}
+                      </p>
+                      <pre className="font-code overflow-x-auto rounded-xl border-2 border-[#1E293B] bg-[#090D16] p-4 text-sm text-emerald-300">
+                        {question.code_snippet}
+                      </pre>
+                    </div>
+                  )}
+
+                  <div>
+                    <label
+                      htmlFor="pyrex-text-answer"
+                      className="mb-2 block text-xs font-extrabold uppercase tracking-wider text-[#1CB0F6]"
+                    >
+                      {qType === 'output_prediction'
+                        ? 'Predicted Console Output'
+                        : 'Your Fill-in-the-Blank Answer'}
+                    </label>
+                    <input
+                      id="pyrex-text-answer"
+                      type="text"
+                      value={textAnswer}
+                      onChange={(e) => {
+                        setTextAnswer(e.target.value);
+                        if (submitResult) setSubmitResult(null);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && canCheck && !isSubmitting) {
+                          void handleCheck();
+                        }
+                      }}
+                      placeholder={
+                        qType === 'output_prediction'
+                          ? 'Type exact printed output...'
+                          : 'Type the missing token/term...'
+                      }
+                      className="font-code w-full rounded-xl border-2 border-[#37464F] bg-[#0B101E] px-4 py-3 text-base text-white placeholder:text-slate-500 focus:border-[#1CB0F6] focus:outline-none"
+                    />
+                  </div>
+                </div>
+              ) : (
+                <div className="overflow-hidden rounded-2xl border-2 border-[#334155] bg-[#131F24] shadow-xl">
+                  {/* Editor Top Chrome */}
+                  <div className="flex items-center justify-between border-b-2 border-[#1E293B] bg-[#0F172A] px-4 py-2.5">
+                    <div className="flex items-center gap-2">
+                      <span className="h-3 w-3 rounded-full bg-rose-500/80" />
+                      <span className="h-3 w-3 rounded-full bg-amber-400/80" />
+                      <span className="h-3 w-3 rounded-full bg-emerald-500/80" />
+                      <span className="ml-2 font-code text-xs font-semibold text-slate-400">
+                        {qType === 'debugging' ? 'debug_quest.py' : 'quest.py'}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCode(question.starter_code || '');
+                          setStdout('');
+                          setRunError(null);
+                          setSubmitResult(null);
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-[#131F24] px-2.5 py-1 text-xs font-bold text-slate-300 hover:text-white"
+                      >
+                        <RotateCcw className="h-3 w-3" />
+                        Reset
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleRunCode}
+                        disabled={isRunning}
+                        className="btn-3d inline-flex items-center gap-1.5 rounded-xl border-b-4 border-[#1899D6] bg-[#1CB0F6] px-3.5 py-1.5 text-xs font-black uppercase tracking-wider text-[#0B101E] hover:brightness-105 disabled:opacity-60 active:border-b-0"
+                      >
+                        <Play className="h-3.5 w-3.5 fill-current" />
+                        {isRunning ? 'Running...' : 'Run Code'}
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Code Textarea */}
+                  <label htmlFor="pyrex-lesson-editor" className="sr-only">
+                    Python Code Editor
+                  </label>
+                  <textarea
+                    id="pyrex-lesson-editor"
+                    value={code}
+                    onChange={(e) => {
+                      setCode(e.target.value);
+                      if (submitResult) setSubmitResult(null);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Tab') {
+                        e.preventDefault();
+                        const textarea = e.currentTarget;
+                        const start = textarea.selectionStart;
+                        const end = textarea.selectionEnd;
+                        const next = code.substring(0, start) + '    ' + code.substring(end);
+                        setCode(next);
+                        requestAnimationFrame(() => {
+                          textarea.selectionStart = textarea.selectionEnd = start + 4;
+                        });
+                      }
+                    }}
+                    spellCheck={false}
+                    rows={8}
+                    className="font-code w-full resize-y bg-[#0B101E] p-4 text-sm leading-relaxed text-emerald-300 focus:outline-none"
+                    placeholder="# Write or fix your Python code here..."
+                  />
+
+                  {/* Output Console */}
+                  <div className="border-t-2 border-[#1E293B] bg-[#090D16] p-4">
+                    <div className="mb-1.5 flex items-center justify-between text-xs font-extrabold uppercase tracking-wider text-slate-400">
+                      <span className="inline-flex items-center gap-2">
+                        <Terminal className="h-3.5 w-3.5 text-[#FF9600]" />
+                        Console Output
+                      </span>
+                      {(isRunning || isSubmitting) && <SlitheringLoaderBar width={110} />}
+                    </div>
+                    {runError ? (
+                      <pre className="font-code whitespace-pre-wrap text-xs text-rose-400">
+                        {runError}
+                      </pre>
+                    ) : stdout ? (
+                      <pre className="font-code whitespace-pre-wrap text-xs text-slate-100">
+                        {stdout}
+                      </pre>
+                    ) : (
+                      <p className="font-code text-xs text-slate-500">
+                        Click &ldquo;Run Code&rdquo; to preview your output, or &ldquo;Check&rdquo;
+                        to submit.
+                      </p>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
-        </div>
+        )}
       </div>
 
       {/* Bottom Sticky Check / Feedback Bar */}
@@ -564,6 +828,9 @@ export function LessonWorkspace({
                     <p className="text-sm font-semibold text-emerald-100">
                       {submitResult.mascot_feedback}
                     </p>
+                    {submitResult.explanation && (
+                      <p className="mt-1 text-xs text-emerald-200/80">{submitResult.explanation}</p>
+                    )}
                     {(submitResult.leveled_up ||
                       submitResult.evolved ||
                       submitResult.new_achievements.length > 0) && (

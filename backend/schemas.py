@@ -1,4 +1,5 @@
 from datetime import datetime
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
@@ -104,6 +105,10 @@ class LessonOut(BaseModel):
     title: str
     lesson_type: str
     is_milestone: bool = False
+    topic: str = ""
+    difficulty: str = "easy"
+    preferred_question_types: list[str] = []
+    is_dynamic: bool = True
     concept_intro: str
     mascot_tip: str
     prompt: str
@@ -124,6 +129,7 @@ class ModuleOut(BaseModel):
     xp_reward: int
     badge_title: str
     theme_color: str
+    topics: list[str] = []
     is_locked: bool
     unlock_requirement: str = ""
     lessons: list[LessonOut] = []
@@ -134,11 +140,152 @@ class CurriculumOut(BaseModel):
     total_xp_available: int
 
 
+class CurriculumChapterSummaryOut(BaseModel):
+    order_index: int
+    slug: str
+    title: str
+    subtitle: str
+    difficulty: str
+    topics: list[str] = []
+    code_example_count: int = 0
+    page_start: int = 1
+    page_end: int = 1
+
+
+class CurriculumSourceOut(BaseModel):
+    source_filename: str
+    source_type: str
+    content_hash: str
+    page_count: int
+    raw_text_length: int
+    uploaded_at: datetime
+    gemini_enabled: bool
+    pdf_exists_on_disk: bool
+    configured_pdf_path: str
+    chapters: list[CurriculumChapterSummaryOut] = []
+
+
+class StudySectionOut(BaseModel):
+    number: int
+    title: str
+    body: str
+    bullets: list[str] = []
+    code_examples: list[str] = []
+
+
+class KeyTermOut(BaseModel):
+    term: str
+    definition: str
+
+
+class ModuleStudyMaterialOut(BaseModel):
+    module_id: int
+    order_index: int
+    title: str
+    subtitle: str
+    difficulty: str
+    description: str
+    source_filename: str
+    learning_objectives: list[str] = []
+    sections: list[StudySectionOut] = []
+    key_terms: list[KeyTermOut] = []
+
+
+# ---------------------------------------------------------------------------
+# Dynamic Quiz Session Schemas (All 5 Question Types)
+# ---------------------------------------------------------------------------
+
+
+class DynamicQuestionOut(BaseModel):
+    """Sanitized dynamic question sent to frontend—never exposes answers."""
+
+    id: str
+    question_type: str  # mcq | fill_blank | output_prediction | debugging | code
+    difficulty: str  # easy | medium | hard
+    topic: str
+    module_id: int
+    lesson_id: int | None = None
+    title: str = ""
+    concept_intro: str = ""
+    prompt: str
+    code_snippet: str = ""
+    starter_code: str = ""
+    choices: list[str] = []
+    hint: str = ""
+    points: int = 20
+    xp_reward: int = 25
+    source: str = "curriculum_engine"
+
+
+class DynamicQuizStartRequest(BaseModel):
+    module_id: int
+    lesson_id: int | None = None
+    difficulty: str = Field(default="auto", pattern=r"^(auto|easy|medium|hard)$")
+    count: int = Field(default=5, ge=1, le=10)
+    question_types: list[str] | None = None
+
+
+class DynamicQuizStartResponse(BaseModel):
+    session_id: int
+    module_id: int
+    lesson_id: int | None = None
+    module_title: str
+    difficulty: str
+    generation_source: str
+    curriculum_source: str
+    questions: list[DynamicQuestionOut]
+
+
+class DynamicAnswerIn(BaseModel):
+    question_id: str
+    selected_choice_index: int | None = None
+    text_answer: str | None = None
+    code: str | None = None
+
+
+class DynamicQuizSubmitRequest(BaseModel):
+    session_id: int
+    answers: list[DynamicAnswerIn] = Field(default_factory=list)
+
+
+class DynamicQuestionGradeOut(BaseModel):
+    question_id: str
+    correct: bool
+    feedback: str
+    explanation: str = ""
+    stdout: str = ""
+    error: str | None = None
+
+
+class DynamicQuizSubmitResponse(BaseModel):
+    session_id: int
+    module_id: int
+    lesson_id: int | None = None
+    correct_count: int
+    total_questions: int
+    accuracy_pct: int
+    passed: bool
+    xp_earned: int
+    total_xp: int | None = None
+    mascot_feedback: str
+    results: list[DynamicQuestionGradeOut] = []
+    leveled_up: bool = False
+    new_level: int | None = None
+    evolved: bool = False
+    evolution_stage: int | None = None
+    mascot_stage: int | None = None
+    unlocked_next_module: int | None = None
+    new_achievements: list[AchievementOut] = []
+
+
 class LessonSubmitRequest(BaseModel):
     module_id: int
     lesson_id: int
+    session_id: int | None = None
+    question_id: str | None = None
     code: str | None = None
     selected_choice_index: int | None = None
+    text_answer: str | None = None
 
 
 class LessonSubmitResponse(BaseModel):
@@ -146,6 +293,7 @@ class LessonSubmitResponse(BaseModel):
     xp_earned: int
     total_xp: int | None = None
     mascot_feedback: str
+    explanation: str = ""
     stdout: str = ""
     error: str | None = None
     leveled_up: bool = False
@@ -178,11 +326,13 @@ class AssessmentStartRequest(BaseModel):
 
 class AssessmentQuestionOut(BaseModel):
     id: str
+    question_type: str = "mcq"
     difficulty: str
     topic: str
     prompt: str
     code_snippet: str = ""
-    choices: list[str]
+    starter_code: str = ""
+    choices: list[str] = []
     hint: str = ""
 
 
@@ -191,12 +341,13 @@ class AssessmentStartResponse(BaseModel):
     self_rating: str
     time_limit_seconds: int
     min_answers_required: int
+    generation_source: str = "curriculum_engine"
     questions: list[AssessmentQuestionOut]
 
 
 class AssessmentSubmitRequest(BaseModel):
     assessment_id: int
-    answers: dict[str, int] = Field(default_factory=dict)
+    answers: dict[str, Any] = Field(default_factory=dict)
 
 
 class AssessmentSubmitResponse(BaseModel):
@@ -296,10 +447,15 @@ class LeaderboardOut(BaseModel):
 
 class EventQuestionOut(BaseModel):
     id: str
+    question_type: str = "mcq"
+    difficulty: str = "medium"
+    topic: str = ""
     prompt: str
     code_snippet: str = ""
-    choices: list[str]
-    points: int
+    starter_code: str = ""
+    choices: list[str] = []
+    hint: str = ""
+    points: int = 20
 
 
 class EventRankingOut(BaseModel):
@@ -332,12 +488,15 @@ class EventSummaryOut(BaseModel):
 
 
 class EventDetailOut(EventSummaryOut):
+    session_id: int
+    generation_source: str = "curriculum_engine"
     questions: list[EventQuestionOut]
     leaderboard: list[EventRankingOut]
 
 
 class EventSubmitRequest(BaseModel):
-    answers: dict[str, int] = Field(default_factory=dict)
+    session_id: int | None = None
+    answers: dict[str, Any] = Field(default_factory=dict)
     time_taken_seconds: int = Field(ge=1, le=3600)
 
 

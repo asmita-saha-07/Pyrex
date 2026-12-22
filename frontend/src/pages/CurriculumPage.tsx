@@ -1,27 +1,46 @@
 import {
   Award,
+  BookOpen,
   Check,
   Code2,
   Compass,
+  FileText,
   Flame,
   HelpCircle,
   Lock,
   Play,
+  RefreshCw,
   Sparkles,
   Star,
   Trophy,
+  Upload,
+  X,
   Zap,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { CharacterArt } from '../components/CharacterArt';
+import { DynamicChapterQuizModal } from '../components/DynamicChapterQuizModal';
 import { AuthGateModal } from '../components/LessonModal';
 import { PixelHourglassLoader, RetroCoinAnimation } from '../components/LottieWidgets';
 import { MascotGuideCard } from '../components/MascotStages';
 import { OwlMascot } from '../components/OwlMascot';
+import { StudyMaterialReader } from '../components/StudyMaterialReader';
 import { useAuth } from '../context/useAuth';
-import { fetchCurriculum, fetchDashboard } from '../services/api';
-import type { DashboardResponse, ModuleItem } from '../types/pyrex';
+import {
+  fetchCurriculum,
+  fetchCurriculumSource,
+  fetchDashboard,
+  fetchModuleStudyMaterial,
+  reloadCurriculumPdf,
+  uploadCurriculumPdf,
+} from '../services/api';
+import type {
+  CurriculumSourceInfo,
+  DashboardResponse,
+  ModuleItem,
+  ModuleStudyMaterial,
+} from '../types/pyrex';
 
 // Staggered horizontal offsets creating a winding RPG progression map
 const WINDING_OFFSETS = [
@@ -36,6 +55,15 @@ export function CurriculumPage() {
   const navigate = useNavigate();
   const [modules, setModules] = useState<ModuleItem[]>([]);
   const [dashboard, setDashboard] = useState<DashboardResponse | null>(null);
+  const [curriculumSource, setCurriculumSource] = useState<CurriculumSourceInfo | null>(null);
+  const [uploadingPdf, setUploadingPdf] = useState(false);
+  const [pdfNotice, setPdfNotice] = useState<string | null>(null);
+  const [quizModalModule, setQuizModalModule] = useState<ModuleItem | null>(null);
+  const [studyModalModule, setStudyModalModule] = useState<ModuleItem | null>(null);
+  const [studyModalData, setStudyModalData] = useState<ModuleStudyMaterial | null>(null);
+  const [loadingStudy, setLoadingStudy] = useState(false);
+  const studyDialogRef = useRef<HTMLDialogElement>(null);
+  const pdfInputRef = useRef<HTMLInputElement>(null);
   const [reloadNonce, setReloadNonce] = useState(0);
   const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -48,16 +76,22 @@ export function CurriculumPage() {
 
   useEffect(() => {
     let active = true;
-    const promises: [Promise<{ modules: ModuleItem[] }>, Promise<DashboardResponse | null>] = [
+    const promises: [
+      Promise<{ modules: ModuleItem[] }>,
+      Promise<DashboardResponse | null>,
+      Promise<CurriculumSourceInfo | null>,
+    ] = [
       fetchCurriculum(),
       isAuthenticated ? fetchDashboard().catch(() => null) : Promise.resolve(null),
+      fetchCurriculumSource().catch(() => null),
     ];
 
     Promise.all(promises)
-      .then(([currData, dashData]) => {
+      .then(([currData, dashData, srcData]) => {
         if (!active) return;
         setModules(currData.modules);
         setDashboard(dashData);
+        setCurriculumSource(srcData);
         setError(null);
       })
       .catch((err) => {
@@ -76,6 +110,58 @@ export function CurriculumPage() {
       active = false;
     };
   }, [isAuthenticated, requestKey]);
+
+  const handleOpenStudyGuide = async (mod: ModuleItem) => {
+    setStudyModalModule(mod);
+    setStudyModalData(null);
+    setLoadingStudy(true);
+    studyDialogRef.current?.showModal();
+    try {
+      const data = await fetchModuleStudyMaterial(mod.id);
+      setStudyModalData(data);
+    } catch (err) {
+      setLockedNotice(err instanceof Error ? err.message : 'Unable to load study material.');
+      studyDialogRef.current?.close();
+    } finally {
+      setLoadingStudy(false);
+    }
+  };
+
+  const handleUploadPdfFile = async (file: File | undefined) => {
+    if (!file) return;
+    setUploadingPdf(true);
+    setPdfNotice(null);
+    try {
+      const updated = await uploadCurriculumPdf(file);
+      setCurriculumSource(updated);
+      setPdfNotice(
+        `Loaded "${updated.source_filename}" (${updated.chapters.length} chapters, ${updated.page_count} pages). All quizzes now draw from this PDF!`
+      );
+      setReloadNonce((n) => n + 1);
+    } catch (err) {
+      setPdfNotice(err instanceof Error ? err.message : 'PDF upload failed.');
+    } finally {
+      setUploadingPdf(false);
+      if (pdfInputRef.current) pdfInputRef.current.value = '';
+    }
+  };
+
+  const handleReloadDiskPdf = async () => {
+    setUploadingPdf(true);
+    setPdfNotice(null);
+    try {
+      const updated = await reloadCurriculumPdf();
+      setCurriculumSource(updated);
+      setPdfNotice(
+        `Reloaded "${updated.source_filename}" (${updated.chapters.length} chapters) from backend/content/curriculum.pdf!`
+      );
+      setReloadNonce((n) => n + 1);
+    } catch (err) {
+      setPdfNotice(err instanceof Error ? err.message : 'Could not reload PDF from disk.');
+    } finally {
+      setUploadingPdf(false);
+    }
+  };
 
   const handleLockedClick = (mod: ModuleItem) => {
     if (!isAuthenticated) {
@@ -335,6 +421,89 @@ export function CurriculumPage() {
           </div>
         )}
 
+        {/* Active Study Material PDF & Dynamic Curriculum Bar */}
+        {curriculumSource && (
+          <div className="mb-8 rounded-3xl border-2 border-[#263640] bg-[#131F24] p-5 shadow-lg">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[#1CB0F6]/40 bg-[#1CB0F6]/15 text-[#1CB0F6]">
+                  <FileText className="h-5 w-5" />
+                </div>
+                <div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-pixel text-[9px] uppercase tracking-wider text-[#1CB0F6]">
+                      Dynamic Curriculum Source
+                    </span>
+                    <span className="rounded-md bg-[#0B101E] px-2 py-0.5 text-[10px] font-extrabold uppercase text-slate-300">
+                      {curriculumSource.chapters.length} Chapters
+                    </span>
+                    <span
+                      className={`rounded-md px-2 py-0.5 text-[10px] font-extrabold uppercase ${
+                        curriculumSource.gemini_enabled
+                          ? 'bg-[#58CC02]/20 text-[#89E219]'
+                          : 'bg-purple-500/20 text-purple-200'
+                      }`}
+                    >
+                      {curriculumSource.gemini_enabled
+                        ? 'Gemini AI Active'
+                        : 'Dynamic Syllabus Engine'}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-sm font-bold text-white">
+                    {curriculumSource.source_filename}
+                  </p>
+                  <p className="mt-0.5 text-xs text-slate-400">
+                    Questions are generated dynamically from your syllabus PDFs—no hardcoded quiz bank.
+                    Upload additional module PDFs anytime or drop them in{' '}
+                    <code className="font-code text-slate-300">backend/content/modules/</code>.
+                  </p>
+                </div>
+              </div>
+
+              {isAuthenticated && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    ref={pdfInputRef}
+                    type="file"
+                    accept="application/pdf,.pdf"
+                    className="hidden"
+                    onChange={(e) => void handleUploadPdfFile(e.target.files?.[0])}
+                  />
+                  <button
+                    type="button"
+                    disabled={uploadingPdf}
+                    onClick={() => pdfInputRef.current?.click()}
+                    className="btn-3d inline-flex items-center gap-1.5 rounded-xl border-b-4 border-[#1899D6] bg-[#1CB0F6] px-4 py-2 text-xs font-black uppercase text-[#0B101E] disabled:opacity-60 active:border-b-0"
+                  >
+                    <Upload className="h-3.5 w-3.5" />
+                    {uploadingPdf ? 'Parsing PDF...' : 'Upload Study PDF'}
+                  </button>
+                  {curriculumSource.pdf_exists_on_disk && (
+                    <button
+                      type="button"
+                      disabled={uploadingPdf}
+                      onClick={() => void handleReloadDiskPdf()}
+                      className="btn-3d inline-flex items-center gap-1.5 rounded-xl border-2 border-[#37464F] border-b-4 bg-[#202F36] px-3.5 py-2 text-xs font-extrabold uppercase text-slate-200 disabled:opacity-60 active:border-b-2"
+                    >
+                      <RefreshCw className="h-3.5 w-3.5" />
+                      Reload PDF
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {pdfNotice && (
+              <p
+                role="status"
+                className="mt-3 rounded-xl border border-[#1CB0F6]/40 bg-[#0B101E] px-3.5 py-2 text-xs font-bold text-[#1CB0F6]"
+              >
+                {pdfNotice}
+              </p>
+            )}
+          </div>
+        )}
+
         {/* Interactive Winding Course Progression Map */}
         {loading ? (
           <div className="flex min-h-[320px] items-center justify-center rounded-3xl border-2 border-[#1E293B] bg-[#131F24]/70">
@@ -411,9 +580,23 @@ export function CurriculumPage() {
                           {isAuthenticated ? 'Locked' : 'Unlock Level'}
                         </button>
                       ) : (
-                        <div className="inline-flex items-center gap-1.5 rounded-2xl border border-[#58CC02]/40 bg-[#58CC02]/15 px-3.5 py-2 text-xs font-black uppercase tracking-wider text-[#89E219]">
-                          <Sparkles className="h-4 w-4" />
-                          Unlocked
+                        <div className="flex flex-wrap items-center gap-2.5">
+                          <button
+                            type="button"
+                            onClick={() => void handleOpenStudyGuide(mod)}
+                            className="btn-3d inline-flex items-center gap-1.5 rounded-2xl border-2 border-[#37464F] border-b-4 bg-[#202F36] px-4 py-2 text-xs font-black uppercase tracking-wider text-[#58CC02] hover:border-[#58CC02] active:border-b-2"
+                          >
+                            <BookOpen className="h-3.5 w-3.5" />
+                            Study Material
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setQuizModalModule(mod)}
+                            className="btn-3d inline-flex items-center gap-1.5 rounded-2xl border-b-4 border-[#1899D6] bg-[#1CB0F6] px-4 py-2 text-xs font-black uppercase tracking-wider text-[#0B101E] hover:brightness-105 active:border-b-0"
+                          >
+                            <Sparkles className="h-3.5 w-3.5" />
+                            Dynamic Chapter Quiz
+                          </button>
                         </div>
                       )}
                     </div>
@@ -521,6 +704,48 @@ export function CurriculumPage() {
         moduleTitle={gateModalModule}
         onClose={() => setGateOpen(false)}
       />
+
+      {/* Multi-Question Dynamic Chapter Quiz Modal */}
+      <DynamicChapterQuizModal
+        open={quizModalModule !== null}
+        module={quizModalModule}
+        onClose={() => setQuizModalModule(null)}
+      />
+
+      {/* Native <dialog> Module Study Material Reader */}
+      <dialog
+        ref={studyDialogRef}
+        className="m-auto max-h-[92vh] w-[min(96vw,900px)] overflow-y-auto rounded-3xl border-2 border-[#334155] bg-[#0B101E] p-0 text-slate-100 shadow-2xl"
+      >
+        <div className="relative p-5 sm:p-7">
+          <button
+            type="button"
+            onClick={() => studyDialogRef.current?.close()}
+            aria-label="Close study guide"
+            className="absolute top-5 right-5 z-10 rounded-xl border border-slate-700 bg-[#131F24] p-2 text-slate-400 hover:text-white"
+          >
+            <X className="h-4 w-4" />
+          </button>
+
+          {loadingStudy || !studyModalData ? (
+            <div className="flex min-h-[260px] items-center justify-center">
+              <PixelHourglassLoader size={52} label="Loading Module Study Material..." />
+            </div>
+          ) : (
+            <StudyMaterialReader
+              material={studyModalData}
+              primaryActionLabel="Take Chapter Quiz"
+              onPrimaryAction={() => {
+                const target = studyModalModule;
+                studyDialogRef.current?.close();
+                if (target) setQuizModalModule(target);
+              }}
+              secondaryActionLabel="Close"
+              onSecondaryAction={() => studyDialogRef.current?.close()}
+            />
+          )}
+        </div>
+      </dialog>
     </div>
   );
 }

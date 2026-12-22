@@ -346,237 +346,92 @@ def get_evolution_progress(xp: int) -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
-# Timed Skill Assessment Question Bank
+# Dynamic Skill Assessment Proficiency Evaluator
+# (Questions are dynamically generated from the active curriculum PDF/MongoDB)
 # ---------------------------------------------------------------------------
 
-ASSESSMENT_QUESTIONS: list[dict[str, Any]] = [
-    # Beginner (Level 1 — Fundamentals)
-    {
-        "id": "q_b1",
-        "difficulty": "beginner",
-        "topic": "Print & Strings",
-        "prompt": "What is the output of `print('Py' + 'rex')` in Python?",
-        "code_snippet": "print('Py' + 'rex')",
-        "choices": ["Py rex", "Pyrex", "Py+rex", "TypeError"],
-        "correct_index": 1,
-        "hint": "The `+` operator concatenates two strings directly without adding a space.",
-    },
-    {
-        "id": "q_b2",
-        "difficulty": "beginner",
-        "topic": "Data Types",
-        "prompt": "What is the type of `value` after running `value = '100'`?",
-        "code_snippet": "value = '100'\nprint(type(value))",
-        "choices": ["int", "float", "str", "bool"],
-        "correct_index": 2,
-        "hint": "Anything wrapped inside quotes is a string (`str`), even digits.",
-    },
-    {
-        "id": "q_b3",
-        "difficulty": "beginner",
-        "topic": "Operators",
-        "prompt": "What does `17 // 5` evaluate to in Python?",
-        "code_snippet": "result = 17 // 5",
-        "choices": ["3.4", "3", "2", "4"],
-        "correct_index": 1,
-        "hint": "`//` is floor division—it drops the remainder and keeps the whole quotient.",
-    },
-    {
-        "id": "q_b4",
-        "difficulty": "beginner",
-        "topic": "Conditionals",
-        "prompt": "Which output is printed by this `if / elif / else` block?",
-        "code_snippet": "hp = 40\nif hp > 50:\n    print('High')\nelif hp >= 40:\n    print('Steady')\nelse:\n    print('Low')",
-        "choices": ["High", "Steady", "Low", "Nothing"],
-        "correct_index": 1,
-        "hint": "40 is not > 50, so Python checks `hp >= 40`, which is True!",
-    },
-    {
-        "id": "q_b5",
-        "difficulty": "beginner",
-        "topic": "Boolean Logic",
-        "prompt": "What does `not (5 > 3 and 2 == 4)` evaluate to?",
-        "code_snippet": "print(not (5 > 3 and 2 == 4))",
-        "choices": ["True", "False", "None", "SyntaxError"],
-        "correct_index": 0,
-        "hint": "`5 > 3 and 2 == 4` is False, and `not False` flips it to True.",
-    },
-    # Intermediate (Level 2 & 3 — Control Flow & Data Structures)
-    {
-        "id": "q_i1",
-        "difficulty": "intermediate",
-        "topic": "Loops & range()",
-        "prompt": "What numbers does `list(range(2, 9, 3))` produce?",
-        "code_snippet": "print(list(range(2, 9, 3)))",
-        "choices": ["[2, 5, 8]", "[2, 5, 8, 11]", "[2, 4, 6, 8]", "[3, 6, 9]"],
-        "correct_index": 0,
-        "hint": "Start at 2, step by 3, and stop before reaching 9.",
-    },
-    {
-        "id": "q_i2",
-        "difficulty": "intermediate",
-        "topic": "Break & Continue",
-        "prompt": "What is the final value of `total` after this loop?",
-        "code_snippet": "total = 0\nfor n in range(1, 6):\n    if n == 3:\n        continue\n    total += n",
-        "choices": ["15", "12", "3", "6"],
-        "correct_index": 1,
-        "hint": "`continue` skips only `n == 3`: 1 + 2 + 4 + 5 = 12.",
-    },
-    {
-        "id": "q_i3",
-        "difficulty": "intermediate",
-        "topic": "List Slicing",
-        "prompt": "What does `gems[-2:]` return for `gems = ['ruby', 'jade', 'opal', 'onyx']`?",
-        "code_snippet": "gems = ['ruby', 'jade', 'opal', 'onyx']\nprint(gems[-2:])",
-        "choices": ["['ruby', 'jade']", "['opal', 'onyx']", "['jade', 'opal']", "['onyx']"],
-        "correct_index": 1,
-        "hint": "Negative index `-2` starts two elements from the end through the end of the list.",
-    },
-    {
-        "id": "q_i4",
-        "difficulty": "intermediate",
-        "topic": "Dictionaries",
-        "prompt": "What does `stats.get('mana', 50)` return if `stats = {'hp': 100}`?",
-        "code_snippet": "stats = {'hp': 100}\nprint(stats.get('mana', 50))",
-        "choices": ["KeyError", "None", "50", "100"],
-        "correct_index": 2,
-        "hint": "`.get(key, default)` safely returns the fallback value when the key is missing.",
-    },
-    {
-        "id": "q_i5",
-        "difficulty": "intermediate",
-        "topic": "Sets",
-        "prompt": "What is `len({1, 2, 2, 3, 3, 3})`?",
-        "code_snippet": "print(len({1, 2, 2, 3, 3, 3}))",
-        "choices": ["6", "3", "2", "TypeError"],
-        "correct_index": 1,
-        "hint": "Python sets automatically deduplicate repeated elements.",
-    },
-    # Advanced (Level 4 — Functions, Recursion, OOP)
-    {
-        "id": "q_a1",
-        "difficulty": "advanced",
-        "topic": "Functions & Defaults",
-        "prompt": "What is printed by `boost(10)`?",
-        "code_snippet": "def boost(x, mult=3):\n    return x * mult\nprint(boost(10))",
-        "choices": ["10", "13", "30", "TypeError"],
-        "correct_index": 2,
-        "hint": "When `mult` is omitted, Python uses the default argument `3`.",
-    },
-    {
-        "id": "q_a2",
-        "difficulty": "advanced",
-        "topic": "Recursion",
-        "prompt": "What does `countdown(3)` return?",
-        "code_snippet": "def countdown(n):\n    if n <= 1:\n        return 1\n    return n + countdown(n - 1)\nprint(countdown(3))",
-        "choices": ["3", "6", "5", "RecursionError"],
-        "correct_index": 1,
-        "hint": "3 + 2 + 1 = 6.",
-    },
-    {
-        "id": "q_a3",
-        "difficulty": "advanced",
-        "topic": "List Comprehensions",
-        "prompt": "What does `[x * x for x in range(4) if x % 2 == 1]` evaluate to?",
-        "code_snippet": "print([x * x for x in range(4) if x % 2 == 1])",
-        "choices": ["[0, 1, 4, 9]", "[1, 9]", "[1, 3]", "[0, 4]"],
-        "correct_index": 1,
-        "hint": "Odd numbers in `range(4)` are 1 and 3; squared they become 1 and 9.",
-    },
-    {
-        "id": "q_a4",
-        "difficulty": "advanced",
-        "topic": "Classes & Objects",
-        "prompt": "What does this class snippet print?",
-        "code_snippet": "class Hero:\n    def __init__(self, name):\n        self.name = name\n    def greet(self):\n        return f'Hail, {self.name}!'\nprint(Hero('Pip').greet())",
-        "choices": ["Hail, Hero!", "Hail, Pip!", "None", "AttributeError"],
-        "correct_index": 1,
-        "hint": "`__init__` stores `'Pip'` on `self.name`, which `greet()` interpolates.",
-    },
-    {
-        "id": "q_a5",
-        "difficulty": "advanced",
-        "topic": "Inheritance",
-        "prompt": "In Python OOP, what does `super().__init__()` inside a subclass do?",
-        "code_snippet": "class Mage(Hero):\n    def __init__(self, name, mana):\n        super().__init__(name)\n        self.mana = mana",
-        "choices": [
-            "Deletes the parent class",
-            "Calls the parent class initializer",
-            "Converts the class to a static method",
-            "Copies global variables",
-        ],
-        "correct_index": 1,
-        "hint": "`super()` delegates to the parent class so inherited attributes are initialized cleanly.",
-    },
-]
 
-ASSESSMENT_QUESTION_MAP = {q["id"]: q for q in ASSESSMENT_QUESTIONS}
-
-
-def select_assessment_questions(self_rating: str) -> list[dict[str, Any]]:
-    """Select 7 questions calibrated to self-rating while still probing true skill across tiers."""
-    beginners = [q for q in ASSESSMENT_QUESTIONS if q["difficulty"] == "beginner"]
-    intermediates = [q for q in ASSESSMENT_QUESTIONS if q["difficulty"] == "intermediate"]
-    advanced = [q for q in ASSESSMENT_QUESTIONS if q["difficulty"] == "advanced"]
-
-    if self_rating == "new":
-        # 4 beginner + 2 intermediate + 1 advanced (so hidden talent can still place higher!)
-        return beginners[:4] + intermediates[:2] + advanced[:1]
-    if self_rating == "skilled":
-        # 2 beginner + 3 intermediate + 2 advanced
-        return beginners[:2] + intermediates[:3] + advanced[:2]
-    # master: 1 beginner + 2 intermediate + 4 advanced (still checks fundamentals!)
-    return beginners[:1] + intermediates[:2] + advanced[:4]
-
-
-def evaluate_assessment_level(
-    question_ids: list[str], answers: dict[str, int]
+def evaluate_dynamic_assessment(
+    questions: list[Any],
+    answers: dict[str, Any],
+    max_level: int = 4,
 ) -> dict[str, Any]:
+    """Evaluate true proficiency objectively from dynamically generated assessment questions.
+
+    Supports all 5 question types (mcq, fill_blank, output_prediction, debugging, code)
+    via `question_generator.grade_dynamic_question`.
     """
-    Evaluate true proficiency purely from actual answers—never blindly trusting self-rating.
-    Returns score, answered_count, passed (>= 5 answered), recommended_level (1..4), and breakdown.
-    """
+    from question_generator import grade_dynamic_question
+
     answered_count = 0
     total_correct = 0
-    tier_correct = {"beginner": 0, "intermediate": 0, "advanced": 0}
-    tier_total = {"beginner": 0, "intermediate": 0, "advanced": 0}
+    tier_correct = {"easy": 0, "medium": 0, "hard": 0}
+    tier_total = {"easy": 0, "medium": 0, "hard": 0}
 
-    for qid in question_ids:
-        q = ASSESSMENT_QUESTION_MAP.get(qid)
-        if not q:
-            continue
-        diff = q["difficulty"]
+    for q in questions:
+        diff = q.difficulty if q.difficulty in tier_total else "medium"
         tier_total[diff] += 1
-        if qid in answers and answers[qid] is not None:
-            answered_count += 1
-            if answers[qid] == q["correct_index"]:
-                total_correct += 1
-                tier_correct[diff] += 1
+        if q.id not in answers or answers[q.id] is None:
+            continue
 
-    total_questions = len(question_ids)
-    passed = answered_count >= 5
+        raw_ans = answers[q.id]
+        selected_idx: int | None = None
+        text_ans: str | None = None
+        code_ans: str | None = None
 
-    # Determine starting level objectively from accuracy & tier mastery
+        if isinstance(raw_ans, dict):
+            selected_idx = raw_ans.get("selected_choice_index")
+            text_ans = raw_ans.get("text_answer")
+            code_ans = raw_ans.get("code")
+            has_val = (
+                selected_idx is not None
+                or bool((text_ans or "").strip())
+                or bool((code_ans or "").strip())
+            )
+        elif isinstance(raw_ans, int) and not isinstance(raw_ans, bool):
+            selected_idx = raw_ans
+            has_val = True
+        else:
+            sval = str(raw_ans).strip()
+            has_val = bool(sval)
+            if q.question_type in ("code", "debugging"):
+                code_ans = sval
+            else:
+                text_ans = sval
+
+        if not has_val:
+            continue
+
+        answered_count += 1
+        graded = grade_dynamic_question(
+            q,
+            selected_choice_index=selected_idx,
+            text_answer=text_ans,
+            code=code_ans,
+        )
+        if graded["correct"]:
+            total_correct += 1
+            tier_correct[diff] += 1
+
+    total_questions = len(questions)
+    passed = answered_count >= min(5, max(1, total_questions))
     accuracy = total_correct / max(1, total_questions)
-    adv_ratio = tier_correct["advanced"] / max(1, tier_total["advanced"]) if tier_total["advanced"] else 0.0
-    int_ratio = (
-        tier_correct["intermediate"] / max(1, tier_total["intermediate"])
-        if tier_total["intermediate"]
-        else 0.0
-    )
+    hard_ratio = tier_correct["hard"] / max(1, tier_total["hard"]) if tier_total["hard"] else accuracy
+    med_ratio = tier_correct["medium"] / max(1, tier_total["medium"]) if tier_total["medium"] else accuracy
 
+    cap = max(1, max_level)
     if not passed or accuracy < 0.45:
         recommended_level = 1
-        proficiency_label = "Novice Adventurer (Level 1 — Python Fundamentals)"
-    elif accuracy >= 0.85 and adv_ratio >= 0.75 and tier_total["advanced"] >= 2:
-        recommended_level = 4
-        proficiency_label = "Arcane Veteran (Level 4 — Functions & OOP Unlocked)"
-    elif accuracy >= 0.70 and int_ratio >= 0.65:
-        recommended_level = 3
-        proficiency_label = "Seasoned Coder (Level 3 — Data Structures Unlocked)"
+        proficiency_label = "Novice Adventurer (Level 1 — Foundations)"
+    elif accuracy >= 0.85 and hard_ratio >= 0.65:
+        recommended_level = min(4, cap)
+        proficiency_label = f"Arcane Veteran (Level {recommended_level} Unlocked)"
+    elif accuracy >= 0.70 and med_ratio >= 0.60:
+        recommended_level = min(3, cap)
+        proficiency_label = f"Seasoned Coder (Level {recommended_level} Unlocked)"
     else:
-        recommended_level = 2
-        proficiency_label = "Rising Pathfinder (Level 2 — Control Flow Unlocked)"
+        recommended_level = min(2, cap)
+        proficiency_label = f"Rising Pathfinder (Level {recommended_level} Unlocked)"
 
     return {
         "score": total_correct,

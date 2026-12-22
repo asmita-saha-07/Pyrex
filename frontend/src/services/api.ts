@@ -6,13 +6,18 @@ import type {
   CodeRunResponse,
   CommunityPost,
   CurriculumResponse,
+  CurriculumSourceInfo,
   DashboardResponse,
+  DynamicAnswerPayload,
+  DynamicQuizStartResponse,
+  DynamicQuizSubmitResponse,
   EventDetail,
   EventSubmitResponse,
   EventSummary,
   LeaderboardResponse,
   LessonSubmitResponse,
   ModuleItem,
+  ModuleStudyMaterial,
   ProgressionResponse,
   User,
 } from '../types/pyrex';
@@ -52,7 +57,8 @@ export class ApiError extends Error {
 async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
   const token = getStoredToken();
   const headers = new Headers(options.headers);
-  if (!headers.has('Content-Type') && options.body) {
+  const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
+  if (!isFormData && !headers.has('Content-Type') && options.body) {
     headers.set('Content-Type', 'application/json');
   }
   if (token) {
@@ -127,8 +133,10 @@ export function toggleCosmeticEquip(cosmeticId: string, equip: boolean): Promise
   });
 }
 
-// Skill Assessment
-export function startAssessment(selfRating: 'new' | 'skilled' | 'master'): Promise<AssessmentStartResponse> {
+// Skill Assessment (Dynamically generated from active curriculum)
+export function startAssessment(
+  selfRating: 'new' | 'skilled' | 'master'
+): Promise<AssessmentStartResponse> {
   return request<AssessmentStartResponse>('/api/assessment/start', {
     method: 'POST',
     body: JSON.stringify({ self_rating: selfRating }),
@@ -137,7 +145,7 @@ export function startAssessment(selfRating: 'new' | 'skilled' | 'master'): Promi
 
 export function submitAssessment(payload: {
   assessment_id: number;
-  answers: Record<string, number>;
+  answers: Record<string, number | string>;
 }): Promise<AssessmentSubmitResponse> {
   return request<AssessmentSubmitResponse>('/api/assessment/submit', {
     method: 'POST',
@@ -154,13 +162,59 @@ export function fetchProgression(): Promise<ProgressionResponse> {
   return request<ProgressionResponse>('/api/progression');
 }
 
-// Curriculum & Lessons
+// Curriculum, PDF Management & Dynamic Quizzes
 export function fetchCurriculum(): Promise<CurriculumResponse> {
   return request<CurriculumResponse>('/api/curriculum');
 }
 
+export function fetchCurriculumSource(): Promise<CurriculumSourceInfo> {
+  return request<CurriculumSourceInfo>('/api/curriculum/source');
+}
+
+export function uploadCurriculumPdf(file: File): Promise<CurriculumSourceInfo> {
+  const form = new FormData();
+  form.append('file', file);
+  return request<CurriculumSourceInfo>('/api/admin/curriculum/upload-pdf', {
+    method: 'POST',
+    body: form,
+  });
+}
+
+export function reloadCurriculumPdf(): Promise<CurriculumSourceInfo> {
+  return request<CurriculumSourceInfo>('/api/admin/curriculum/reload', {
+    method: 'POST',
+  });
+}
+
 export function fetchModuleDetail(moduleId: number): Promise<ModuleItem> {
   return request<ModuleItem>(`/api/curriculum/modules/${moduleId}`);
+}
+
+export function fetchModuleStudyMaterial(moduleId: number): Promise<ModuleStudyMaterial> {
+  return request<ModuleStudyMaterial>(`/api/curriculum/modules/${moduleId}/study`);
+}
+
+export function startDynamicQuiz(payload: {
+  module_id: number;
+  lesson_id?: number;
+  difficulty?: 'auto' | 'easy' | 'medium' | 'hard';
+  count?: number;
+  question_types?: string[];
+}): Promise<DynamicQuizStartResponse> {
+  return request<DynamicQuizStartResponse>('/api/quiz/start', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function submitDynamicQuiz(payload: {
+  session_id: number;
+  answers: DynamicAnswerPayload[];
+}): Promise<DynamicQuizSubmitResponse> {
+  return request<DynamicQuizSubmitResponse>('/api/quiz/submit', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
 }
 
 export function runPythonCode(code: string): Promise<CodeRunResponse> {
@@ -173,8 +227,11 @@ export function runPythonCode(code: string): Promise<CodeRunResponse> {
 export function submitLesson(payload: {
   module_id: number;
   lesson_id: number;
+  session_id?: number;
+  question_id?: string;
   code?: string;
   selected_choice_index?: number;
+  text_answer?: string;
 }): Promise<LessonSubmitResponse> {
   return request<LessonSubmitResponse>('/api/lessons/submit', {
     method: 'POST',
@@ -187,7 +244,7 @@ export function fetchLeaderboard(period: 'all_time' | 'weekly'): Promise<Leaderb
   return request<LeaderboardResponse>(`/api/leaderboard?period=${period}`);
 }
 
-// Events & Competitions
+// Events & Competitions (Dynamically generated from active curriculum)
 export function fetchEvents(): Promise<EventSummary[]> {
   return request<EventSummary[]>('/api/events');
 }
@@ -198,7 +255,11 @@ export function fetchEventDetail(eventId: number): Promise<EventDetail> {
 
 export function submitEventEntry(
   eventId: number,
-  payload: { answers: Record<string, number>; time_taken_seconds: number }
+  payload: {
+    session_id?: number;
+    answers: Record<string, number | string>;
+    time_taken_seconds: number;
+  }
 ): Promise<EventSubmitResponse> {
   return request<EventSubmitResponse>(`/api/events/${eventId}/submit`, {
     method: 'POST',

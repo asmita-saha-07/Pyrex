@@ -11,10 +11,111 @@ load_dotenv(Path(__file__).resolve().parent / ".env", override=False)
 _TEST_DB_NAME = f"pyrex_test_{uuid.uuid4().hex[:8]}"
 os.environ["MONGODB_DB_NAME"] = _TEST_DB_NAME
 os.environ["PYREX_SKIP_DEMO_SEED"] = "1"
+os.environ["PYREX_DISABLE_GEMINI"] = "1"
+_TEST_TMP_DIR = Path(__file__).resolve().parent / f"_test_content_{uuid.uuid4().hex[:6]}"
+os.environ["PYREX_CURRICULUM_PDF_PATH"] = str(_TEST_TMP_DIR / "curriculum.pdf")
+os.environ["PYREX_MODULES_PDF_DIR"] = str(_TEST_TMP_DIR / "modules")
 
 from database import close_db, connect_db, get_mongodb_uri  # noqa: E402
-from game_data import ASSESSMENT_QUESTION_MAP  # noqa: E402
 from main import app  # noqa: E402
+from models import DynamicQuestionDoc  # noqa: E402
+
+
+def _build_minimal_pdf_bytes(pages_text: list[str]) -> bytes:
+    """Build a valid multi-page PDF with selectable text using pure PDF syntax (no extra deps)."""
+    objects: list[bytes] = []
+
+    def add_obj(body: bytes) -> int:
+        objects.append(body)
+        return len(objects)
+
+    catalog_id = add_obj(b"")  # placeholder 1
+    pages_id = add_obj(b"")  # placeholder 2
+    font_id = add_obj(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
+
+    page_ids: list[int] = []
+    for text in pages_text:
+        lines = text.splitlines()
+        stream_parts = [b"BT /F1 11 Tf 40 760 Td 14 TL"]
+        for idx, line in enumerate(lines):
+            escaped = (
+                line.replace("\\", "\\\\")
+                .replace("(", "\\(")
+                .replace(")", "\\)")
+            )
+            if idx == 0:
+                stream_parts.append(f"({escaped}) Tj".encode("latin-1", errors="ignore"))
+            else:
+                stream_parts.append(f"T* ({escaped}) Tj".encode("latin-1", errors="ignore"))
+        stream_parts.append(b"ET")
+        stream_bytes = b"\n".join(stream_parts)
+        content_id = add_obj(
+            f"<< /Length {len(stream_bytes)} >>\nstream\n".encode("ascii")
+            + stream_bytes
+            + b"\nendstream"
+        )
+        page_id = add_obj(
+            f"<< /Type /Page /Parent {pages_id} 0 R /MediaBox [0 0 612 792] "
+            f"/Resources << /Font << /F1 {font_id} 0 R >> >> /Contents {content_id} 0 R >>".encode(
+                "ascii"
+            )
+        )
+        page_ids.append(page_id)
+
+    kids = " ".join(f"{pid} 0 R" for pid in page_ids)
+    objects[catalog_id - 1] = f"<< /Type /Catalog /Pages {pages_id} 0 R >>".encode("ascii")
+    objects[pages_id - 1] = (
+        f"<< /Type /Pages /Kids [{kids}] /Count {len(page_ids)} >>".encode("ascii")
+    )
+
+    buf = bytearray(b"%PDF-1.4\n")
+    offsets: list[int] = [0]
+    for i, obj in enumerate(objects, start=1):
+        offsets.append(len(buf))
+        buf.extend(f"{i} 0 obj\n".encode("ascii"))
+        buf.extend(obj)
+        buf.extend(b"\nendobj\n")
+
+    xref_pos = len(buf)
+    buf.extend(f"xref\n0 {len(objects) + 1}\n".encode("ascii"))
+    buf.extend(b"0000000000 65535 f \n")
+    for off in offsets[1:]:
+        buf.extend(f"{off:010d} 00000 n \n".encode("ascii"))
+    buf.extend(
+        f"trailer\n<< /Size {len(objects) + 1} /Root {catalog_id} 0 R >>\n"
+        f"startxref\n{xref_pos}\n%%EOF\n".encode("ascii")
+    )
+    return bytes(buf)
+
+
+def _solve_question_from_db(q: DynamicQuestionDoc) -> dict:
+    """Build a guaranteed-correct answer payload from a server-stored DynamicQuestionDoc."""
+    if q.question_type == "mcq":
+        return {"selected_choice_index": q.correct_choice_index}
+    if q.question_type == "fill_blank":
+        ans = q.accepted_answers[0] if q.accepted_answers else q.expected_output
+        return {"text_answer": ans}
+    if q.question_type == "output_prediction":
+        if q.choices and q.correct_choice_index is not None:
+            return {"selected_choice_index": q.correct_choice_index}
+        return {"text_answer": q.expected_output}
+    # code or debugging: construct valid Python that outputs expected_output and satisfies keywords
+    kw_comments = ""
+    code_lines: list[str] = []
+    for kw in q.expected_keywords:
+        if kw not in ("print(",):
+            kw_comments += f"# {kw}\n"
+    code_lines.append(kw_comments)
+    code_lines.append(f"print({q.expected_output!r})")
+    return {"code": "\n".join(code_lines)}
+
+
+def _wrong_answer_for_question(q: DynamicQuestionDoc):
+    if q.question_type == "mcq" or (q.question_type == "output_prediction" and q.choices):
+        return ((q.correct_choice_index or 0) + 1) % max(2, len(q.choices))
+    if q.question_type in ("fill_blank", "output_prediction"):
+        return "__definitely_wrong_answer__"
+    return "print('__wrong__')"
 
 
 @pytest.fixture(scope="module")
@@ -28,13 +129,15 @@ def client():
     with TestClient(app) as test_client:
         yield test_client
 
-    # Clean up the isolated MongoDB test database after tests complete
     db = connect_db()
     db.client.drop_database(_TEST_DB_NAME)
     close_db()
+    import shutil
+
+    shutil.rmtree(_TEST_TMP_DIR, ignore_errors=True)
 
 
-def test_curriculum_guest_access(client: TestClient):
+def test_curriculum_guest_access_and_source(client: TestClient):
     res = client.get("/api/curriculum")
     assert res.status_code == 200
     data = res.json()
@@ -43,7 +146,13 @@ def test_curriculum_guest_access(client: TestClient):
     assert modules[0]["order_index"] == 1
     assert modules[0]["is_locked"] is False
     assert any(l["is_milestone"] is True for l in modules[0]["lessons"])
+    assert all(l["is_dynamic"] is True for l in modules[0]["lessons"])
     assert all(m["is_locked"] is True for m in modules[1:])
+
+    src = client.get("/api/curriculum/source")
+    assert src.status_code == 200
+    src_data = src.json()
+    assert len(src_data["chapters"]) == 4
 
 
 def test_module_access_control(client: TestClient):
@@ -106,7 +215,7 @@ def test_auth_character_selection_and_prerequisites(client: TestClient):
     assert "chosen_hero" in sel.json()["achievements"]
 
 
-def test_skill_assessment_evaluates_actual_proficiency(client: TestClient):
+def test_dynamic_skill_assessment_evaluates_actual_proficiency(client: TestClient):
     login = client.post(
         "/api/auth/login",
         json={"email": "pip@pyrex.dev", "password": "secretpassword123"},
@@ -114,7 +223,9 @@ def test_skill_assessment_evaluates_actual_proficiency(client: TestClient):
     assert login.status_code == 200
     headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
 
-    # Start assessment claiming "master" — answer mostly wrong -> must still place at Level 1!
+    db = connect_db()
+
+    # Start assessment claiming "master" — answer wrong -> must still place at Level 1!
     start_bad = client.post(
         "/api/assessment/start",
         headers=headers,
@@ -123,11 +234,15 @@ def test_skill_assessment_evaluates_actual_proficiency(client: TestClient):
     assert start_bad.status_code == 200
     s_data = start_bad.json()
     assert len(s_data["questions"]) == 7
+    # Ensure answers are never leaked to the client
+    for q in s_data["questions"]:
+        assert "correct_choice_index" not in q
+        assert "expected_output" not in q
+        assert "accepted_answers" not in q
 
-    wrong_answers = {}
-    for q in s_data["questions"][:5]:
-        correct_idx = ASSESSMENT_QUESTION_MAP[q["id"]]["correct_index"]
-        wrong_answers[q["id"]] = (correct_idx + 1) % len(q["choices"])
+    raw_a1 = db["assessments"].find_one({"id": s_data["assessment_id"]})
+    a1_qs = [DynamicQuestionDoc.model_validate(x) for x in raw_a1["questions"]]
+    wrong_answers = {q.id: _wrong_answer_for_question(q) for q in a1_qs[:5]}
 
     sub_bad = client.post(
         "/api/assessment/submit",
@@ -138,7 +253,7 @@ def test_skill_assessment_evaluates_actual_proficiency(client: TestClient):
     assert sub_bad.json()["recommended_level"] == 1
     assert sub_bad.json()["passed"] is True
 
-    # Retake assessment and answer all questions correctly -> unlocks higher levels!
+    # Retake assessment — verify fresh questions are generated and answering all right unlocks levels!
     start_good = client.post(
         "/api/assessment/start",
         headers=headers,
@@ -146,9 +261,22 @@ def test_skill_assessment_evaluates_actual_proficiency(client: TestClient):
     )
     assert start_good.status_code == 200
     g_data = start_good.json()
-    correct_answers = {
-        q["id"]: ASSESSMENT_QUESTION_MAP[q["id"]]["correct_index"] for q in g_data["questions"]
-    }
+    raw_a2 = db["assessments"].find_one({"id": g_data["assessment_id"]})
+    a2_qs = [DynamicQuestionDoc.model_validate(x) for x in raw_a2["questions"]]
+
+    # Verify non-repetition: newly generated hashes differ from first attempt
+    hashes_1 = {q.question_hash for q in a1_qs}
+    hashes_2 = {q.question_hash for q in a2_qs}
+    assert len(hashes_2 - hashes_1) >= 4
+
+    correct_answers = {}
+    for q in a2_qs:
+        solved = _solve_question_from_db(q)
+        if "selected_choice_index" in solved:
+            correct_answers[q.id] = solved["selected_choice_index"]
+        else:
+            correct_answers[q.id] = solved.get("text_answer") or solved.get("code")
+
     sub_good = client.post(
         "/api/assessment/submit",
         headers=headers,
@@ -165,21 +293,8 @@ def test_skill_assessment_evaluates_actual_proficiency(client: TestClient):
     assert res_m2_auth.json()["is_locked"] is False
 
 
-def test_lesson_submission_sandbox_progression_and_events(client: TestClient):
-    # Guest can solve Module 1 lesson 1
-    res = client.post(
-        "/api/lessons/submit",
-        json={
-            "module_id": 1,
-            "lesson_id": 1,
-            "code": 'print("Hello, Pyrex!")',
-        },
-    )
-    assert res.status_code == 200
-    body = res.json()
-    assert body["correct"] is True
-    assert body["xp_earned"] == 25
-    assert body["stdout"].strip() == "Hello, Pyrex!"
+def test_dynamic_quizzes_sandbox_progression_and_events(client: TestClient):
+    db = connect_db()
 
     # Sandbox blocks dangerous imports
     unsafe = client.post("/api/lessons/run", json={"code": "import os\nprint(os.getcwd())"})
@@ -187,7 +302,7 @@ def test_lesson_submission_sandbox_progression_and_events(client: TestClient):
     assert unsafe.json()["success"] is False
     assert "Disallowed" in (unsafe.json()["error"] or "")
 
-    # Sandbox supports recursion, helper functions, comprehensions, and Unicode output
+    # Sandbox supports recursion, comprehensions, and Unicode output
     recursive = client.post(
         "/api/lessons/run",
         json={
@@ -203,19 +318,61 @@ def test_lesson_submission_sandbox_progression_and_events(client: TestClient):
     assert recursive.json()["success"] is True
     assert recursive.json()["stdout"].strip() == "24 [2, 4, 6] 🦉"
 
-    # Authenticated lesson submission persists XP & prevents duplicate XP
+    # Guest can start & solve a dynamic lesson in Module 1
+    guest_q = client.post(
+        "/api/quiz/start",
+        json={"module_id": 1, "lesson_id": 1, "count": 1},
+    )
+    assert guest_q.status_code == 200
+    gq_data = guest_q.json()
+    assert len(gq_data["questions"]) == 1
+    raw_sess = db["quiz_sessions"].find_one({"id": gq_data["session_id"]})
+    q_doc = DynamicQuestionDoc.model_validate(raw_sess["questions"][0])
+    ans = _solve_question_from_db(q_doc)
+
+    res = client.post(
+        "/api/lessons/submit",
+        json={
+            "module_id": 1,
+            "lesson_id": 1,
+            "session_id": gq_data["session_id"],
+            "question_id": q_doc.id,
+            **ans,
+        },
+    )
+    assert res.status_code == 200
+    assert res.json()["correct"] is True
+    assert res.json()["xp_earned"] == 25
+
+    # Authenticated user starts multi-question dynamic chapter quiz (all 5 types!)
     login = client.post(
         "/api/auth/login",
         json={"email": "pip@pyrex.dev", "password": "secretpassword123"},
     )
-    token = login.json()["access_token"]
-    headers = {"Authorization": f"Bearer {token}"}
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
     xp_before = login.json()["user"]["xp"]
+
+    # Solve authenticated dynamic lesson 1 & verify duplicate XP prevention
+    auth_l1 = client.post(
+        "/api/quiz/start",
+        headers=headers,
+        json={"module_id": 1, "lesson_id": 1, "count": 1},
+    )
+    assert auth_l1.status_code == 200
+    raw_l1 = db["quiz_sessions"].find_one({"id": auth_l1.json()["session_id"]})
+    l1_q = DynamicQuestionDoc.model_validate(raw_l1["questions"][0])
+    l1_ans = _solve_question_from_db(l1_q)
 
     res_auth = client.post(
         "/api/lessons/submit",
         headers=headers,
-        json={"module_id": 1, "lesson_id": 1, "code": 'print("Hello, Pyrex!")'},
+        json={
+            "module_id": 1,
+            "lesson_id": 1,
+            "session_id": auth_l1.json()["session_id"],
+            "question_id": l1_q.id,
+            **l1_ans,
+        },
     )
     assert res_auth.status_code == 200
     assert res_auth.json()["correct"] is True
@@ -224,13 +381,46 @@ def test_lesson_submission_sandbox_progression_and_events(client: TestClient):
     res_repeat = client.post(
         "/api/lessons/submit",
         headers=headers,
-        json={"module_id": 1, "lesson_id": 1, "code": 'print("Hello, Pyrex!")'},
+        json={
+            "module_id": 1,
+            "lesson_id": 1,
+            "session_id": auth_l1.json()["session_id"],
+            "question_id": l1_q.id,
+            **l1_ans,
+        },
     )
     assert res_repeat.status_code == 200
     assert res_repeat.json()["xp_earned"] == 0
     assert res_repeat.json()["total_xp"] == xp_before + 25
 
-    # Dashboard & Progression endpoints return real computed user state
+    # Full 5-question dynamic chapter quiz covering all 5 question types
+    chap_quiz = client.post(
+        "/api/quiz/start",
+        headers=headers,
+        json={"module_id": 2, "count": 5, "difficulty": "auto"},
+    )
+    assert chap_quiz.status_code == 200
+    cq_data = chap_quiz.json()
+    assert len(cq_data["questions"]) == 5
+    returned_types = {q["question_type"] for q in cq_data["questions"]}
+    assert returned_types == {"mcq", "fill_blank", "output_prediction", "debugging", "code"}
+
+    raw_cq = db["quiz_sessions"].find_one({"id": cq_data["session_id"]})
+    cq_qs = [DynamicQuestionDoc.model_validate(x) for x in raw_cq["questions"]]
+    submit_answers = [
+        {"question_id": q.id, **_solve_question_from_db(q)} for q in cq_qs
+    ]
+    cq_sub = client.post(
+        "/api/quiz/submit",
+        headers=headers,
+        json={"session_id": cq_data["session_id"], "answers": submit_answers},
+    )
+    assert cq_sub.status_code == 200
+    assert cq_sub.json()["correct_count"] == 5
+    assert cq_sub.json()["passed"] is True
+    assert cq_sub.json()["xp_earned"] > 0
+
+    # Dashboard, Progression, and Leaderboard
     dash = client.get("/api/dashboard", headers=headers)
     assert dash.status_code == 200
     assert dash.json()["completed_lessons_count"] == 1
@@ -240,7 +430,6 @@ def test_lesson_submission_sandbox_progression_and_events(client: TestClient):
     assert prog.status_code == 200
     assert len(prog.json()["mascot_stages"]) == 4
 
-    # Leaderboard returns real ranked entries (all_time and weekly)
     lb_all = client.get("/api/leaderboard?period=all_time", headers=headers)
     assert lb_all.status_code == 200
     assert lb_all.json()["entries"][0]["username"] == "pip_owl"
@@ -249,29 +438,37 @@ def test_lesson_submission_sandbox_progression_and_events(client: TestClient):
     assert lb_week.status_code == 200
     assert lb_week.json()["entries"][0]["username"] == "pip_owl"
 
-    # Competitive Events: list, detail, submit, unlock cosmetic & equip
+    # Dynamic Competitive Events: list, detail (dynamic session), submit, unlock cosmetic & equip
     evs = client.get("/api/events", headers=headers)
     assert evs.status_code == 200
     assert len(evs.json()) == 4
 
     ev1 = client.get("/api/events/1", headers=headers)
     assert ev1.status_code == 200
+    ev1_data = ev1.json()
+    assert ev1_data["session_id"] > 0
+    raw_ev_sess = db["quiz_sessions"].find_one({"id": ev1_data["session_id"]})
+    ev_qs = [DynamicQuestionDoc.model_validate(x) for x in raw_ev_sess["questions"]]
+    ev_answers = {}
+    for q in ev_qs:
+        s = _solve_question_from_db(q)
+        ev_answers[q.id] = (
+            s["selected_choice_index"]
+            if "selected_choice_index" in s
+            else s.get("text_answer") or s.get("code")
+        )
+
     ev_sub = client.post(
         "/api/events/1/submit",
         headers=headers,
         json={
-            "answers": {
-                "ev1_q1": 1,
-                "ev1_q2": 1,
-                "ev1_q3": 2,
-                "ev1_q4": 1,
-                "ev1_q5": 2,
-            },
+            "session_id": ev1_data["session_id"],
+            "answers": ev_answers,
             "time_taken_seconds": 38,
         },
     )
     assert ev_sub.status_code == 200
-    assert ev_sub.json()["correct_count"] == 5
+    assert ev_sub.json()["correct_count"] == len(ev_qs)
     assert ev_sub.json()["unlocked_cosmetic"]["id"] == "starlight_cloak"
 
     equip = client.post(
@@ -287,8 +484,8 @@ def test_lesson_submission_sandbox_progression_and_events(client: TestClient):
         "/api/community",
         headers=headers,
         json={
-            "title": "First Blitz Victory!",
-            "body": "Just cleared all 5 questions in Python Quiz Blitz Arena!",
+            "title": "First Dynamic Blitz Victory!",
+            "body": "Cleared all dynamically generated syllabus questions in Python Quiz Blitz!",
             "tag": "Showcase",
         },
     )
@@ -296,4 +493,177 @@ def test_lesson_submission_sandbox_progression_and_events(client: TestClient):
     post_id = post.json()["id"]
     liked = client.post(f"/api/community/{post_id}/like", headers=headers)
     assert liked.status_code == 200
-    assert liked.json()["likes"] == 0  # toggled off author's initial like
+    assert liked.json()["likes"] == 0
+
+
+def test_pdf_curriculum_upload_updates_modules_and_preserves_progress(client: TestClient):
+    login = client.post(
+        "/api/auth/login",
+        json={"email": "pip@pyrex.dev", "password": "secretpassword123"},
+    )
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+    sample_pdf = _build_minimal_pdf_bytes(
+        [
+            (
+                "Chapter 1: Python Variables and Arithmetic\n"
+                "- Variables and int/str types\n"
+                "- Floor division and modulus operators\n"
+                "Variables store values using assignment =. Floor division // drops decimals.\n"
+                "xp = 15\n"
+                "xp = xp + 10\n"
+                "print(xp)\n"
+            ),
+            (
+                "Chapter 2: Iteration and Loops\n"
+                "- For loops with range()\n"
+                "- Break and continue control\n"
+                "A for loop iterates over range(start, stop). The continue keyword skips one iteration.\n"
+                "total = 0\n"
+                "for i in range(1, 5):\n"
+                "    total += i\n"
+                "print(total)\n"
+            ),
+            (
+                "Chapter 3: Lists and Dictionaries\n"
+                "- List slicing and append\n"
+                "- Dictionary get() lookups\n"
+                "Lists are mutable collections. Dictionaries map keys to values and support get() defaults.\n"
+                "scores = [10, 20, 30]\n"
+                "print(scores[1:3])\n"
+            ),
+        ]
+    )
+
+    # Save/restore any existing curriculum.pdf on disk just in case
+    disk_pdf = Path(__file__).resolve().parent / "content" / "curriculum.pdf"
+    prev_bytes = disk_pdf.read_bytes() if disk_pdf.exists() else None
+    try:
+        up = client.post(
+            "/api/admin/curriculum/upload-pdf",
+            headers=headers,
+            files={"file": ("custom_study_guide.pdf", sample_pdf, "application/pdf")},
+        )
+        assert up.status_code == 200
+        up_data = up.json()
+        assert up_data["source_filename"] == "custom_study_guide.pdf"
+        assert up_data["source_type"] == "pdf"
+        assert len(up_data["chapters"]) == 3
+
+        # Curriculum endpoint reflects the uploaded PDF chapters immediately
+        curr = client.get("/api/curriculum", headers=headers)
+        assert curr.status_code == 200
+        mods = curr.json()["modules"]
+        assert len(mods) == 3
+        assert "Variables" in mods[0]["title"]
+        assert "Iteration" in mods[1]["title"]
+        # Previously completed lesson 1 progress is preserved!
+        assert mods[0]["lessons"][0]["is_completed"] is True
+
+        # Starting a quiz on uploaded chapter 1 generates PDF-grounded questions
+        quiz = client.post(
+            "/api/quiz/start",
+            headers=headers,
+            json={"module_id": mods[0]["id"], "count": 3},
+        )
+        assert quiz.status_code == 200
+        assert quiz.json()["curriculum_source"] == "custom_study_guide.pdf"
+        assert len(quiz.json()["questions"]) == 3
+    finally:
+        if prev_bytes is not None:
+            disk_pdf.write_bytes(prev_bytes)
+        elif disk_pdf.exists():
+            disk_pdf.unlink()
+
+
+def test_single_module_01_pdf_study_material_and_strict_scoping(client: TestClient):
+    """Verify real Module 01 PDF provides study sections and strictly scopes all questions to Module 01."""
+    login = client.post(
+        "/api/auth/login",
+        json={"email": "pip@pyrex.dev", "password": "secretpassword123"},
+    )
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+
+    real_mod1_path = (
+        Path(__file__).resolve().parent
+        / "content"
+        / "modules"
+        / "module_01_introduction_to_python.pdf"
+    )
+    assert real_mod1_path.exists()
+
+    up = client.post(
+        "/api/admin/curriculum/upload-pdf",
+        headers=headers,
+        files={
+            "file": (
+                "module_01_introduction_to_python.pdf",
+                real_mod1_path.read_bytes(),
+                "application/pdf",
+            )
+        },
+    )
+    assert up.status_code == 200
+    assert len(up.json()["chapters"]) == 1
+    assert "Introduction to Python" in up.json()["chapters"][0]["title"]
+
+    # Fetch structured study material for Module 01
+    study = client.get("/api/curriculum/modules/1/study")
+    assert study.status_code == 200
+    s_data = study.json()
+    assert len(s_data["learning_objectives"]) >= 5
+    assert len(s_data["sections"]) >= 6
+    assert len(s_data["key_terms"]) == 7
+
+    # Generate 5 dynamic questions on Module 01 — MUST NOT leak OOP/loops/lists/functions!
+    qres = client.post(
+        "/api/quiz/start",
+        headers=headers,
+        json={"module_id": 1, "count": 5},
+    )
+    assert qres.status_code == 200
+    for q in qres.json()["questions"]:
+        combined = f"{q['prompt']} {q['code_snippet']} {q['starter_code']}".lower()
+        assert "class hero" not in combined
+        assert "for i in range" not in combined
+        assert "def boost" not in combined
+        assert "def tri" not in combined
+
+    # Assessment for 'new' learner draws strictly from Module 01
+    ares = client.post(
+        "/api/assessment/start",
+        headers=headers,
+        json={"self_rating": "new"},
+    )
+    assert ares.status_code == 200
+    assert len(ares.json()["questions"]) == 7
+    for q in ares.json()["questions"]:
+        combined = f"{q['prompt']} {q['code_snippet']}".lower()
+        assert "class hero" not in combined
+        assert "for i in range" not in combined
+
+    # Uploading Module 02 adds Module 02 alongside Module 01!
+    mod2_pdf = _build_minimal_pdf_bytes(
+        [
+            (
+                "MODULE 02\n"
+                "Python Fundamentals\n"
+                "BEGINNER LEVEL\n"
+                "This module introduces variables, data types, and operators in Python.\n"
+                "2 Variables and Data Types\n"
+                "Variables store values using =, such as score = 50.\n"
+                "score = 50\n"
+                "print(score + 10)\n"
+            )
+        ]
+    )
+    up2 = client.post(
+        "/api/admin/curriculum/upload-pdf",
+        headers=headers,
+        files={"file": ("module_02_python_fundamentals.pdf", mod2_pdf, "application/pdf")},
+    )
+    assert up2.status_code == 200
+    assert len(up2.json()["chapters"]) == 2
+    assert "Introduction to Python" in up2.json()["chapters"][0]["title"]
+    assert "Python Fundamentals" in up2.json()["chapters"][1]["title"]
+

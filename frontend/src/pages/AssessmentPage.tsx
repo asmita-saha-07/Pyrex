@@ -14,35 +14,44 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { formatQuestionTypeLabel } from '../components/LessonModal';
 import { PixelHourglassLoader, RetroCoinAnimation } from '../components/LottieWidgets';
 import { MascotGuideCard } from '../components/MascotStages';
+import { StudyMaterialReader } from '../components/StudyMaterialReader';
 import { useAuth } from '../context/useAuth';
 import { useMascot } from '../context/useMascot';
-import { startAssessment, submitAssessment } from '../services/api';
-import type { AssessmentStartResponse, AssessmentSubmitResponse } from '../types/pyrex';
+import { fetchModuleStudyMaterial, startAssessment, submitAssessment } from '../services/api';
+import type {
+  AssessmentStartResponse,
+  AssessmentSubmitResponse,
+  ModuleStudyMaterial,
+} from '../types/pyrex';
 
 const SKILL_TIERS = [
   {
     id: 'new' as const,
     label: 'New',
-    subtitle: 'Just starting my Python quest',
-    description: 'Focuses on print(), variables, operators, and core logic with stretch checks.',
+    subtitle: 'Learn Module 1 first, then quiz!',
+    description:
+      'Study Module 1 from the curriculum PDF step-by-step first, then answer beginner questions strictly from what you just learned.',
     color: '#58CC02',
     icon: Compass,
   },
   {
     id: 'skilled' as const,
     label: 'Skilled',
-    subtitle: 'Comfortable with loops & lists',
-    description: 'Balanced trial spanning fundamentals, control flow, data structures, and functions.',
+    subtitle: 'Skip straight to a balanced quiz',
+    description:
+      'Balanced timed trial drawing fresh questions from the uploaded curriculum modules to calibrate your level.',
     color: '#1CB0F6',
     icon: Swords,
   },
   {
     id: 'master' as const,
     label: 'Master',
-    subtitle: 'Ready for recursion & OOP',
-    description: 'Heavy on functions, recursion, comprehensions, and classes—no guesswork passes!',
+    subtitle: 'Challenge yourself immediately',
+    description:
+      'Higher-difficulty trial from the active syllabus modules—prove your mastery to unlock levels right away!',
     color: '#A855F7',
     icon: Flame,
   },
@@ -60,9 +69,10 @@ export function AssessmentPage() {
   const { triggerCelebrate } = useMascot();
   const navigate = useNavigate();
 
+  const [studyMaterial, setStudyMaterial] = useState<ModuleStudyMaterial | null>(null);
   const [session, setSession] = useState<AssessmentStartResponse | null>(null);
   const [currentIdx, setCurrentIdx] = useState(0);
-  const [answers, setAnswers] = useState<Record<string, number>>({});
+  const [answers, setAnswers] = useState<Record<string, number | string>>({});
   const [showHint, setShowHint] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [starting, setStarting] = useState(false);
@@ -123,12 +133,13 @@ export function AssessmentPage() {
     return () => window.clearInterval(id);
   }, [session, result, handleSubmitTrial]);
 
-  const handleStart = async (tier: 'new' | 'skilled' | 'master') => {
+  const launchTimedQuiz = async (tier: 'new' | 'skilled' | 'master') => {
     setStarting(true);
     setError(null);
     submittedRef.current = false;
     try {
       const data = await startAssessment(tier);
+      setStudyMaterial(null);
       setSession(data);
       setCurrentIdx(0);
       setAnswers({});
@@ -142,13 +153,37 @@ export function AssessmentPage() {
     }
   };
 
-  // Keyboard 1-4 selection during active quiz
+  const handleStart = async (tier: 'new' | 'skilled' | 'master') => {
+    if (tier === 'new') {
+      // Beginners learn Module 1's PDF study material FIRST before taking the quiz!
+      setStarting(true);
+      setError(null);
+      try {
+        const material = await fetchModuleStudyMaterial(1);
+        setStudyMaterial(material);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Could not load Module 1 study material.');
+      } finally {
+        setStarting(false);
+      }
+      return;
+    }
+    await launchTimedQuiz(tier);
+  };
+
+  // Keyboard 1-4 selection during active quiz (only on choice questions)
   useEffect(() => {
     if (!session || result) return;
     const q = session.questions[currentIdx];
-    if (!q) return;
+    if (!q || q.choices.length === 0) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement
+      ) {
+        return;
+      }
       const idx = Number(e.key) - 1;
       if (idx >= 0 && idx < q.choices.length) {
         setAnswers((prev) => ({ ...prev, [q.id]: idx }));
@@ -161,7 +196,39 @@ export function AssessmentPage() {
   if (isLoading || starting) {
     return (
       <div className="flex min-h-[80vh] items-center justify-center bg-[#0B101E]">
-        <PixelHourglassLoader size={56} label="Calibrating Python Trial..." />
+        <PixelHourglassLoader size={56} label="Preparing Curriculum & Trial..." />
+      </div>
+    );
+  }
+
+  // Stage A.5: Learn First Study Guide for "New" Learners
+  if (studyMaterial && !session && !result) {
+    return (
+      <div className="bg-pixel-grid min-h-screen bg-[#0B101E] px-4 py-10 text-slate-100 sm:px-6">
+        <div className="mx-auto max-w-4xl space-y-6">
+          {error && (
+            <div
+              role="alert"
+              className="rounded-2xl border-2 border-rose-500/50 bg-[#2C1418] px-4 py-3 text-sm font-bold text-rose-200"
+            >
+              {error}
+            </div>
+          )}
+
+          <StudyMaterialReader
+            material={studyMaterial}
+            primaryActionLabel="I've Learned This — Start Quiz!"
+            onPrimaryAction={() => void launchTimedQuiz('new')}
+            secondaryActionLabel="Back to Skill Tiers"
+            onSecondaryAction={() => setStudyMaterial(null)}
+          />
+
+          <MascotGuideCard stage={user?.mascot_stage ?? 1} title="Pip — Study Companion">
+            Take your time reading through <strong>{studyMaterial.title}</strong>! Once you click{' '}
+            <strong>I&apos;ve Learned This — Start Quiz!</strong>, every question will come
+            strictly from this module&apos;s study PDF.
+          </MascotGuideCard>
+        </div>
       </div>
     );
   }
@@ -276,10 +343,13 @@ export function AssessmentPage() {
   // Stage B: Active Timed Skill Quiz ("Let's Take a Look at Your Skills!!")
   if (session) {
     const q = session.questions[currentIdx];
-    const answeredCount = Object.keys(answers).length;
+    const answeredCount = Object.values(answers).filter((v) =>
+      typeof v === 'number' ? true : String(v).trim().length > 0
+    ).length;
     const progressPct = Math.round(((currentIdx + 1) / session.questions.length) * 100);
     const lowTime = secondsLeft <= 30;
     const canSubmit = answeredCount >= session.min_answers_required;
+    const usesChoices = q.choices.length > 0;
 
     return (
       <div className="bg-pixel-grid min-h-screen bg-[#0B101E] px-4 py-8 text-slate-100 sm:px-6">
@@ -328,7 +398,11 @@ export function AssessmentPage() {
 
             <div className="mt-3 flex flex-wrap gap-2">
               {session.questions.map((item, idx) => {
-                const isDone = answers[item.id] !== undefined;
+                const rawAns = answers[item.id];
+                const isDone =
+                  typeof rawAns === 'number'
+                    ? true
+                    : typeof rawAns === 'string' && rawAns.trim().length > 0;
                 const isCurrent = idx === currentIdx;
                 return (
                   <button
@@ -365,16 +439,21 @@ export function AssessmentPage() {
           {/* Question Card + Mascot Guide */}
           <div className="grid gap-6 lg:grid-cols-12">
             <div className="rounded-3xl border-2 border-[#263640] bg-[#131F24] p-6 shadow-xl lg:col-span-8">
-              <div className="mb-3 flex items-center gap-2">
+              <div className="mb-3 flex flex-wrap items-center gap-2">
                 <span className="rounded-lg border border-[#1CB0F6]/40 bg-[#1CB0F6]/15 px-2.5 py-0.5 text-[11px] font-extrabold uppercase text-[#1CB0F6]">
                   {q.topic}
+                </span>
+                <span className="rounded-lg border border-purple-500/40 bg-purple-500/15 px-2.5 py-0.5 text-[11px] font-extrabold uppercase text-purple-200">
+                  {formatQuestionTypeLabel(q.question_type)}
                 </span>
                 <span className="rounded-lg border border-slate-700 bg-[#0B101E] px-2.5 py-0.5 text-[11px] font-bold uppercase text-slate-300">
                   {q.difficulty}
                 </span>
               </div>
 
-              <h2 className="text-lg font-extrabold text-white sm:text-xl">{q.prompt}</h2>
+              <h2 className="whitespace-pre-line text-lg font-extrabold text-white sm:text-xl">
+                {q.prompt}
+              </h2>
 
               {q.code_snippet && (
                 <pre className="font-code mt-4 overflow-x-auto rounded-2xl border-2 border-[#1E293B] bg-[#090D16] p-4 text-sm text-emerald-300">
@@ -382,34 +461,61 @@ export function AssessmentPage() {
                 </pre>
               )}
 
-              <div className="mt-5 space-y-3">
-                {q.choices.map((choice, idx) => {
-                  const selected = answers[q.id] === idx;
-                  return (
-                    <button
-                      key={choice}
-                      type="button"
-                      onClick={() => setAnswers((prev) => ({ ...prev, [q.id]: idx }))}
-                      className={`btn-3d flex w-full items-center gap-4 rounded-2xl border-2 border-b-4 px-4 py-3.5 text-left transition-colors active:border-b-2 ${
-                        selected
-                          ? 'border-[#1CB0F6] bg-[#1CB0F6]/15 text-white'
-                          : 'border-[#37464F] bg-[#0B101E] text-slate-200 hover:border-slate-500'
-                      }`}
-                    >
-                      <span
-                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border-2 font-silkscreen text-xs font-bold ${
+              {usesChoices ? (
+                <div className="mt-5 space-y-3">
+                  {q.choices.map((choice, idx) => {
+                    const selected = answers[q.id] === idx;
+                    return (
+                      <button
+                        key={`${idx}-${choice}`}
+                        type="button"
+                        onClick={() => setAnswers((prev) => ({ ...prev, [q.id]: idx }))}
+                        className={`btn-3d flex w-full items-center gap-4 rounded-2xl border-2 border-b-4 px-4 py-3.5 text-left transition-colors active:border-b-2 ${
                           selected
-                            ? 'border-[#1CB0F6] bg-[#1CB0F6] text-[#0B101E]'
-                            : 'border-[#37464F] bg-[#131F24] text-slate-400'
+                            ? 'border-[#1CB0F6] bg-[#1CB0F6]/15 text-white'
+                            : 'border-[#37464F] bg-[#0B101E] text-slate-200 hover:border-slate-500'
                         }`}
                       >
-                        {idx + 1}
-                      </span>
-                      <code className="font-code text-sm">{choice}</code>
-                    </button>
-                  );
-                })}
-              </div>
+                        <span
+                          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border-2 font-silkscreen text-xs font-bold ${
+                            selected
+                              ? 'border-[#1CB0F6] bg-[#1CB0F6] text-[#0B101E]'
+                              : 'border-[#37464F] bg-[#131F24] text-slate-400'
+                          }`}
+                        >
+                          {idx + 1}
+                        </span>
+                        <code className="font-code text-sm">{choice}</code>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="mt-5">
+                  <label
+                    htmlFor={`assessment-input-${q.id}`}
+                    className="mb-2 block text-xs font-extrabold uppercase tracking-wider text-[#1CB0F6]"
+                  >
+                    {q.question_type === 'output_prediction'
+                      ? 'Type Exact Predicted Output'
+                      : 'Fill in the Blank Answer'}
+                  </label>
+                  <input
+                    id={`assessment-input-${q.id}`}
+                    type="text"
+                    value={typeof answers[q.id] === 'string' ? String(answers[q.id]) : ''}
+                    onChange={(e) =>
+                      setAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))
+                    }
+                    placeholder={
+                      q.question_type === 'output_prediction'
+                        ? 'Enter exact stdout...'
+                        : 'Enter the missing keyword/value...'
+                    }
+                    className="font-code w-full rounded-2xl border-2 border-[#37464F] bg-[#0B101E] px-4 py-3 text-base text-white placeholder:text-slate-500 focus:border-[#1CB0F6] focus:outline-none"
+                  />
+                </div>
+              )}
 
               {/* Navigation & Submit Bar */}
               <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-[#263640] pt-5">

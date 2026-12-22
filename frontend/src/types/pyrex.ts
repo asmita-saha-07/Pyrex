@@ -1,3 +1,10 @@
+export type DynamicQuestionType =
+  | 'mcq'
+  | 'fill_blank'
+  | 'output_prediction'
+  | 'debugging'
+  | 'code';
+
 export interface AchievementItem {
   id: string;
   title: string;
@@ -75,8 +82,12 @@ export interface Lesson {
   module_id: number;
   order_index: number;
   title: string;
-  lesson_type: 'code' | 'quiz';
+  lesson_type: string;
   is_milestone: boolean;
+  topic?: string;
+  difficulty?: string;
+  preferred_question_types?: string[];
+  is_dynamic?: boolean;
   concept_intro: string;
   mascot_tip: string;
   prompt: string;
@@ -97,6 +108,7 @@ export interface ModuleItem {
   xp_reward: number;
   badge_title: string;
   theme_color: string;
+  topics?: string[];
   is_locked: boolean;
   unlock_requirement: string;
   lessons: Lesson[];
@@ -107,11 +119,130 @@ export interface CurriculumResponse {
   total_xp_available: number;
 }
 
+export interface CurriculumChapterSummary {
+  order_index: number;
+  slug: string;
+  title: string;
+  subtitle: string;
+  difficulty: string;
+  topics: string[];
+  code_example_count: number;
+  page_start: number;
+  page_end: number;
+}
+
+export interface CurriculumSourceInfo {
+  source_filename: string;
+  source_type: string;
+  content_hash: string;
+  page_count: number;
+  raw_text_length: number;
+  uploaded_at: string;
+  gemini_enabled: boolean;
+  pdf_exists_on_disk: boolean;
+  configured_pdf_path: string;
+  chapters: CurriculumChapterSummary[];
+}
+
+export interface StudySection {
+  number: number;
+  title: string;
+  body: string;
+  bullets: string[];
+  code_examples: string[];
+}
+
+export interface KeyTermItem {
+  term: string;
+  definition: string;
+}
+
+export interface ModuleStudyMaterial {
+  module_id: number;
+  order_index: number;
+  title: string;
+  subtitle: string;
+  difficulty: string;
+  description: string;
+  source_filename: string;
+  learning_objectives: string[];
+  sections: StudySection[];
+  key_terms: KeyTermItem[];
+}
+
+export interface DynamicQuestion {
+  id: string;
+  question_type: DynamicQuestionType | string;
+  difficulty: 'easy' | 'medium' | 'hard' | string;
+  topic: string;
+  module_id: number;
+  lesson_id: number | null;
+  title: string;
+  concept_intro: string;
+  prompt: string;
+  code_snippet: string;
+  starter_code: string;
+  choices: string[];
+  hint: string;
+  points: number;
+  xp_reward: number;
+  source: string;
+}
+
+export interface DynamicQuizStartResponse {
+  session_id: number;
+  module_id: number;
+  lesson_id: number | null;
+  module_title: string;
+  difficulty: string;
+  generation_source: string;
+  curriculum_source: string;
+  questions: DynamicQuestion[];
+}
+
+export interface DynamicAnswerPayload {
+  question_id: string;
+  selected_choice_index?: number;
+  text_answer?: string;
+  code?: string;
+}
+
+export interface DynamicQuestionGrade {
+  question_id: string;
+  correct: boolean;
+  feedback: string;
+  explanation: string;
+  stdout: string;
+  error: string | null;
+}
+
+export interface DynamicQuizSubmitResponse {
+  session_id: number;
+  module_id: number;
+  lesson_id: number | null;
+  correct_count: number;
+  total_questions: number;
+  accuracy_pct: number;
+  passed: boolean;
+  xp_earned: number;
+  total_xp: number | null;
+  mascot_feedback: string;
+  results: DynamicQuestionGrade[];
+  leveled_up: boolean;
+  new_level: number | null;
+  evolved: boolean;
+  evolution_stage: number | null;
+  mascot_stage: number | null;
+  unlocked_next_module: number | null;
+  new_achievements: AchievementItem[];
+}
+
 export interface LessonSubmitResponse {
   correct: boolean;
   xp_earned: number;
   total_xp: number | null;
   mascot_feedback: string;
+  explanation?: string;
   stdout: string;
   error: string | null;
   leveled_up: boolean;
@@ -131,10 +262,12 @@ export interface CodeRunResponse {
 
 export interface AssessmentQuestion {
   id: string;
+  question_type: DynamicQuestionType | string;
   difficulty: string;
   topic: string;
   prompt: string;
   code_snippet: string;
+  starter_code: string;
   choices: string[];
   hint: string;
 }
@@ -144,6 +277,7 @@ export interface AssessmentStartResponse {
   self_rating: 'new' | 'skilled' | 'master' | string;
   time_limit_seconds: number;
   min_answers_required: number;
+  generation_source: string;
   questions: AssessmentQuestion[];
 }
 
@@ -229,9 +363,14 @@ export interface LeaderboardResponse {
 
 export interface EventQuestion {
   id: string;
+  question_type: DynamicQuestionType | string;
+  difficulty: string;
+  topic: string;
   prompt: string;
   code_snippet: string;
+  starter_code: string;
   choices: string[];
+  hint: string;
   points: number;
 }
 
@@ -265,6 +404,8 @@ export interface EventSummary {
 }
 
 export interface EventDetail extends EventSummary {
+  session_id: number;
+  generation_source: string;
   questions: EventQuestion[];
   leaderboard: EventRanking[];
 }

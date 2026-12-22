@@ -5,17 +5,19 @@ import {
   Play,
   Sparkles,
   Swords,
+  Terminal,
   Trophy,
   Users,
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { formatQuestionTypeLabel } from '../components/LessonModal';
 import { PixelHourglassLoader, RetroCoinAnimation } from '../components/LottieWidgets';
 import { MascotGuideCard } from '../components/MascotStages';
 import { useAuth } from '../context/useAuth';
 import { useMascot } from '../context/useMascot';
-import { fetchEventDetail, fetchEvents, submitEventEntry } from '../services/api';
+import { fetchEventDetail, fetchEvents, runPythonCode, submitEventEntry } from '../services/api';
 import type { EventDetail, EventSubmitResponse, EventSummary } from '../types/pyrex';
 
 function formatClock(sec: number): string {
@@ -37,7 +39,10 @@ export function EventsPage() {
   const [activeEvent, setActiveEvent] = useState<EventDetail | null>(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [competing, setCompeting] = useState(false);
-  const [answers, setAnswers] = useState<Record<string, number>>({});
+  const [answers, setAnswers] = useState<Record<string, number | string>>({});
+  const [sandboxOutputs, setSandboxOutputs] = useState<
+    Record<string, { stdout: string; error: string | null; running: boolean }>
+  >({});
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [submitResult, setSubmitResult] = useState<EventSubmitResponse | null>(null);
@@ -121,6 +126,7 @@ export function EventsPage() {
       );
       try {
         const res = await submitEventEntry(ev.id, {
+          session_id: ev.session_id,
           answers: answersRef.current,
           time_taken_seconds: Math.min(elapsed, ev.time_limit_seconds),
         });
@@ -156,15 +162,60 @@ export function EventsPage() {
     return () => window.clearInterval(id);
   }, [competing, activeEvent, submitResult, handleFinishEvent]);
 
-  const handleBeginCompetition = () => {
+  const handleBeginCompetition = async (refreshQuestions = false) => {
     if (!activeEvent) return;
-    setAnswers({});
+    let targetEvent = activeEvent;
+    if (refreshQuestions) {
+      setLoadingDetail(true);
+      try {
+        targetEvent = await fetchEventDetail(activeEvent.id);
+        setActiveEvent(targetEvent);
+      } catch (err) {
+        setArenaError(err instanceof Error ? err.message : 'Could not refresh event questions.');
+        setLoadingDetail(false);
+        return;
+      } finally {
+        setLoadingDetail(false);
+      }
+    }
+    const initAnswers: Record<string, number | string> = {};
+    for (const q of targetEvent.questions) {
+      if ((q.question_type === 'code' || q.question_type === 'debugging') && q.starter_code) {
+        initAnswers[q.id] = q.starter_code;
+      }
+    }
+    setAnswers(initAnswers);
+    setSandboxOutputs({});
     setSubmitResult(null);
     setArenaError(null);
     submittedRef.current = false;
     startTimeRef.current = Date.now();
-    setSecondsLeft(activeEvent.time_limit_seconds);
+    setSecondsLeft(targetEvent.time_limit_seconds);
     setCompeting(true);
+  };
+
+  const handleRunArenaCode = async (qId: string) => {
+    const code = typeof answers[qId] === 'string' ? String(answers[qId]) : '';
+    setSandboxOutputs((prev) => ({
+      ...prev,
+      [qId]: { stdout: '', error: null, running: true },
+    }));
+    try {
+      const res = await runPythonCode(code);
+      setSandboxOutputs((prev) => ({
+        ...prev,
+        [qId]: { stdout: res.stdout, error: res.error, running: false },
+      }));
+    } catch (err) {
+      setSandboxOutputs((prev) => ({
+        ...prev,
+        [qId]: {
+          stdout: '',
+          error: err instanceof Error ? err.message : 'Sandbox error',
+          running: false,
+        },
+      }));
+    }
   };
 
   return (
@@ -385,10 +436,10 @@ export function EventsPage() {
                   <div className="flex justify-end gap-3">
                     <button
                       type="button"
-                      onClick={handleBeginCompetition}
+                      onClick={() => void handleBeginCompetition(true)}
                       className="btn-3d rounded-xl border-2 border-[#37464F] border-b-4 bg-[#202F36] px-4 py-2.5 text-xs font-extrabold uppercase text-slate-200"
                     >
-                      Try Again
+                      Try Again (Fresh Questions)
                     </button>
                     <button
                       type="button"
@@ -418,42 +469,121 @@ export function EventsPage() {
                   </div>
 
                   <div className="space-y-5">
-                    {activeEvent.questions.map((q, qIdx) => (
-                      <div
-                        key={q.id}
-                        className="rounded-2xl border-2 border-[#263640] bg-[#131F24] p-5"
-                      >
-                        <div className="flex items-center justify-between text-xs font-extrabold text-slate-400">
-                          <span>Question {qIdx + 1}</span>
-                          <span className="text-[#FF9600]">+{q.points} pts</span>
+                    {activeEvent.questions.map((q, qIdx) => {
+                      const usesChoices =
+                        q.question_type === 'mcq' ||
+                        (q.question_type === 'output_prediction' && q.choices.length > 0);
+                      const usesCode =
+                        q.question_type === 'code' || q.question_type === 'debugging';
+                      const sb = sandboxOutputs[q.id];
+
+                      return (
+                        <div
+                          key={q.id}
+                          className="rounded-2xl border-2 border-[#263640] bg-[#131F24] p-5"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-extrabold text-slate-400">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span>Question {qIdx + 1}</span>
+                              <span className="rounded bg-[#1CB0F6]/15 px-2 py-0.5 uppercase text-[#1CB0F6]">
+                                {formatQuestionTypeLabel(q.question_type)}
+                              </span>
+                              <span className="rounded bg-[#0B101E] px-2 py-0.5 uppercase text-slate-300">
+                                {q.difficulty}
+                              </span>
+                            </div>
+                            <span className="text-[#FF9600]">+{q.points} pts</span>
+                          </div>
+                          <p className="mt-1.5 whitespace-pre-line font-bold text-white">
+                            {q.prompt}
+                          </p>
+                          {q.code_snippet && (
+                            <pre className="font-code mt-3 overflow-x-auto rounded-xl border border-[#1E293B] bg-[#090D16] p-3 text-xs text-emerald-300">
+                              {q.code_snippet}
+                            </pre>
+                          )}
+
+                          {usesChoices ? (
+                            <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                              {q.choices.map((ch, cIdx) => {
+                                const selected = answers[q.id] === cIdx;
+                                return (
+                                  <button
+                                    key={`${cIdx}-${ch}`}
+                                    type="button"
+                                    onClick={() =>
+                                      setAnswers((prev) => ({ ...prev, [q.id]: cIdx }))
+                                    }
+                                    className={`rounded-xl border-2 px-3.5 py-2.5 text-left font-code text-xs font-bold transition-colors ${
+                                      selected
+                                        ? 'border-[#1CB0F6] bg-[#1CB0F6]/20 text-white'
+                                        : 'border-[#263640] bg-[#0B101E] text-slate-300 hover:border-slate-500'
+                                    }`}
+                                  >
+                                    {ch}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          ) : usesCode ? (
+                            <div className="mt-3 overflow-hidden rounded-xl border border-[#334155] bg-[#0B101E]">
+                              <div className="flex items-center justify-between border-b border-[#1E293B] bg-[#0F172A] px-3 py-1.5">
+                                <span className="font-code text-[11px] text-slate-400">
+                                  {q.question_type === 'debugging' ? 'debug.py' : 'arena.py'}
+                                </span>
+                                <button
+                                  type="button"
+                                  disabled={sb?.running}
+                                  onClick={() => void handleRunArenaCode(q.id)}
+                                  className="inline-flex items-center gap-1 rounded-lg bg-[#1CB0F6] px-2.5 py-1 text-[11px] font-black uppercase text-[#0B101E]"
+                                >
+                                  <Play className="h-3 w-3 fill-current" />
+                                  {sb?.running ? 'Running...' : 'Run'}
+                                </button>
+                              </div>
+                              <textarea
+                                value={typeof answers[q.id] === 'string' ? String(answers[q.id]) : ''}
+                                onChange={(e) =>
+                                  setAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))
+                                }
+                                rows={5}
+                                spellCheck={false}
+                                className="font-code w-full resize-y bg-[#0B101E] p-3 text-xs text-emerald-300 focus:outline-none"
+                              />
+                              {sb && (sb.stdout || sb.error) && (
+                                <div className="border-t border-[#1E293B] bg-[#090D16] px-3 py-2">
+                                  <p className="mb-1 flex items-center gap-1 text-[10px] font-bold uppercase text-slate-400">
+                                    <Terminal className="h-3 w-3 text-[#FF9600]" />
+                                    Output
+                                  </p>
+                                  <pre
+                                    className={`font-code whitespace-pre-wrap text-xs ${
+                                      sb.error ? 'text-rose-400' : 'text-slate-100'
+                                    }`}
+                                  >
+                                    {sb.error || sb.stdout}
+                                  </pre>
+                                </div>
+                              )}
+                            </div>
+                          ) : (
+                            <input
+                              type="text"
+                              value={typeof answers[q.id] === 'string' ? String(answers[q.id]) : ''}
+                              onChange={(e) =>
+                                setAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))
+                              }
+                              placeholder={
+                                q.question_type === 'output_prediction'
+                                  ? 'Type exact output...'
+                                  : 'Fill in the blank...'
+                              }
+                              className="font-code mt-3 w-full rounded-xl border-2 border-[#37464F] bg-[#0B101E] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-[#1CB0F6] focus:outline-none"
+                            />
+                          )}
                         </div>
-                        <p className="mt-1.5 font-bold text-white">{q.prompt}</p>
-                        {q.code_snippet && (
-                          <pre className="font-code mt-3 overflow-x-auto rounded-xl border border-[#1E293B] bg-[#090D16] p-3 text-xs text-emerald-300">
-                            {q.code_snippet}
-                          </pre>
-                        )}
-                        <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                          {q.choices.map((ch, cIdx) => {
-                            const selected = answers[q.id] === cIdx;
-                            return (
-                              <button
-                                key={ch}
-                                type="button"
-                                onClick={() => setAnswers((prev) => ({ ...prev, [q.id]: cIdx }))}
-                                className={`rounded-xl border-2 px-3.5 py-2.5 text-left font-code text-xs font-bold transition-colors ${
-                                  selected
-                                    ? 'border-[#1CB0F6] bg-[#1CB0F6]/20 text-white'
-                                    : 'border-[#263640] bg-[#0B101E] text-slate-300 hover:border-slate-500'
-                                }`}
-                              >
-                                {ch}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
 
                   <div className="flex justify-end gap-3 pt-2">
@@ -484,7 +614,7 @@ export function EventsPage() {
                     {isAuthenticated ? (
                       <button
                         type="button"
-                        onClick={handleBeginCompetition}
+                        onClick={() => void handleBeginCompetition(false)}
                         className="btn-3d flex w-full items-center justify-center gap-2 rounded-2xl border-b-4 border-[#46A302] bg-[#58CC02] px-6 py-3.5 font-silkscreen text-xs font-bold uppercase text-[#0B101E] active:border-b-0"
                       >
                         <Swords className="h-4 w-4" />

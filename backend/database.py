@@ -79,6 +79,27 @@ def ensure_indexes(db: Database[dict[str, Any]]) -> None:
 
     db["community_posts"].create_index([("id", ASCENDING)], unique=True, name="uq_community_id")
 
+    db["curriculum_documents"].create_index(
+        [("id", ASCENDING)], unique=True, name="uq_curriculum_docs_id"
+    )
+    db["curriculum_documents"].create_index(
+        [("is_active", ASCENDING)], name="idx_curriculum_docs_active"
+    )
+
+    db["quiz_sessions"].create_index([("id", ASCENDING)], unique=True, name="uq_quiz_sessions_id")
+    db["quiz_sessions"].create_index(
+        [("user_id", ASCENDING), ("started_at", ASCENDING)], name="idx_quiz_sessions_user"
+    )
+
+    db["question_history"].create_index(
+        [("user_id", ASCENDING), ("scope", ASCENDING), ("seen_at", ASCENDING)],
+        name="idx_qhistory_user_scope",
+    )
+    db["question_history"].create_index(
+        [("user_id", ASCENDING), ("question_hash", ASCENDING)],
+        name="idx_qhistory_user_hash",
+    )
+
 
 def connect_db() -> Database[dict[str, Any]]:
     """Initialize the MongoDB client, verify connectivity, and ensure indexes."""

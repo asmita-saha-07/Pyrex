@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -25,8 +26,130 @@ class UserDoc(BaseModel):
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
+class StudySectionDoc(BaseModel):
+    """Structured reading section parsed from a module PDF for learners to study before quizzing."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    number: int
+    title: str
+    body: str
+    bullets: list[str] = Field(default_factory=list)
+    code_examples: list[str] = Field(default_factory=list)
+
+
+class CurriculumChapterDoc(BaseModel):
+    """Parsed chapter/topic section extracted from the active study material PDF."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    order_index: int
+    slug: str
+    title: str
+    subtitle: str = ""
+    description: str = ""
+    difficulty: str = "Beginner"
+    badge_title: str = "Chapter Star"
+    theme_color: str = "#FF9600"
+    topics: list[str] = Field(default_factory=list)
+    learning_objectives: list[str] = Field(default_factory=list)
+    study_sections: list[StudySectionDoc] = Field(default_factory=list)
+    key_term_definitions: list[dict[str, str]] = Field(default_factory=list)
+    raw_text: str = ""
+    code_examples: list[str] = Field(default_factory=list)
+    key_terms: list[str] = Field(default_factory=list)
+    extracted_questions: list[dict[str, Any]] = Field(default_factory=list)
+    page_start: int = 1
+    page_end: int = 1
+
+
+class CurriculumDocumentDoc(BaseModel):
+    """Versioned curriculum source stored in `curriculum_documents`."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    id: int
+    source_filename: str
+    source_type: str = "pdf"  # pdf | default_syllabus
+    content_hash: str
+    is_active: bool = True
+    page_count: int = 0
+    raw_text_length: int = 0
+    chapters: list[CurriculumChapterDoc] = Field(default_factory=list)
+    uploaded_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+class DynamicQuestionDoc(BaseModel):
+    """Dynamically generated question persisted server-side inside a quiz/assessment/event session."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    id: str
+    question_type: str  # mcq | fill_blank | output_prediction | debugging | code
+    difficulty: str = "easy"  # easy | medium | hard
+    topic: str = ""
+    module_id: int = 1
+    lesson_id: int | None = None
+    title: str = ""
+    concept_intro: str = ""
+    prompt: str
+    code_snippet: str = ""
+    starter_code: str = ""
+    choices: list[str] = Field(default_factory=list)
+    correct_choice_index: int | None = None
+    accepted_answers: list[str] = Field(default_factory=list)
+    expected_output: str = ""
+    expected_keywords: list[str] = Field(default_factory=list)
+    hint: str = ""
+    explanation: str = ""
+    points: int = 20
+    xp_reward: int = 25
+    question_hash: str = ""
+    source: str = "curriculum_engine"  # gemini | curriculum_pdf | curriculum_engine
+
+
+class QuizSessionDoc(BaseModel):
+    """Server-side quiz session holding dynamic questions and answer keys in `quiz_sessions`."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    id: int
+    session_type: str  # lesson | module_quiz | event
+    user_id: int | None = None
+    module_id: int | None = None
+    lesson_id: int | None = None
+    event_id: int | None = None
+    difficulty: str = "auto"
+    curriculum_hash: str = ""
+    generation_source: str = "curriculum_engine"
+    questions: list[DynamicQuestionDoc] = Field(default_factory=list)
+    started_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    submitted_at: datetime | None = None
+    score: int | None = None
+    correct_count: int = 0
+    total_questions: int = 0
+    passed: bool = False
+    xp_awarded: int = 0
+
+
+class QuestionHistoryDoc(BaseModel):
+    """Per-user history of seen dynamic questions in `question_history` to prevent repetition."""
+
+    model_config = ConfigDict(extra="ignore")
+
+    user_id: int
+    scope: str  # e.g. module:1 | assessment | event:2
+    module_id: int | None = None
+    question_hash: str
+    question_type: str = "mcq"
+    difficulty: str = "easy"
+    prompt_summary: str = ""
+    correct: bool | None = None
+    seen_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+
 class LessonDoc(BaseModel):
-    """Individual interactive lesson embedded inside a `modules` document."""
+    """Curriculum lesson slot embedded inside a `modules` document (questions generated dynamically)."""
 
     model_config = ConfigDict(extra="ignore")
 
@@ -34,11 +157,15 @@ class LessonDoc(BaseModel):
     module_id: int
     order_index: int
     title: str
-    lesson_type: str  # "code" | "quiz"
+    lesson_type: str  # "code" | "quiz" | "fill_blank" | "output_prediction" | "debugging" | "dynamic"
     is_milestone: bool = False
-    concept_intro: str
-    mascot_tip: str
-    prompt: str
+    topic: str = ""
+    difficulty: str = "easy"
+    preferred_question_types: list[str] = Field(default_factory=list)
+    is_dynamic: bool = True
+    concept_intro: str = ""
+    mascot_tip: str = ""
+    prompt: str = ""
     starter_code: str = ""
     expected_output: str = ""
     expected_keywords: list[str] = Field(default_factory=list)
@@ -62,6 +189,8 @@ class ModuleDoc(BaseModel):
     xp_reward: int = 100
     badge_title: str
     theme_color: str = "#FF9600"
+    topics: list[str] = Field(default_factory=list)
+    source_document_hash: str = ""
     lessons: list[LessonDoc] = Field(default_factory=list)
 
 
@@ -86,21 +215,23 @@ class XPTransactionDoc(BaseModel):
     id: int
     user_id: int
     amount: int
-    source: str  # lesson | assessment | event | welcome | achievement
+    source: str  # lesson | assessment | event | welcome | achievement | quiz
     reference_id: str = ""
     description: str = ""
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
 
 class AssessmentDoc(BaseModel):
-    """Timed skill assessment session stored in `assessments`."""
+    """Timed skill assessment session stored in `assessments` with dynamically generated questions."""
 
     model_config = ConfigDict(extra="ignore")
 
     id: int
     user_id: int
     self_rating: str  # new | skilled | master
-    question_ids: list[str]
+    question_ids: list[str] = Field(default_factory=list)
+    questions: list[DynamicQuestionDoc] = Field(default_factory=list)
+    generation_source: str = "curriculum_engine"
     time_limit_seconds: int = 180
     min_answers_required: int = 5
     started_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
@@ -119,15 +250,22 @@ class EventQuestionDoc(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     id: str
+    question_type: str = "mcq"
+    difficulty: str = "medium"
+    topic: str = ""
     prompt: str
     code_snippet: str = ""
-    choices: list[str]
-    correct_index: int
+    starter_code: str = ""
+    choices: list[str] = Field(default_factory=list)
+    correct_index: int | None = None
+    accepted_answers: list[str] = Field(default_factory=list)
+    expected_output: str = ""
+    expected_keywords: list[str] = Field(default_factory=list)
     points: int = 20
 
 
 class EventDoc(BaseModel):
-    """Competitive coding / Python quiz event stored in `events`."""
+    """Competitive coding / Python quiz event metadata stored in `events` (questions generated dynamically)."""
 
     model_config = ConfigDict(extra="ignore")
 
@@ -142,6 +280,9 @@ class EventDoc(BaseModel):
     reward_cosmetic_id: str | None = None
     theme_color: str = "#FF9600"
     status: str = "live"  # live | upcoming
+    question_count: int = 5
+    target_chapters: list[int] = Field(default_factory=list)
+    question_types: list[str] = Field(default_factory=list)
     questions: list[EventQuestionDoc] = Field(default_factory=list)
 
 
