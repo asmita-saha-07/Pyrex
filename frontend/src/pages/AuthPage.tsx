@@ -1,8 +1,9 @@
-import { Eye, EyeOff, X } from 'lucide-react';
+import { Eye, EyeOff, Moon, Sun, X } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { MascotSpeechBubble } from '../components/OwlMascot';
 import { useAuth } from '../context/useAuth';
+import { useTheme } from '../context/useTheme';
 import { ApiError } from '../services/api';
 
 export function AuthPage() {
@@ -17,6 +18,7 @@ export function AuthPage() {
   const [socialNotice, setSocialNotice] = useState<string | null>(null);
 
   const { login, register, isAuthenticated, user } = useAuth();
+  const { isLight, toggleTheme } = useTheme();
   const navigate = useNavigate();
 
   const resolvePostAuthRoute = (u: { character_class: string | null; assessment_completed: boolean }) => {
@@ -61,8 +63,8 @@ export function AuthPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#131F24] px-4 py-6 text-slate-100 sm:px-8">
-      {/* Top Bar: Left Close (X) & Right Mode Toggle */}
+    <div className="min-h-screen bg-transparent px-4 py-6 text-slate-100 sm:px-8">
+      {/* Top Bar: Left Close (X) & Right Theme + Mode Toggle */}
       <div className="mx-auto flex max-w-5xl items-center justify-between">
         <Link
           to="/"
@@ -72,17 +74,33 @@ export function AuthPage() {
           <X className="h-5 w-5" />
         </Link>
 
-        <button
-          type="button"
-          onClick={() => {
-            setSearchParams(isSignUp ? {} : { mode: 'signup' }, { replace: true });
-            setError(null);
-            setSocialNotice(null);
-          }}
-          className="btn-3d rounded-2xl border-2 border-[#37464F] border-b-4 bg-[#202F36] px-5 py-2.5 text-xs font-black uppercase tracking-wider text-[#1CB0F6] hover:bg-[#263840] active:border-b-2"
-        >
-          {isSignUp ? 'LOGIN' : 'SIGN UP'}
-        </button>
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            title={isLight ? 'Switch to Dark Mode (#000018)' : 'Switch to White Mode'}
+            aria-label={isLight ? 'Switch to Dark Mode' : 'Switch to White Mode'}
+            className="btn-3d rounded-xl border-2 border-[#37464F] border-b-4 bg-[#202F36] p-2.5 text-slate-300 hover:text-white active:border-b-2"
+          >
+            {isLight ? (
+              <Moon className="h-4 w-4 text-[#1CB0F6]" />
+            ) : (
+              <Sun className="h-4 w-4 text-[#FF9600]" />
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setSearchParams(isSignUp ? {} : { mode: 'signup' }, { replace: true });
+              setError(null);
+              setSocialNotice(null);
+            }}
+            className="btn-3d rounded-2xl border-2 border-[#37464F] border-b-4 bg-[#202F36] px-5 py-2.5 text-xs font-black uppercase tracking-wider text-[#1CB0F6] hover:bg-[#263840] active:border-b-2"
+          >
+            {isSignUp ? 'LOGIN' : 'SIGN UP'}
+          </button>
+        </div>
       </div>
 
       {/* Centered Duolingo-style Auth Form */}

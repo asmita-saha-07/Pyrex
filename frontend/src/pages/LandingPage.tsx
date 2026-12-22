@@ -136,11 +136,10 @@ export function LandingPage() {
     : '/dashboard';
 
   return (
-    <div className="min-h-screen bg-[#0B101E] text-slate-100">
+    <div className="min-h-screen bg-transparent text-slate-100">
       {/* 1. Split Hero Section */}
       <section className="relative overflow-hidden border-b-2 border-[#1E293B] pb-16 pt-10 sm:pb-20 sm:pt-14">
-        <PixelHeroLandscape className="pointer-events-none absolute inset-0 h-full w-full opacity-85" />
-        <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#070B19]/45 via-[#0B101E]/35 to-[#0B101E]" />
+        <PixelHeroLandscape className="pointer-events-none absolute inset-0 h-full w-full opacity-90" />
 
         <div className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6">
           <div className="grid items-center gap-10 lg:grid-cols-12">

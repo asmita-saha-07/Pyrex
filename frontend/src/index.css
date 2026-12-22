@@ -11,9 +11,81 @@
 
 body {
   font-family: var(--font-sans);
-  background-color: #0b101e;
+  background-color: #000018;
   color: #f1f5f9;
   margin: 0;
+  transition: background-color 0.25s ease, color 0.25s ease;
+}
+
+html[data-theme="light"] {
+  color-scheme: light;
+}
+
+html[data-theme="light"] body {
+  background-color: #cbe8ff;
+  color: #0f172a;
+}
+
+/* Dark mode uses #000018 as the primary base, letting the moving pixel backdrop shine */
+html[data-theme="dark"] .bg-pixel-grid {
+  background-color: transparent !important;
+  background-image: none !important;
+}
+
+/* White (Light) mode overrides matching the sky-blue & crisp white screenshots */
+html[data-theme="light"] .bg-pixel-grid {
+  background-color: transparent !important;
+  background-image: none !important;
+}
+
+html[data-theme="light"] header.sticky {
+  background-color: rgba(255, 255, 255, 0.9) !important;
+  border-color: #bfdbfe !important;
+}
+
+html[data-theme="light"] .bg-\[\#0B101E\],
+html[data-theme="light"] .bg-\[\#0B101E\]\/95,
+html[data-theme="light"] .bg-\[\#0B101E\]\/90,
+html[data-theme="light"] .bg-\[\#0B101E\]\/80,
+html[data-theme="light"] .bg-\[\#0B101E\]\/60 {
+  background-color: #f0f8ff !important;
+}
+
+html[data-theme="light"] .bg-\[\#131F24\],
+html[data-theme="light"] .bg-\[\#131F24\]\/95,
+html[data-theme="light"] .bg-\[\#131F24\]\/80,
+html[data-theme="light"] .bg-\[\#131F24\]\/70,
+html[data-theme="light"] .bg-\[\#1A2029\],
+html[data-theme="light"] .bg-\[\#202F36\] {
+  background-color: rgba(255, 255, 255, 0.92) !important;
+}
+
+html[data-theme="light"] .border-\[\#1E293B\],
+html[data-theme="light"] .border-\[\#263640\],
+html[data-theme="light"] .border-\[\#37464F\],
+html[data-theme="light"] .border-\[\#334155\] {
+  border-color: #bfdbfe !important;
+}
+
+html[data-theme="light"] .text-white,
+html[data-theme="light"] .text-slate-100 {
+  color: #0f172a !important;
+}
+
+html[data-theme="light"] .text-slate-200,
+html[data-theme="light"] .text-slate-300 {
+  color: #334155 !important;
+}
+
+html[data-theme="light"] .text-slate-400 {
+  color: #475569 !important;
+}
+
+/* Keep solid colored buttons legible in light mode */
+html[data-theme="light"] .bg-\[\#1CB0F6\].text-\[\#0B101E\],
+html[data-theme="light"] .bg-\[\#58CC02\].text-\[\#0B101E\],
+html[data-theme="light"] .bg-\[\#FF9600\].text-\[\#0B101E\] {
+  color: #0b101e !important;
 }
 
 .font-pixel {
@@ -120,6 +192,40 @@ dialog::backdrop {
 
   .roadmap-trail-flow {
     animation: trailDash 1.8s linear infinite;
+  }
+
+  .pixel-cloud-drift {
+    animation: pixelCloudDrift 64s linear infinite;
+    will-change: transform;
+  }
+
+  .pixel-star-twinkle {
+    animation: pixelTwinkle 3.6s ease-in-out infinite;
+  }
+
+  .pixel-celestial-bob {
+    animation: floatSlow 4.8s ease-in-out infinite;
+  }
+}
+
+@keyframes pixelCloudDrift {
+  0% {
+    transform: translateX(-240px);
+  }
+  100% {
+    transform: translateX(calc(100vw + 240px));
+  }
+}
+
+@keyframes pixelTwinkle {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.2);
   }
 }
 

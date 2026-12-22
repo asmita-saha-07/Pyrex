@@ -1,7 +1,8 @@
-import { Flame, LogOut, Menu, X } from 'lucide-react';
+import { Flame, LogOut, Menu, Moon, Sun, X } from 'lucide-react';
 import { useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/useAuth';
+import { useTheme } from '../context/useTheme';
 import { CharacterArt } from './CharacterArt';
 import { RetroCoinAnimation } from './LottieWidgets';
 import { RiveMascot } from './RiveMascot';
@@ -17,6 +18,7 @@ const NAV_ITEMS = [
 
 export function Navbar() {
   const { user, isAuthenticated, logout } = useAuth();
+  const { isLight, toggleTheme } = useTheme();
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -59,8 +61,21 @@ export function Navbar() {
           ))}
         </nav>
 
-        {/* Right: Auth CTA or Authenticated Stats */}
+        {/* Right: Theme Toggle + Auth CTA or Authenticated Stats */}
         <div className="flex items-center gap-2 sm:gap-2.5">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            title={isLight ? 'Switch to Dark Mode (#000018)' : 'Switch to White Mode'}
+            aria-label={isLight ? 'Switch to Dark Mode' : 'Switch to White Mode'}
+            className="btn-3d rounded-xl border-2 border-[#37464F] border-b-4 bg-[#131F24] p-2 text-slate-300 hover:text-white active:border-b-2"
+          >
+            {isLight ? (
+              <Moon className="h-4 w-4 text-[#1CB0F6]" />
+            ) : (
+              <Sun className="h-4 w-4 text-[#FF9600]" />
+            )}
+          </button>
           {isAuthenticated && user ? (
             <div className="flex items-center gap-2">
               <div
