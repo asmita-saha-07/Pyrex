@@ -1887,7 +1887,7 @@ def _create_dynamic_event_session(
     ev: EventDoc,
     user: UserDoc | None,
 ) -> tuple[QuizSessionDoc, str]:
-    """Generate fresh curriculum-grounded questions for a competitive event run."""
+    """Generate fresh curriculum-grounded questions strictly from currently uploaded modules."""
     diff_map = {
         "beginner": "easy",
         "intermediate": "medium",
@@ -1898,9 +1898,15 @@ def _create_dynamic_event_session(
     q_count = ev.question_count or 4
     points_each = max(20, int(round(100 / max(1, q_count))))
 
+    curr_doc_active = get_active_curriculum_document(db)
+    available_orders = [ch.order_index for ch in curr_doc_active.chapters] or [1]
+    scoped_chapters = [o for o in (ev.target_chapters or []) if o in available_orders]
+    if not scoped_chapters:
+        scoped_chapters = available_orders
+
     questions, gen_source, curr_doc = generate_dynamic_questions(
         db,
-        chapter_orders=ev.target_chapters or None,
+        chapter_orders=scoped_chapters,
         count=q_count,
         difficulty=diff,
         preferred_types=ev.question_types or ["mcq", "output_prediction", "fill_blank"],

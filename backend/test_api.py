@@ -667,3 +667,71 @@ def test_single_module_01_pdf_study_material_and_strict_scoping(client: TestClie
     assert "Introduction to Python" in up2.json()["chapters"][0]["title"]
     assert "Python Fundamentals" in up2.json()["chapters"][1]["title"]
 
+
+def test_all_uploaded_modules_strict_pdf_questions_and_hints(client: TestClient):
+    """Verify every uploaded module PDF (01-09) yields strictly scoped questions, PDF-sourced hints, and study theory."""
+    login = client.post(
+        "/api/auth/login",
+        json={"email": "pip@pyrex.dev", "password": "secretpassword123"},
+    )
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+    db = connect_db()
+
+    # Upload all real module PDFs currently stored in backend/content/modules/
+    real_dir = Path(__file__).resolve().parent / "content" / "modules"
+    real_pdfs = sorted(real_dir.glob("*.pdf"))
+    assert len(real_pdfs) >= 9
+
+    for pdf_path in real_pdfs:
+        resp = client.post(
+            "/api/admin/curriculum/upload-pdf",
+            headers=headers,
+            files={"file": (pdf_path.name, pdf_path.read_bytes(), "application/pdf")},
+        )
+        assert resp.status_code == 200
+
+    # Unlock all modules for this test user so we can audit every single module
+    db["users"].update_one({"email": "pip@pyrex.dev"}, {"$set": {"assessed_level": len(real_pdfs)}})
+
+    curr = client.get("/api/curriculum", headers=headers).json()
+    assert len(curr["modules"]) == len(real_pdfs)
+
+    for mod in curr["modules"]:
+        mod_id = mod["id"]
+        title_lower = mod["title"].lower()
+
+        # 1. Theory study material is available before starting every module
+        study_res = client.get(f"/api/curriculum/modules/{mod_id}/study", headers=headers)
+        assert study_res.status_code == 200
+        study = study_res.json()
+        assert len(study["sections"]) >= 3
+        assert len(study["key_terms"]) >= 5
+
+        # 2. Generated questions & hints come strictly from this uploaded module
+        qres = client.post(
+            "/api/quiz/start",
+            headers=headers,
+            json={"module_id": mod_id, "count": 5},
+        )
+        assert qres.status_code == 200
+        qs = qres.json()["questions"]
+        assert len(qs) == 5
+
+        for q in qs:
+            # Every hint MUST be grounded in the uploaded module PDF (PDF Hint or From Module ...)
+            assert q["hint"].startswith(("PDF Hint", "From ")), f"Non-PDF hint in {mod['title']}: {q['hint']}"
+            assert mod["title"].split(":")[0].lower() in q["hint"].lower()
+
+            combined = f"{q['prompt']} {q['code_snippet']} {q['starter_code']}".lower()
+            # Never leak OOP into non-OOP modules
+            assert "class hero" not in combined
+            assert "class wizard" not in combined
+            assert "class unit" not in combined
+            # Never leak dictionary .get() into Sets or Tuples
+            if "sets" in title_lower or "tuples" in title_lower:
+                assert ".get(" not in combined
+            # Never leak recursion into Functions if not taught
+            if "functions" in title_lower:
+                assert "def tri(" not in combined
+
+

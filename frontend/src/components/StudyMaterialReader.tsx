@@ -1,6 +1,18 @@
-import { ArrowLeft, ArrowRight, BookOpen, CheckCircle2, Code2, Sparkles } from 'lucide-react';
-import { useState } from 'react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  CheckCircle2,
+  Code2,
+  Play,
+  RotateCcw,
+  Sparkles,
+  Terminal,
+} from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { runPythonCode } from '../services/api';
 import type { ModuleStudyMaterial } from '../types/pyrex';
+import { markModuleTheoryExplored } from '../utils/theoryProgress';
 
 interface StudyMaterialReaderProps {
   material: ModuleStudyMaterial;
@@ -8,22 +20,46 @@ interface StudyMaterialReaderProps {
   onPrimaryAction?: () => void;
   secondaryActionLabel?: string;
   onSecondaryAction?: () => void;
+  onExplored?: (moduleId: number) => void;
 }
 
 /**
- * Interactive section-by-section study guide rendered directly from an uploaded module PDF.
+ * Interactive section-by-section theory explorer rendered directly from an uploaded module PDF,
+ * complete with runnable live Python sandbox blocks so learners can experiment before quizzing.
  */
 export function StudyMaterialReader({
   material,
-  primaryActionLabel = 'Start Quiz Now',
+  primaryActionLabel = 'Start Module Challenges',
   onPrimaryAction,
   secondaryActionLabel,
   onSecondaryAction,
+  onExplored,
 }: StudyMaterialReaderProps) {
   // Slide 0 = Overview + Objectives, Slides 1..N = Study Sections, Last slide = Key Terms (if present)
   const hasKeyTerms = material.key_terms.length > 0;
   const totalSlides = 1 + material.sections.length + (hasKeyTerms ? 1 : 0);
   const [slideIdx, setSlideIdx] = useState(0);
+
+  // Interactive sandbox state per code snippet key
+  const [editableCode, setEditableCode] = useState<Record<string, string>>({});
+  const [runState, setRunState] = useState<
+    Record<string, { running: boolean; stdout: string; error: string | null }>
+  >({});
+
+  // Reset slide when switching to a different module
+  useEffect(() => {
+    setSlideIdx(0);
+    setEditableCode({});
+    setRunState({});
+  }, [material.module_id]);
+
+  // Mark module theory as explored once the learner views past overview or opens last slide
+  useEffect(() => {
+    if (slideIdx > 0 || totalSlides <= 1) {
+      markModuleTheoryExplored(material.module_id);
+      onExplored?.(material.module_id);
+    }
+  }, [slideIdx, totalSlides, material.module_id, onExplored]);
 
   const isOverview = slideIdx === 0;
   const isKeyTerms = hasKeyTerms && slideIdx === totalSlides - 1;
@@ -31,6 +67,37 @@ export function StudyMaterialReader({
     !isOverview && !isKeyTerms ? material.sections[slideIdx - 1] ?? null : null;
   const isLastSlide = slideIdx >= totalSlides - 1;
   const progressPct = Math.round(((slideIdx + 1) / Math.max(1, totalSlides)) * 100);
+  const totalCodeExamples = material.sections.reduce((acc, s) => acc + s.code_examples.length, 0);
+
+  const handleRunExample = async (key: string, defaultCode: string) => {
+    const codeToRun = editableCode[key] ?? defaultCode;
+    setRunState((prev) => ({
+      ...prev,
+      [key]: { running: true, stdout: '', error: null },
+    }));
+    try {
+      const res = await runPythonCode(codeToRun);
+      setRunState((prev) => ({
+        ...prev,
+        [key]: { running: false, stdout: res.stdout, error: res.error },
+      }));
+    } catch (err) {
+      setRunState((prev) => ({
+        ...prev,
+        [key]: {
+          running: false,
+          stdout: '',
+          error: err instanceof Error ? err.message : 'Unable to execute snippet.',
+        },
+      }));
+    }
+  };
+
+  const handlePrimaryClick = () => {
+    markModuleTheoryExplored(material.module_id);
+    onExplored?.(material.module_id);
+    onPrimaryAction?.();
+  };
 
   return (
     <div className="space-y-6">
@@ -40,13 +107,14 @@ export function StudyMaterialReader({
           <div>
             <span className="inline-flex items-center gap-1.5 font-pixel text-[9px] uppercase tracking-widest text-[#58CC02]">
               <BookOpen className="h-3.5 w-3.5" />
-              Learn First • Study Material from PDF
+              Learn &amp; Explore Theory • From Uploaded PDF
             </span>
             <h2 className="font-silkscreen mt-1.5 text-xl font-bold text-white sm:text-2xl">
               {material.title}
             </h2>
             <p className="mt-1 text-xs font-bold text-slate-400">
-              {material.difficulty} • Source: {material.source_filename}
+              {material.difficulty} • {material.sections.length} Theory Sections •{' '}
+              {totalCodeExamples} Interactive Examples • {material.key_terms.length} Key Terms
             </p>
           </div>
 
@@ -54,7 +122,7 @@ export function StudyMaterialReader({
             {onPrimaryAction && (
               <button
                 type="button"
-                onClick={onPrimaryAction}
+                onClick={handlePrimaryClick}
                 className="btn-3d inline-flex items-center gap-1.5 rounded-xl border-b-4 border-[#46A302] bg-[#58CC02] px-4 py-2 text-xs font-black uppercase text-[#0B101E] hover:brightness-105 active:border-b-0"
               >
                 <Sparkles className="h-3.5 w-3.5" />
@@ -127,7 +195,7 @@ export function StudyMaterialReader({
                 Module Overview
               </span>
               <h3 className="font-silkscreen mt-3 text-xl font-bold text-white">
-                What You Will Learn
+                What You Will Learn &amp; Explore
               </h3>
               <p className="mt-2 text-sm leading-relaxed text-slate-200">{material.description}</p>
             </div>
@@ -147,6 +215,12 @@ export function StudyMaterialReader({
                 </ul>
               </div>
             )}
+
+            <p className="rounded-xl border border-[#1CB0F6]/30 bg-[#0B101E] px-4 py-3 text-xs font-bold text-slate-300">
+              Tip: Step through each section below to read the theory and run live Python examples
+              before starting the module&apos;s quiz—every question and hint comes strictly from
+              this material!
+            </p>
           </div>
         ) : isKeyTerms ? (
           <div className="space-y-4">
@@ -200,16 +274,80 @@ export function StudyMaterialReader({
               <div className="space-y-3">
                 <p className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#58CC02]">
                   <Code2 className="h-4 w-4" />
-                  Python Example
+                  Interactive Python Examples (Edit &amp; Run Live)
                 </p>
-                {currentSection.code_examples.map((snippet) => (
-                  <pre
-                    key={snippet}
-                    className="font-code overflow-x-auto rounded-2xl border-2 border-[#1E293B] bg-[#090D16] p-4 text-sm text-emerald-300"
-                  >
-                    {snippet}
-                  </pre>
-                ))}
+                {currentSection.code_examples.map((snippet, exIdx) => {
+                  const key = `${slideIdx}-${exIdx}`;
+                  const currentVal = editableCode[key] ?? snippet;
+                  const state = runState[key];
+                  const lineCount = Math.min(10, Math.max(2, currentVal.split('\n').length + 1));
+                  const isEdited = editableCode[key] !== undefined && editableCode[key] !== snippet;
+
+                  return (
+                    <div
+                      key={key}
+                      className="overflow-hidden rounded-2xl border-2 border-[#1E293B] bg-[#090D16]"
+                    >
+                      <div className="flex items-center justify-between border-b border-[#1E293B] bg-[#0F172A] px-3.5 py-2">
+                        <span className="font-code text-[11px] font-bold text-slate-400">
+                          example_{slideIdx}_{exIdx + 1}.py
+                        </span>
+                        <div className="flex items-center gap-2">
+                          {isEdited && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditableCode((prev) => ({ ...prev, [key]: snippet }));
+                                setRunState((prev) => ({
+                                  ...prev,
+                                  [key]: { running: false, stdout: '', error: null },
+                                }));
+                              }}
+                              className="inline-flex items-center gap-1 rounded-lg border border-slate-700 bg-[#131F24] px-2 py-1 text-[11px] font-bold text-slate-300 hover:text-white"
+                            >
+                              <RotateCcw className="h-3 w-3" />
+                              Reset
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            disabled={state?.running}
+                            onClick={() => void handleRunExample(key, snippet)}
+                            className="inline-flex items-center gap-1 rounded-lg bg-[#58CC02] px-3 py-1 text-[11px] font-black uppercase text-[#0B101E] hover:brightness-105 disabled:opacity-60"
+                          >
+                            <Play className="h-3 w-3 fill-current" />
+                            {state?.running ? 'Running...' : 'Run Example'}
+                          </button>
+                        </div>
+                      </div>
+                      <textarea
+                        aria-label={`Interactive Python example ${exIdx + 1}`}
+                        value={currentVal}
+                        onChange={(e) =>
+                          setEditableCode((prev) => ({ ...prev, [key]: e.target.value }))
+                        }
+                        rows={lineCount}
+                        spellCheck={false}
+                        className="font-code w-full resize-y bg-[#090D16] p-3.5 text-sm leading-relaxed text-emerald-300 focus:outline-none"
+                      />
+                      {state && (state.stdout || state.error) && (
+                        <div className="border-t border-[#1E293B] bg-[#060910] px-3.5 py-2.5">
+                          <p className="mb-1 flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+                            <Terminal className="h-3 w-3 text-[#FF9600]" />
+                            Output
+                          </p>
+                          <pre
+                            className={`font-code whitespace-pre-wrap text-xs ${
+                              state.error ? 'text-rose-400' : 'text-slate-100'
+                            }`}
+                          >
+                            {state.error || state.stdout}
+                          </pre>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>
@@ -250,7 +388,7 @@ export function StudyMaterialReader({
           ) : onPrimaryAction ? (
             <button
               type="button"
-              onClick={onPrimaryAction}
+              onClick={handlePrimaryClick}
               className="btn-3d inline-flex items-center gap-2 rounded-xl border-b-4 border-[#46A302] bg-[#58CC02] px-6 py-3 font-silkscreen text-xs font-bold uppercase text-[#0B101E] active:border-b-0"
             >
               <Sparkles className="h-4 w-4" />

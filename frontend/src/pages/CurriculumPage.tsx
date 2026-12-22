@@ -41,6 +41,7 @@ import type {
   ModuleItem,
   ModuleStudyMaterial,
 } from '../types/pyrex';
+import { getExploredModuleIds, markModuleTheoryExplored } from '../utils/theoryProgress';
 
 // Staggered horizontal offsets creating a winding RPG progression map
 const WINDING_OFFSETS = [
@@ -62,6 +63,7 @@ export function CurriculumPage() {
   const [studyModalModule, setStudyModalModule] = useState<ModuleItem | null>(null);
   const [studyModalData, setStudyModalData] = useState<ModuleStudyMaterial | null>(null);
   const [loadingStudy, setLoadingStudy] = useState(false);
+  const [exploredModuleIds, setExploredModuleIds] = useState<number[]>(() => getExploredModuleIds());
   const studyDialogRef = useRef<HTMLDialogElement>(null);
   const pdfInputRef = useRef<HTMLInputElement>(null);
   const [reloadNonce, setReloadNonce] = useState(0);
@@ -111,6 +113,10 @@ export function CurriculumPage() {
     };
   }, [isAuthenticated, requestKey]);
 
+  const handleMarkExplored = (modId: number) => {
+    setExploredModuleIds(markModuleTheoryExplored(modId));
+  };
+
   const handleOpenStudyGuide = async (mod: ModuleItem) => {
     setStudyModalModule(mod);
     setStudyModalData(null);
@@ -119,6 +125,7 @@ export function CurriculumPage() {
     try {
       const data = await fetchModuleStudyMaterial(mod.id);
       setStudyModalData(data);
+      handleMarkExplored(mod.id);
     } catch (err) {
       setLockedNotice(err instanceof Error ? err.message : 'Unable to load study material.');
       studyDialogRef.current?.close();
@@ -584,10 +591,10 @@ export function CurriculumPage() {
                           <button
                             type="button"
                             onClick={() => void handleOpenStudyGuide(mod)}
-                            className="btn-3d inline-flex items-center gap-1.5 rounded-2xl border-2 border-[#37464F] border-b-4 bg-[#202F36] px-4 py-2 text-xs font-black uppercase tracking-wider text-[#58CC02] hover:border-[#58CC02] active:border-b-2"
+                            className="btn-3d inline-flex items-center gap-1.5 rounded-2xl border-2 border-[#58CC02]/60 border-b-4 bg-[#202F36] px-4 py-2 text-xs font-black uppercase tracking-wider text-[#89E219] hover:border-[#58CC02] active:border-b-2"
                           >
                             <BookOpen className="h-3.5 w-3.5" />
-                            Study Material
+                            Explore Theory
                           </button>
                           <button
                             type="button"
@@ -602,12 +609,51 @@ export function CurriculumPage() {
                     </div>
                   </div>
 
-                  {/* Winding Progression Nodes leading to Star Milestone */}
+                  {/* Winding Progression Nodes: Step 0 Explore Theory -> Lessons -> Star Milestone */}
                   <div className="relative mt-8 flex flex-col items-center gap-7">
+                    {!locked && (
+                      <div className="relative flex flex-col items-center">
+                        <div
+                          aria-hidden="true"
+                          className="absolute top-20 h-10 w-1.5 rounded-full bg-[#263640]"
+                        />
+                        {!exploredModuleIds.includes(mod.id) && completedInMod === 0 ? (
+                          <span className="mb-2 animate-bounce rounded-xl border-2 border-[#58CC02] bg-[#131F24] px-3 py-1 font-pixel text-[9px] uppercase text-[#89E219] shadow-md">
+                            Step 1 • Learn Theory
+                          </span>
+                        ) : (
+                          <span className="mb-2 rounded-xl border border-[#58CC02]/40 bg-[#58CC02]/15 px-2.5 py-0.5 font-pixel text-[8px] uppercase text-[#89E219]">
+                            ✓ Theory Ready
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => void handleOpenStudyGuide(mod)}
+                          aria-label={`Explore theory for ${mod.title}`}
+                          className={`btn-3d group relative flex h-20 w-20 items-center justify-center rounded-full border-b-[6px] shadow-xl transition-transform hover:scale-105 active:border-b-0 ${
+                            exploredModuleIds.includes(mod.id)
+                              ? 'border-[#1899D6] bg-[#1CB0F6] text-[#0B101E]'
+                              : 'border-[#46A302] bg-[#58CC02] text-[#0B101E] ring-4 ring-[#58CC02]/25'
+                          }`}
+                        >
+                          <BookOpen className="h-8 w-8 stroke-[2.5]" />
+                        </button>
+                        <div className="mt-2.5 text-center">
+                          <p className="text-sm font-extrabold text-white">
+                            Explore Theory &amp; Live Examples
+                          </p>
+                          <p className="text-xs font-bold text-[#89E219]">
+                            Learn from PDF before quizzing
+                          </p>
+                        </div>
+                      </div>
+                    )}
+
                     {mod.lessons.map((lesson, idx) => {
                       const offsetClass = WINDING_OFFSETS[idx % WINDING_OFFSETS.length];
                       const isDone = lesson.is_completed;
-                      const isFirstUnlocked = !locked && idx === 0 && !isDone;
+                      const isFirstUnlocked =
+                        !locked && idx === 0 && !isDone && exploredModuleIds.includes(mod.id);
                       const isMilestone = lesson.is_milestone;
 
                       return (
@@ -710,6 +756,7 @@ export function CurriculumPage() {
         open={quizModalModule !== null}
         module={quizModalModule}
         onClose={() => setQuizModalModule(null)}
+        onTheoryExplored={handleMarkExplored}
       />
 
       {/* Native <dialog> Module Study Material Reader */}
@@ -734,14 +781,27 @@ export function CurriculumPage() {
           ) : (
             <StudyMaterialReader
               material={studyModalData}
-              primaryActionLabel="Take Chapter Quiz"
+              primaryActionLabel={
+                studyModalModule?.lessons[0] ? 'Start Lesson 1' : 'Take Chapter Quiz'
+              }
               onPrimaryAction={() => {
                 const target = studyModalModule;
+                if (target) handleMarkExplored(target.id);
+                studyDialogRef.current?.close();
+                if (target?.lessons[0]) {
+                  navigate(`/lesson/${target.id}/${target.lessons[0].id}`);
+                } else if (target) {
+                  setQuizModalModule(target);
+                }
+              }}
+              secondaryActionLabel="Take 5-Question Quiz"
+              onSecondaryAction={() => {
+                const target = studyModalModule;
+                if (target) handleMarkExplored(target.id);
                 studyDialogRef.current?.close();
                 if (target) setQuizModalModule(target);
               }}
-              secondaryActionLabel="Close"
-              onSecondaryAction={() => studyDialogRef.current?.close()}
+              onExplored={handleMarkExplored}
             />
           )}
         </div>

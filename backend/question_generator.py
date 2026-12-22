@@ -85,7 +85,10 @@ class _GeminiQuestionItem(BaseModel):
         default_factory=list,
         description="Required Python tokens (e.g. ['for ', 'range(']) for code/debugging",
     )
-    hint: str = Field(default="", description="Helpful Pip-the-owl hint without revealing the answer")
+    hint: str = Field(
+        default="",
+        description="Helpful hint grounded strictly in a rule, note, or section from the provided module PDF (without revealing the exact answer)",
+    )
     explanation: str = Field(default="", description="Short explanation shown after submission")
 
 
@@ -241,6 +244,108 @@ def resolve_type_plan(
 # ---------------------------------------------------------------------------
 
 
+def _normalize_words(text: str) -> set[str]:
+    stop = {
+        "the", "and", "for", "that", "this", "with", "from", "what", "which", "does",
+        "will", "when", "into", "your", "output", "python", "code", "print", "following",
+        "snippet", "statement", "question", "module", "chapter", "value", "values",
+        "correct", "following", "exact", "fill", "blank", "using", "used", "about",
+        "complete", "missing", "predict", "produced", "after", "before", "where",
+    }
+    tokens = re.findall(r"[a-zA-Z_][a-zA-Z0-9_]{2,}", text.lower())
+    return {t for t in tokens if t not in stop}
+
+
+def _mask_answer_in_hint(hint_text: str, answer_text: str) -> str:
+    """Avoid verbatim spoiling of short exact answer tokens inside a PDF study hint."""
+    ans = (answer_text or "").strip().strip("`\"'")
+    if not ans or len(ans) < 2 or len(ans) > 36:
+        return hint_text
+    if re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", ans):
+        masked = re.sub(rf"\b{re.escape(ans)}\b", "____", hint_text, flags=re.IGNORECASE)
+        return masked
+    return hint_text
+
+
+def _derive_pdf_hint(
+    chapter: CurriculumChapterDoc,
+    prompt: str = "",
+    answer_text: str = "",
+    code_snippet: str = "",
+    explicit_hint: str = "",
+) -> str:
+    """Build a concrete, non-spoiler hint grounded strictly in the uploaded module PDF.
+
+    Priority:
+    1. Explicit `Hint:` extracted directly from the module PDF (e.g., Backup Questions B1–B10).
+    2. Highest-overlap study section bullet or sentence from the module's own PDF text,
+       annotated with the PDF section title (redacting verbatim exact-token spoilers).
+    3. Most relevant Key Term definition from the module PDF.
+    """
+    cleaned_explicit = re.sub(r"\s+", " ", (explicit_hint or "").strip())
+    if cleaned_explicit and not cleaned_explicit.lower().startswith(("review ", "check the key terms", "trace each statement")):
+        return f"PDF Hint ({chapter.title}): {cleaned_explicit}"
+
+    query_words = _normalize_words(f"{prompt} {code_snippet}")
+    ans_clean = (answer_text or "").strip().strip("`\"'").lower()
+
+    candidates: list[tuple[int, str]] = []
+
+    for sec in chapter.study_sections:
+        sec_label = f"{chapter.title} — {sec.title}"
+        # Score bullets first (concise, great as hints)
+        for b in sec.bullets:
+            b_clean = re.sub(r"\s+", " ", b).strip()
+            if len(b_clean) < 18:
+                continue
+            words = _normalize_words(b_clean)
+            overlap = len(query_words & words)
+            # Small bonus if section title matches prompt
+            overlap += len(query_words & _normalize_words(sec.title)) * 2
+            masked = _mask_answer_in_hint(b_clean, answer_text)
+            if masked.count("____") <= 2:
+                candidates.append((overlap + 1, f"From {sec_label}: {masked[:190]}"))
+
+        # Score prose sentences from the study section
+        for sent in re.split(r"(?<=[.!?])\s+", sec.body):
+            s_clean = re.sub(r"\s+", " ", sent).strip()
+            if not (24 <= len(s_clean) <= 210):
+                continue
+            words = _normalize_words(s_clean)
+            overlap = len(query_words & words)
+            overlap += len(query_words & _normalize_words(sec.title)) * 2
+            masked = _mask_answer_in_hint(s_clean, answer_text)
+            if masked.count("____") <= 2:
+                candidates.append((overlap, f"From {sec_label}: {masked}"))
+
+    # Also consider Key Terms from the PDF (when the question isn't directly asking for that exact term's definition)
+    for kt in chapter.key_term_definitions:
+        term = str(kt.get("term", "")).strip()
+        defn = str(kt.get("definition", "")).strip()
+        if not term or not defn:
+            continue
+        if defn.lower() in prompt.lower() or term.lower() == ans_clean:
+            continue
+        overlap = len(query_words & _normalize_words(f"{term} {defn}"))
+        if overlap > 0:
+            masked = _mask_answer_in_hint(defn, answer_text)
+            candidates.append((overlap + 1, f"From {chapter.title} Key Terms ({term}): {masked[:180]}"))
+
+    if candidates:
+        candidates.sort(key=lambda item: item[0], reverse=True)
+        return candidates[0][1]
+
+    # Last fallback: cite the first study section or learning objective directly from the PDF
+    if chapter.study_sections:
+        first_sec = chapter.study_sections[0]
+        excerpt = (first_sec.bullets[0] if first_sec.bullets else first_sec.body[:160]).strip()
+        if excerpt:
+            return f"From {chapter.title} — {first_sec.title}: {_mask_answer_in_hint(excerpt, answer_text)}"
+    if chapter.learning_objectives:
+        return f"From {chapter.title} Objectives: {chapter.learning_objectives[0]}"
+    return f"Review the study notes in {chapter.title}."
+
+
 def _verify_and_convert_gemini_item(
     item: _GeminiQuestionItem,
     chapter: CurriculumChapterDoc,
@@ -325,6 +430,18 @@ def _verify_and_convert_gemini_item(
         correct_idx = None
 
     qhash = compute_question_hash(qtype, prompt, code_snippet, starter_code)
+    ans_for_hint = (
+        choices[correct_idx]
+        if (qtype == "mcq" and correct_idx is not None and correct_idx < len(choices))
+        else (accepted[0] if accepted else expected_out)
+    )
+    grounded_hint = _derive_pdf_hint(
+        chapter,
+        prompt=prompt,
+        answer_text=ans_for_hint,
+        code_snippet=code_snippet or starter_code,
+        explicit_hint=item.hint.strip(),
+    )
     return DynamicQuestionDoc(
         id=f"dq_{uuid.uuid4().hex[:10]}",
         question_type=qtype,
@@ -342,7 +459,7 @@ def _verify_and_convert_gemini_item(
         accepted_answers=accepted,
         expected_output=expected_out,
         expected_keywords=expected_kw,
-        hint=item.hint.strip() or f"Review {chapter.title} concepts from the study guide.",
+        hint=grounded_hint,
         explanation=item.explanation.strip(),
         points=points,
         xp_reward=xp_reward,
@@ -388,6 +505,13 @@ def _generate_with_gemini(
         )
         if ch.code_examples:
             block += "Code Examples in Syllabus:\n" + "\n---\n".join(ch.code_examples[:5]) + "\n"
+        pdf_hints = [
+            str(q.get("hint", "")).strip()
+            for q in ch.extracted_questions
+            if q.get("hint")
+        ][:6]
+        if pdf_hints:
+            block += "Example Hints from this Module PDF:\n" + "\n".join(f"- {h}" for h in pdf_hints) + "\n"
         context_blocks.append(block)
 
     avoid_block = (
@@ -405,18 +529,19 @@ def _generate_with_gemini(
         "You are the Pyrex Python RPG Quiz Master. Generate fresh, varied Python questions "
         "grounded STRICTLY in the provided curriculum study material.\n\n"
         "RULES:\n"
-        "1. STRICT SYLLABUS GROUNDING: Every question, concept, and Python feature MUST come "
-        "ONLY from the curriculum text below. Do NOT introduce topics outside this syllabus.\n"
-        "2. SANDBOX SAFETY: All Python code snippets and reference solutions must use ONLY "
+        "1. STRICT SYLLABUS GROUNDING: Every question, concept, hint, and Python feature MUST come "
+        "ONLY from the uploaded module PDF text below. Do NOT introduce topics from other modules or outside this PDF.\n"
+        "2. PDF-GROUNDED HINTS: Every `hint` MUST reference a specific rule, definition, or concept taught in the provided study material (without revealing the exact answer).\n"
+        "3. SANDBOX SAFETY: All Python code snippets and reference solutions must use ONLY "
         "built-in Python (no imports, no input(), no file I/O, no dunder access other than __init__ in classes).\n"
-        "3. QUESTION TYPES:\n"
+        "4. QUESTION TYPES:\n"
         "   - mcq: 4 distinct choices and valid 0-based correct_choice_index.\n"
         "   - fill_blank: Include `____` in prompt or code_snippet; provide exact short accepted_answers.\n"
         "   - output_prediction: Provide runnable Python in code_snippet that prints output; put exact stdout in expected_output (and optionally 4 choices).\n"
         "   - debugging: Provide buggy Python in starter_code, fixed code in reference_solution, and exact expected_output.\n"
         "   - code: Provide starter_code template, working reference_solution, expected_output, and 1-2 expected_keywords.\n"
-        "4. NO REPETITION: Do NOT repeat or closely paraphrase any previous questions listed below.\n"
-        f"{f'5. TOPIC FOCUS: Prioritize this topic from the chapter: {topic_focus}' if topic_focus else ''}\n\n"
+        "5. NO REPETITION: Do NOT repeat or closely paraphrase any previous questions listed below.\n"
+        f"{f'6. TOPIC FOCUS: Prioritize this topic from the chapter: {topic_focus}' if topic_focus else ''}\n\n"
         f"REQUESTED QUESTIONS ({count} total):\n" + "\n".join(spec_lines) + "\n\n"
         f"PREVIOUSLY ASKED (AVOID REPEATING):\n{avoid_block}\n\n"
         "CURRICULUM STUDY MATERIAL:\n" + "\n\n".join(context_blocks)
@@ -468,15 +593,36 @@ def _generate_with_gemini(
 
 
 def _chapter_concept_tags(chapter: CurriculumChapterDoc) -> set[str]:
-    """Detect Python concepts ACTUALLY taught in this chapter (title, topics, code examples only).
-
-    Avoids false positives from overview prose (e.g., mentioning 'object-oriented' or
-    'if installation is not possible' in an Introduction to Python chapter).
-    """
+    """Detect Python concepts ACTUALLY taught in this chapter (strictly scoped to prevent cross-module leakage)."""
+    title_lower = chapter.title.lower()
     heading_blob = " ".join([chapter.title, chapter.subtitle, " ".join(chapter.topics)]).lower()
     code_blob = "\n".join(chapter.code_examples)
     tags: set[str] = set()
 
+    # Exact single-topic module title matching first (prevents e.g. 'Sets' from leaking 'Lists' or 'Dictionaries')
+    if re.search(r"\bintroduction\b", title_lower):
+        return {"intro_print"}
+    if re.search(r"\bfundamentals\b", title_lower):
+        tags.update({"variables", "operators"})
+        if any(k in heading_blob for k in ("conditional", "if, elif", "branching")):
+            tags.add("conditionals")
+        return tags
+    if re.search(r"\blists?\b", title_lower) and "tuple" not in title_lower and "dict" not in title_lower:
+        return {"lists"}
+    if re.search(r"\bloops?\b", title_lower):
+        return {"loops"}
+    if re.search(r"\bsets?\b", title_lower) and "dict" not in title_lower and "tuple" not in title_lower:
+        return {"sets"}
+    if re.search(r"\btuples?\b", title_lower) and "list" not in title_lower and "dict" not in title_lower:
+        return {"tuples"}
+    if re.search(r"\bstrings?\b", title_lower):
+        return {"strings"}
+    if re.search(r"\bdictionar(?:y|ies)\b|\bdicts?\b", title_lower) and "set" not in title_lower and "tuple" not in title_lower:
+        return {"dictionaries"}
+    if re.search(r"\bfunctions?\b", title_lower) and "oop" not in title_lower and "class" not in title_lower:
+        return {"functions"}
+
+    # Combined/custom chapter fallback (e.g. multi-topic chapters from a combined PDF)
     if any(k in heading_blob for k in ("variable", "data type", "int, float")):
         tags.add("variables")
     if any(k in heading_blob for k in ("operator", "expression", "arithmetic", "floor division", "modulus")):
@@ -485,16 +631,21 @@ def _chapter_concept_tags(chapter: CurriculumChapterDoc) -> set[str]:
         tags.add("conditionals")
     if any(k in heading_blob for k in ("for loop", "while loop", "control flow", "loops", "range(", "break", "continue", "iteration")) or re.search(r"^\s*(for|while)\s+", code_blob, re.M):
         tags.add("loops")
+    if any(k in heading_blob for k in ("string", "f-string", "substring")):
+        tags.add("strings")
     if any(k in heading_blob for k in ("list", "slicing", "comprehension", "data structure")) or re.search(r"=\s*\[.+\]", code_blob):
         tags.add("lists")
-    if any(k in heading_blob for k in ("dict", "dictionary", "tuple", "set", "key-value")) or re.search(r"=\s*\{.+\}", code_blob):
-        tags.add("dicts_sets_tuples")
+    if any(k in heading_blob for k in ("tuple", "unpacking")):
+        tags.add("tuples")
+    if any(k in heading_blob for k in ("set", "unique elements", "union", "intersection")):
+        tags.add("sets")
+    if any(k in heading_blob for k in ("dict", "dictionary", "key-value")):
+        tags.add("dictionaries")
     if any(k in heading_blob for k in ("functions", "defining functions", "recursion", "scope", "parameter")) or re.search(r"^\s*def\s+", code_blob, re.M):
         tags.add("functions")
     if any(k in heading_blob for k in ("oop", "classes", "inheritance", "methods & objects", "object-oriented programming")) or re.search(r"^\s*class\s+", code_blob, re.M):
         tags.add("oop")
 
-    # Intro / basic syntax / print() chapter (e.g. Module 01: Introduction to Python)
     if not tags or any(k in heading_blob for k in ("introduction", "first python program", "basic syntax", "print()")):
         tags.add("intro_print")
 
@@ -570,6 +721,7 @@ def _synthesize_from_pdf_code_example(
         topic = chapter.topics[0] if chapter.topics else chapter.title
 
         if qtype == "output_prediction":
+            prompt = f"Predict the exact console output produced by this Python snippet from {chapter.title}:"
             return DynamicQuestionDoc(
                 id=f"dq_{uuid.uuid4().hex[:10]}",
                 question_type="output_prediction",
@@ -579,24 +731,59 @@ def _synthesize_from_pdf_code_example(
                 lesson_id=lesson_id,
                 title=f"Predict Output: {topic[:28]}",
                 concept_intro=chapter.description,
-                prompt="Predict the exact console output produced by this Python snippet from the curriculum:",
+                prompt=prompt,
                 code_snippet=varied_code,
                 expected_output=out,
                 accepted_answers=[out],
-                hint=f"Trace each statement step-by-step using the rules from {chapter.title}.",
-                explanation=f"Executing this snippet outputs: {out}",
+                hint=_derive_pdf_hint(chapter, prompt=prompt, answer_text=out, code_snippet=varied_code),
+                explanation=f"Executing this snippet from {chapter.title} outputs: {out}",
                 points=points,
                 xp_reward=xp_reward,
                 question_hash=compute_question_hash("output_prediction", "pdf_code", varied_code),
                 source="curriculum_pdf",
             )
 
+        if qtype == "mcq" and "\n" not in out and len(out) <= 40:
+            if re.fullmatch(r"-?\d+", out):
+                distractors = _make_numeric_distractors(int(out), 3)
+            elif out in ("True", "False"):
+                distractors = ["False" if out == "True" else "True", "None", "Error"]
+            else:
+                distractors = ["None", "Error", f"'{out}'" if not out.startswith("'") else out.strip("'")]
+            choices, c_idx = _build_shuffled_mcq(out, distractors)
+            prompt = f"What does this Python snippet from {chapter.title} output?"
+            return DynamicQuestionDoc(
+                id=f"dq_{uuid.uuid4().hex[:10]}",
+                question_type="mcq",
+                difficulty=difficulty,
+                topic=topic,
+                module_id=module_id,
+                lesson_id=lesson_id,
+                title=f"Code Output Check: {topic[:24]}",
+                concept_intro=chapter.description,
+                prompt=prompt,
+                code_snippet=varied_code,
+                choices=choices,
+                correct_choice_index=c_idx,
+                expected_output=out,
+                hint=_derive_pdf_hint(chapter, prompt=prompt, answer_text=out, code_snippet=varied_code),
+                explanation=f"Executing this snippet from {chapter.title} outputs `{out}`.",
+                points=points,
+                xp_reward=xp_reward,
+                question_hash=compute_question_hash("mcq", prompt, varied_code),
+                source="curriculum_pdf",
+            )
+
         if qtype == "fill_blank":
-            # Mask a meaningful Python keyword or built-in in the PDF snippet
-            for kw in ("print", "return", "range", "len", "for", "while", "elif", "continue", "break", "def", "class", "set"):
+            # Mask a meaningful Python keyword, built-in, or method in the PDF snippet
+            for kw in (
+                "print", "return", "range", "len", "for", "while", "elif", "continue", "break",
+                "def", "class", "set", "tuple", "dict", "list", "append", "add", "discard", "remove",
+                "get", "keys", "values", "items", "upper", "lower", "strip", "split", "replace", "join",
+            ):
                 if re.search(rf"\b{kw}\b", varied_code):
                     blanked = re.sub(rf"\b{kw}\b", "____", varied_code, count=1)
-                    prompt = f"Fill in the missing Python keyword/function (`____`) so this curriculum snippet outputs `{out}`:"
+                    prompt = f"Fill in the missing Python keyword/method (`____`) from {chapter.title} so this snippet outputs `{out}`:"
                     return DynamicQuestionDoc(
                         id=f"dq_{uuid.uuid4().hex[:10]}",
                         question_type="fill_blank",
@@ -610,8 +797,8 @@ def _synthesize_from_pdf_code_example(
                         code_snippet=blanked,
                         accepted_answers=[kw],
                         expected_output=kw,
-                        hint=f"Think about which Python keyword from {chapter.title} fits this position.",
-                        explanation=f"The missing token is `{kw}`.",
+                        hint=_derive_pdf_hint(chapter, prompt=prompt, answer_text=kw, code_snippet=blanked),
+                        explanation=f"The missing token is `{kw}` (from {chapter.title}).",
                         points=points,
                         xp_reward=xp_reward,
                         question_hash=compute_question_hash("fill_blank", prompt, blanked),
@@ -619,24 +806,18 @@ def _synthesize_from_pdf_code_example(
                     )
 
         if qtype == "debugging":
-            # Inject a clean, fixable bug (swap + -> -, >= -> <, or remove 1 from a numeric literal)
+            # Inject a clean, fixable bug directly into the PDF's own code example
             buggy = None
-            bug_hint = ""
             if " + " in varied_code:
                 buggy = varied_code.replace(" + ", " - ", 1)
-                bug_hint = "Check the arithmetic operator—addition was accidentally turned into subtraction!"
             elif " >= " in varied_code:
                 buggy = varied_code.replace(" >= ", " < ", 1)
-                bug_hint = "Check the comparison operator direction!"
             elif " += " in varied_code:
                 buggy = varied_code.replace(" += ", " -= ", 1)
-                bug_hint = "Check how the accumulator variable is updated inside the loop!"
             elif " * " in varied_code:
                 buggy = varied_code.replace(" * ", " + ", 1)
-                bug_hint = "Check whether multiplication or addition should be used."
             elif "print(" in varied_code:
                 buggy = varied_code.replace("print(", "Print(", 1)
-                bug_hint = "Python is case-sensitive! Check the capitalization of `print()`."
 
             if buggy:
                 bug_res = execute_python_safely(buggy)
@@ -655,13 +836,43 @@ def _synthesize_from_pdf_code_example(
                         starter_code=buggy,
                         expected_output=out,
                         expected_keywords=[],
-                        hint=bug_hint,
-                        explanation=f"Fixing the operator restores the expected output `{out}`.",
+                        hint=_derive_pdf_hint(chapter, prompt=prompt, answer_text=out, code_snippet=varied_code),
+                        explanation=f"Fixing the bug restores the expected output `{out}` (from {chapter.title}).",
                         points=points,
                         xp_reward=xp_reward,
                         question_hash=compute_question_hash("debugging", prompt, starter_code=buggy),
                         source="curriculum_pdf",
                     )
+
+        if qtype == "code" and len(varied_code.splitlines()) >= 2 and "print(" in varied_code:
+            # Turn the PDF snippet into a guided code-completion quest by blanking the final print line
+            lines = varied_code.splitlines()
+            print_idx = next((i for i in range(len(lines) - 1, -1, -1) if "print(" in lines[i]), None)
+            if print_idx is not None and print_idx > 0:
+                starter = "\n".join(lines[:print_idx]) + "\n# Complete the print(...) statement to produce the expected output\n"
+                prompt = (
+                    f"Using the concepts from {chapter.title}, complete this Python snippet so it prints:\n`{out}`"
+                )
+                return DynamicQuestionDoc(
+                    id=f"dq_{uuid.uuid4().hex[:10]}",
+                    question_type="code",
+                    difficulty=difficulty,
+                    topic=topic,
+                    module_id=module_id,
+                    lesson_id=lesson_id,
+                    title=f"Code Practice: {topic[:24]}",
+                    concept_intro=chapter.description,
+                    prompt=prompt,
+                    starter_code=starter,
+                    expected_output=out,
+                    expected_keywords=["print("],
+                    hint=_derive_pdf_hint(chapter, prompt=prompt, answer_text=out, code_snippet=varied_code),
+                    explanation=f"Completing the snippet prints `{out}` (from {chapter.title}).",
+                    points=points,
+                    xp_reward=xp_reward,
+                    question_hash=compute_question_hash("code", prompt, starter_code=starter),
+                    source="curriculum_pdf",
+                )
 
     return None
 
@@ -720,8 +931,8 @@ def _synthesize_from_pdf_prose(
                     prompt=prompt,
                     accepted_answers=[exact_word, exact_word.lower()],
                     expected_output=exact_word,
-                    hint=f"This key term is introduced in {chapter.title} (starts with '{exact_word[0]}').",
-                    explanation=f"From the syllabus: {sent}",
+                    hint=_derive_pdf_hint(chapter, prompt=prompt, answer_text=exact_word),
+                    explanation=f"From {chapter.title}: {sent}",
                     points=points,
                     xp_reward=xp_reward,
                     question_hash=compute_question_hash("fill_blank", prompt),
@@ -729,10 +940,15 @@ def _synthesize_from_pdf_prose(
                 )
 
             if qtype == "mcq":
-                other_terms = [t for t in chapter.key_terms if t.lower() != exact_word.lower()]
-                if len(other_terms) < 3:
-                    other_terms.extend(["print", "range", "tuple", "return", "break", "class"])
-                choices, correct_idx = _build_shuffled_mcq(exact_word, other_terms)
+                # Distractors MUST come strictly from THIS uploaded module's own key terms
+                module_term_pool = [t for t in chapter.key_terms if t.lower() != exact_word.lower()]
+                for kt in chapter.key_term_definitions:
+                    t = str(kt.get("term", "")).strip()
+                    if t and t.lower() != exact_word.lower() and t.lower() not in {x.lower() for x in module_term_pool}:
+                        module_term_pool.append(t)
+                if len(module_term_pool) < 3:
+                    continue
+                choices, correct_idx = _build_shuffled_mcq(exact_word, module_term_pool)
                 prompt = f"Which syllabus term correctly completes this statement from {chapter.title}?\n\"{cloze}\""
                 return DynamicQuestionDoc(
                     id=f"dq_{uuid.uuid4().hex[:10]}",
@@ -746,7 +962,7 @@ def _synthesize_from_pdf_prose(
                     prompt=prompt,
                     choices=choices,
                     correct_choice_index=correct_idx,
-                    hint=f"Recall the key terminology covered in {chapter.title}.",
+                    hint=_derive_pdf_hint(chapter, prompt=prompt, answer_text=exact_word),
                     explanation=f"Correct answer: `{exact_word}` — {sent}",
                     points=points,
                     xp_reward=xp_reward,
@@ -1030,27 +1246,11 @@ def _synthesize_parametric_question(
                 source="curriculum_engine",
             )
 
-        if chosen_tag in ("lists", "dicts_sets_tuples"):
-            nums = [random.randint(2, 12) for _ in range(4)]
-            if chosen_tag == "dicts_sets_tuples":
-                k1, k2 = random.sample(["hp", "mp", "atk", "def", "spd"], 2)
-                v1, v2 = random.randint(15, 60), random.randint(10, 45)
-                target = v1 + v2
-                prompt = (
-                    f'Given `stats = {{"{k1}": {v1}, "{k2}": {v2}}}`, '
-                    f'print the sum of `stats["{k1}"]` and `stats["{k2}"]` (`{target}`).'
-                )
-                starter = f'stats = {{"{k1}": {v1}, "{k2}": {v2}}}\n# Print the total of both stats\n'
-                kw = ["stats", "print("]
-            else:
-                extra = random.randint(3, 15)
-                target = sum(nums) + extra
-                prompt = (
-                    f"Start with `loot = {nums}`, append `{extra}` to `loot`, "
-                    f"and print `sum(loot)` (`{target}`)."
-                )
-                starter = f"loot = {nums}\n# Append {extra} and print sum(loot)\n"
-                kw = ["append(", "print("]
+        if chosen_tag == "strings":
+            word = random.choice(["python", "pyrex", "coding", "hello", "academy"])
+            target = word.upper()
+            prompt = f'Given `text = "{word}"`, print `text.upper()` so it outputs `{target}`.'
+            starter = f'text = "{word}"\n# Print text converted to uppercase\n'
             return DynamicQuestionDoc(
                 id=f"dq_{uuid.uuid4().hex[:10]}",
                 question_type="code",
@@ -1058,18 +1258,136 @@ def _synthesize_parametric_question(
                 topic=topic,
                 module_id=module_id,
                 lesson_id=lesson_id,
-                title=f"Collection Vault: {topic[:22]}",
+                title=f"String Practice: {topic[:22]}",
+                concept_intro=chapter.description,
+                prompt=prompt,
+                starter_code=starter,
+                expected_output=target,
+                expected_keywords=["upper(", "print("],
+                hint=_derive_pdf_hint(chapter, prompt=prompt, answer_text=target, code_snippet=starter),
+                explanation=f"`text.upper()` returns `{target}` (from {chapter.title}).",
+                points=points,
+                xp_reward=xp_reward,
+                question_hash=compute_question_hash("code", prompt, starter_code=starter),
+                source="curriculum_pdf",
+            )
+
+        if chosen_tag == "sets":
+            nums = [random.randint(1, 5) for _ in range(5)]
+            extra = random.randint(6, 9)
+            target = len(set(nums) | {extra})
+            prompt = (
+                f"Start with `items = set({nums})`, add `{extra}` using `.add({extra})`, "
+                f"and print `len(items)` (`{target}`)."
+            )
+            starter = f"items = set({nums})\n# Add {extra} to the set and print len(items)\n"
+            return DynamicQuestionDoc(
+                id=f"dq_{uuid.uuid4().hex[:10]}",
+                question_type="code",
+                difficulty=difficulty,
+                topic=topic,
+                module_id=module_id,
+                lesson_id=lesson_id,
+                title=f"Set Practice: {topic[:22]}",
                 concept_intro=chapter.description,
                 prompt=prompt,
                 starter_code=starter,
                 expected_output=str(target),
-                expected_keywords=kw,
-                hint="Use the collection operation from this chapter and print the final integer.",
-                explanation=f"The resulting total is `{target}`.",
+                expected_keywords=["add(", "print("],
+                hint=_derive_pdf_hint(chapter, prompt=prompt, answer_text=str(target), code_snippet=starter),
+                explanation=f"A Python set stores unique elements, giving length `{target}` (from {chapter.title}).",
                 points=points,
                 xp_reward=xp_reward,
                 question_hash=compute_question_hash("code", prompt, starter_code=starter),
-                source="curriculum_engine",
+                source="curriculum_pdf",
+            )
+
+        if chosen_tag == "tuples":
+            t_vals = (random.randint(5, 25), random.randint(5, 25), random.randint(5, 25))
+            target = t_vals[0] + t_vals[-1]
+            prompt = (
+                f"Given the tuple `coords = {t_vals}`, unpack or index it to print the sum of the first and last elements (`{target}`)."
+            )
+            starter = f"coords = {t_vals}\n# Print coords[0] + coords[-1]\n"
+            return DynamicQuestionDoc(
+                id=f"dq_{uuid.uuid4().hex[:10]}",
+                question_type="code",
+                difficulty=difficulty,
+                topic=topic,
+                module_id=module_id,
+                lesson_id=lesson_id,
+                title=f"Tuple Practice: {topic[:22]}",
+                concept_intro=chapter.description,
+                prompt=prompt,
+                starter_code=starter,
+                expected_output=str(target),
+                expected_keywords=["coords", "print("],
+                hint=_derive_pdf_hint(chapter, prompt=prompt, answer_text=str(target), code_snippet=starter),
+                explanation=f"Tuple indexing gives `{t_vals[0]} + {t_vals[-1]} = {target}` (from {chapter.title}).",
+                points=points,
+                xp_reward=xp_reward,
+                question_hash=compute_question_hash("code", prompt, starter_code=starter),
+                source="curriculum_pdf",
+            )
+
+        if chosen_tag == "dictionaries":
+            k1, k2 = random.sample(["hp", "mp", "atk", "score", "level"], 2)
+            v1, v2 = random.randint(15, 60), random.randint(10, 45)
+            target = v1 + v2
+            prompt = (
+                f'Given `stats = {{"{k1}": {v1}, "{k2}": {v2}}}`, '
+                f'print the sum of `stats["{k1}"]` and `stats["{k2}"]` (`{target}`).'
+            )
+            starter = f'stats = {{"{k1}": {v1}, "{k2}": {v2}}}\n# Print the total of both dictionary values\n'
+            return DynamicQuestionDoc(
+                id=f"dq_{uuid.uuid4().hex[:10]}",
+                question_type="code",
+                difficulty=difficulty,
+                topic=topic,
+                module_id=module_id,
+                lesson_id=lesson_id,
+                title=f"Dictionary Practice: {topic[:20]}",
+                concept_intro=chapter.description,
+                prompt=prompt,
+                starter_code=starter,
+                expected_output=str(target),
+                expected_keywords=["stats", "print("],
+                hint=_derive_pdf_hint(chapter, prompt=prompt, answer_text=str(target), code_snippet=starter),
+                explanation=f"Accessing dictionary values by key gives `{target}` (from {chapter.title}).",
+                points=points,
+                xp_reward=xp_reward,
+                question_hash=compute_question_hash("code", prompt, starter_code=starter),
+                source="curriculum_pdf",
+            )
+
+        if chosen_tag == "lists":
+            nums = [random.randint(2, 12) for _ in range(4)]
+            extra = random.randint(3, 15)
+            target = sum(nums) + extra
+            prompt = (
+                f"Start with `loot = {nums}`, append `{extra}` to `loot`, "
+                f"and print `sum(loot)` (`{target}`)."
+            )
+            starter = f"loot = {nums}\n# Append {extra} and print sum(loot)\n"
+            return DynamicQuestionDoc(
+                id=f"dq_{uuid.uuid4().hex[:10]}",
+                question_type="code",
+                difficulty=difficulty,
+                topic=topic,
+                module_id=module_id,
+                lesson_id=lesson_id,
+                title=f"List Practice: {topic[:22]}",
+                concept_intro=chapter.description,
+                prompt=prompt,
+                starter_code=starter,
+                expected_output=str(target),
+                expected_keywords=["append(", "print("],
+                hint=_derive_pdf_hint(chapter, prompt=prompt, answer_text=str(target), code_snippet=starter),
+                explanation=f"After `.append({extra})`, `sum(loot)` is `{target}` (from {chapter.title}).",
+                points=points,
+                xp_reward=xp_reward,
+                question_hash=compute_question_hash("code", prompt, starter_code=starter),
+                source="curriculum_pdf",
             )
 
         if chosen_tag == "loops":
@@ -1174,7 +1492,49 @@ def _synthesize_parametric_question(
             )
             prompt = f"Fix the bug in `multiply(x, y)` so `multiply({a}, {b})` prints `{expected}`."
             hint = "Look closely at the arithmetic operator inside `multiply`."
-        elif chosen_tag in ("lists", "dicts_sets_tuples"):
+        elif chosen_tag == "strings":
+            word = random.choice(["python", "hello", "pyrex"])
+            expected = word.upper()
+            buggy = (
+                f'text = "{word}"\n'
+                f"# Bug: calls .lower() instead of .upper()\n"
+                f"print(text.lower())\n"
+            )
+            prompt = f"Fix the string method bug so this snippet prints `{expected}`."
+            hint = _derive_pdf_hint(chapter, prompt=prompt, answer_text="upper", code_snippet=buggy)
+        elif chosen_tag == "sets":
+            a_set = {1, 2, 3}
+            b_set = {3, 4, 5}
+            expected = len(a_set | b_set)
+            buggy = (
+                f"a = {sorted(a_set)}\n"
+                f"b = {sorted(b_set)}\n"
+                f"# Bug: converts to set and intersects instead of union\n"
+                f"print(len(set(a) & set(b)))\n"
+            )
+            prompt = f"Fix the set operator so this snippet prints the size of the UNION of both sets (`{expected}`)."
+            hint = _derive_pdf_hint(chapter, prompt=prompt, answer_text="|", code_snippet=buggy)
+        elif chosen_tag == "tuples":
+            vals = (random.randint(10, 40), random.randint(10, 40), random.randint(10, 40))
+            expected = vals[-1]
+            buggy = (
+                f"coords = {vals}\n"
+                f"# Bug: prints the first element instead of the last element\n"
+                f"print(coords[0])\n"
+            )
+            prompt = f"Fix the tuple indexing bug so this snippet prints the LAST element of `coords` (`{expected}`)."
+            hint = _derive_pdf_hint(chapter, prompt=prompt, answer_text="-1", code_snippet=buggy)
+        elif chosen_tag == "dictionaries":
+            v1 = random.randint(20, 60)
+            expected = v1
+            buggy = (
+                f'scores = {{"alice": {v1}, "bob": 10}}\n'
+                f"# Bug: looks up the wrong key\n"
+                f'print(scores["bob"])\n'
+            )
+            prompt = f'Fix the dictionary lookup so this snippet prints Alice\'s score (`{expected}`).'
+            hint = _derive_pdf_hint(chapter, prompt=prompt, answer_text="alice", code_snippet=buggy)
+        elif chosen_tag == "lists":
             vals = [random.randint(10, 40) for _ in range(3)]
             expected = vals[-1]
             buggy = (
@@ -1183,7 +1543,7 @@ def _synthesize_parametric_question(
                 f"print(items[0])\n"
             )
             prompt = f"Fix the indexing bug so this snippet prints the LAST element of `items` (`{expected}`)."
-            hint = "In Python, negative index `-1` accesses the last element of a list."
+            hint = _derive_pdf_hint(chapter, prompt=prompt, answer_text="-1", code_snippet=buggy)
         else:
             a = random.randint(15, 50)
             b = random.randint(5, 25)
@@ -1233,18 +1593,33 @@ def _synthesize_parametric_question(
                 ans = ["continue"]
                 prompt = "Fill in the Python keyword (`____`) that skips the rest of the current iteration and continues the loop:"
                 hint = "Unlike `break`, this keyword jumps straight to the next iteration."
-        elif chosen_tag in ("lists", "dicts_sets_tuples"):
-            if chosen_tag == "dicts_sets_tuples":
-                code_snip = f'bag = {{"{item}": 3}}\nprint(bag.____("gold", 0))'
-                ans = ["get"]
-                prompt = "Fill in the dictionary method (`____`) that safely returns a default value `0` when a key is missing:"
-                hint = "Use the safe lookup method that avoids `KeyError`."
-            else:
-                val = random.randint(10, 99)
-                code_snip = f"scores = [10, 20]\nscores.____({val})\nprint(scores)"
-                ans = ["append"]
-                prompt = f"Fill in the list method (`____`) to add `{val}` to the end of `scores`:"
-                hint = "This list method adds a single item to the end of a list."
+        elif chosen_tag == "strings":
+            code_snip = f'word = "python"\nprint(word.____())  # outputs PYTHON'
+            ans = ["upper"]
+            prompt = "Fill in the string method (`____`) that converts all characters to uppercase:"
+            hint = _derive_pdf_hint(chapter, prompt=prompt, answer_text="upper", code_snippet=code_snip)
+        elif chosen_tag == "sets":
+            val = random.randint(10, 50)
+            code_snip = f"nums = {{1, 2, 3}}\nnums.____({val})\nprint({val} in nums)"
+            ans = ["add"]
+            prompt = f"Fill in the set method (`____`) to insert `{val}` into the set `nums`:"
+            hint = _derive_pdf_hint(chapter, prompt=prompt, answer_text="add", code_snippet=code_snip)
+        elif chosen_tag == "tuples":
+            code_snip = "point = (10, 20, 10)\nprint(point.____(10))  # outputs 2"
+            ans = ["count"]
+            prompt = "Fill in the tuple method (`____`) that returns how many times `10` appears in `point`:"
+            hint = _derive_pdf_hint(chapter, prompt=prompt, answer_text="count", code_snippet=code_snip)
+        elif chosen_tag == "dictionaries":
+            code_snip = f'bag = {{"{item}": 3}}\nprint(bag.____("gold", 0))'
+            ans = ["get"]
+            prompt = "Fill in the dictionary method (`____`) that safely returns a default value `0` when a key is missing:"
+            hint = _derive_pdf_hint(chapter, prompt=prompt, answer_text="get", code_snippet=code_snip)
+        elif chosen_tag == "lists":
+            val = random.randint(10, 99)
+            code_snip = f"scores = [10, 20]\nscores.____({val})\nprint(scores)"
+            ans = ["append"]
+            prompt = f"Fill in the list method (`____`) to add `{val}` to the end of `scores`:"
+            hint = _derive_pdf_hint(chapter, prompt=prompt, answer_text="append", code_snippet=code_snip)
         elif chosen_tag == "functions":
             code_snip = f"____ greet(name):\n    return f'Hi {{name}}'"
             ans = ["def"]
@@ -1325,26 +1700,35 @@ def _synthesize_parametric_question(
         hint = f"`range({s}, {e})` produces integers from {s} up to {e - 1}."
     elif chosen_tag == "lists":
         nums = [random.randint(1, 9) for _ in range(5)]
-        if difficulty == "hard":
+        if difficulty == "hard" and "comprehension" in chapter.raw_text.lower():
             k = random.randint(2, 4)
             snippet = f"nums = {nums[:4]}\nprint([x * {k} for x in nums if x > {min(nums[:4])}])"
         else:
             start_i = random.randint(1, 2)
             end_i = start_i + 2
             snippet = f"data = {nums}\nprint(data[{start_i}:{end_i}])"
-        hint = "List indices start at 0, and slicing `a:b` includes `a` and excludes `b`."
-    elif chosen_tag == "dicts_sets_tuples":
-        vals = [random.randint(1, 5) for _ in range(6)]
-        if difficulty == "easy":
-            snippet = f"bag = {vals}\nprint(len(set(bag)))"
-        else:
-            v1, v2 = random.randint(10, 40), random.randint(5, 20)
-            snippet = f'hero = {{"hp": {v1}}}\nprint(hero.get("mp", {v2}) + hero["hp"])'
-        hint = "`set(...)` keeps only unique values; `.get(key, default)` returns default if key is absent."
+        hint = _derive_pdf_hint(chapter, prompt="list indexing slicing", code_snippet=snippet)
+    elif chosen_tag == "strings":
+        word = random.choice(["Python", "Pyrex", "Coding", "Strings"])
+        end_i = random.randint(2, 4)
+        snippet = f'text = "{word}"\nprint(text[:{end_i}].upper())'
+        hint = _derive_pdf_hint(chapter, prompt="string slicing upper", code_snippet=snippet)
+    elif chosen_tag == "sets":
+        vals = [random.randint(1, 4) for _ in range(6)]
+        snippet = f"bag = {vals}\nprint(len(set(bag)))"
+        hint = _derive_pdf_hint(chapter, prompt="set unique elements duplicates", code_snippet=snippet)
+    elif chosen_tag == "tuples":
+        t_vals = (random.randint(2, 9), random.randint(2, 9), random.randint(2, 9))
+        snippet = f"t = {t_vals}\na, b, c = t\nprint(a + c)"
+        hint = _derive_pdf_hint(chapter, prompt="tuple unpacking indexing", code_snippet=snippet)
+    elif chosen_tag == "dictionaries":
+        v1, v2 = random.randint(10, 40), random.randint(5, 20)
+        snippet = f'hero = {{"hp": {v1}}}\nprint(hero.get("mp", {v2}) + hero["hp"])'
+        hint = _derive_pdf_hint(chapter, prompt="dictionary key lookup get", code_snippet=snippet)
     elif chosen_tag == "functions":
         base = random.randint(5, 18)
         bonus = random.randint(2, 9)
-        if difficulty == "hard":
+        if difficulty == "hard" and "recursion" in chapter.raw_text.lower():
             n = random.randint(3, 5)
             snippet = (
                 "def tri(n):\n"
@@ -1353,7 +1737,7 @@ def _synthesize_parametric_question(
             )
         else:
             snippet = f"def boost(x, bonus={bonus}):\n    return x + bonus\nprint(boost({base}))"
-        hint = "Trace the function arguments and return statement carefully."
+        hint = _derive_pdf_hint(chapter, prompt="function default parameter return", code_snippet=snippet)
     elif chosen_tag == "oop":
         hp = random.randint(30, 80)
         dmg = random.randint(5, 20)
@@ -1518,21 +1902,30 @@ def generate_dynamic_questions(
 
         candidate: DynamicQuestionDoc | None = None
 
-        # Prefer extracted PDF MCQs or Key-Term definitions when present in the PDF!
+        # 1. STRICT PDF-NATIVE FIRST: Extracted MCQs (Q1..Q10 + B1..B10 with PDF hints!)
         pdf_mcqs = [q for q in ch.extracted_questions if q.get("kind") != "key_term" and q.get("choices")]
         pdf_key_terms = (
             ch.key_term_definitions
             or [q for q in ch.extracted_questions if q.get("kind") == "key_term" and q.get("term")]
         )
 
-        if qtype == "mcq" and pdf_mcqs and attempts <= count * 4 and random.random() < 0.72:
-            raw_eq = random.choice(pdf_mcqs)
-            orig_choices = list(raw_eq["choices"])
-            correct_val = orig_choices[int(raw_eq["correct_choice_index"])]
-            shuffled_choices = list(orig_choices)
-            random.shuffle(shuffled_choices)
-            qhash = compute_question_hash("mcq", raw_eq["prompt"])
-            if qhash not in used_hashes:
+        if qtype == "mcq" and pdf_mcqs:
+            shuffled_mcqs = list(pdf_mcqs)
+            random.shuffle(shuffled_mcqs)
+            for raw_eq in shuffled_mcqs:
+                qhash = compute_question_hash("mcq", raw_eq["prompt"])
+                if qhash in used_hashes:
+                    continue
+                orig_choices = list(raw_eq["choices"])
+                correct_val = orig_choices[int(raw_eq["correct_choice_index"])]
+                shuffled_choices = list(orig_choices)
+                random.shuffle(shuffled_choices)
+                pdf_hint = _derive_pdf_hint(
+                    ch,
+                    prompt=raw_eq["prompt"],
+                    answer_text=correct_val,
+                    explicit_hint=str(raw_eq.get("hint") or ""),
+                )
                 candidate = DynamicQuestionDoc(
                     id=f"dq_{uuid.uuid4().hex[:10]}",
                     question_type="mcq",
@@ -1545,84 +1938,98 @@ def generate_dynamic_questions(
                     prompt=raw_eq["prompt"],
                     choices=shuffled_choices,
                     correct_choice_index=shuffled_choices.index(correct_val),
-                    hint=str(raw_eq.get("hint") or f"Review {ch.title} in your study material."),
+                    hint=pdf_hint,
                     explanation=f"Correct answer: `{correct_val}` (from {ch.title}).",
                     points=points,
                     xp_reward=xp_reward,
                     question_hash=qhash,
                     source="curriculum_pdf",
                 )
+                break
 
-        if candidate is None and pdf_key_terms and qtype in ("mcq", "fill_blank") and random.random() < 0.55:
-            kt = random.choice(pdf_key_terms)
-            term = str(kt["term"]).strip()
-            definition = str(kt["definition"]).strip()
-            if qtype == "mcq" and len(pdf_key_terms) >= 4:
-                distractors = [str(x["term"]).strip() for x in pdf_key_terms if str(x["term"]).strip().lower() != term.lower()]
-                choices, c_idx = _build_shuffled_mcq(term, distractors)
-                prompt = f"Which key term from {ch.title} is defined as: \"{definition}\"?"
-                qhash = compute_question_hash("mcq", prompt)
-                if qhash not in used_hashes:
-                    candidate = DynamicQuestionDoc(
-                        id=f"dq_{uuid.uuid4().hex[:10]}",
-                        question_type="mcq",
-                        difficulty=diff,
-                        topic="Key Terms",
-                        module_id=mod_id,
-                        lesson_id=lesson_id,
-                        title=f"Key Term Check: {ch.title[:22]}",
-                        concept_intro=ch.description,
-                        prompt=prompt,
-                        choices=choices,
-                        correct_choice_index=c_idx,
-                        hint=f"Check the Key Terms section at the end of {ch.title}.",
-                        explanation=f"`{term}`: {definition}",
-                        points=points,
-                        xp_reward=xp_reward,
-                        question_hash=qhash,
-                        source="curriculum_pdf",
-                    )
-            elif qtype == "fill_blank":
-                prompt = f"Fill in the key term (`____`) from {ch.title} that matches this definition:\n\"{definition}\""
-                qhash = compute_question_hash("fill_blank", prompt)
-                if qhash not in used_hashes:
-                    candidate = DynamicQuestionDoc(
-                        id=f"dq_{uuid.uuid4().hex[:10]}",
-                        question_type="fill_blank",
-                        difficulty=diff,
-                        topic="Key Terms",
-                        module_id=mod_id,
-                        lesson_id=lesson_id,
-                        title=f"Key Term Blank: {ch.title[:22]}",
-                        concept_intro=ch.description,
-                        prompt=prompt,
-                        accepted_answers=[term, term.lower()],
-                        expected_output=term,
-                        hint=f"Starts with '{term[0]}' ({len(term)} characters).",
-                        explanation=f"`{term}`: {definition}",
-                        points=points,
-                        xp_reward=xp_reward,
-                        question_hash=qhash,
-                        source="curriculum_pdf",
-                    )
-
-        # Try synthesizing directly from code snippets extracted from the PDF
-        if candidate is None and ch.code_examples and qtype in ("output_prediction", "fill_blank", "debugging") and random.random() < 0.45:
+        # 2. PDF Code Examples (for output_prediction, debugging, fill_blank, code, or fallback mcq)
+        if candidate is None and ch.code_examples and qtype in ("output_prediction", "fill_blank", "debugging", "code", "mcq"):
             candidate = _synthesize_from_pdf_code_example(
                 ch, qtype, diff, mod_id, lesson_id, xp_reward, points
             )
 
-        # Try synthesizing directly from PDF prose sentences for fill_blank/mcq
-        if candidate is None and qtype in ("fill_blank", "mcq") and ch.raw_text and random.random() < 0.35:
+        # 3. PDF Key Terms (for mcq & fill_blank)
+        if candidate is None and pdf_key_terms and qtype in ("mcq", "fill_blank"):
+            shuffled_kts = list(pdf_key_terms)
+            random.shuffle(shuffled_kts)
+            for kt in shuffled_kts:
+                term = str(kt["term"]).strip()
+                definition = str(kt["definition"]).strip()
+                if qtype == "mcq" and len(pdf_key_terms) >= 4:
+                    distractors = [str(x["term"]).strip() for x in pdf_key_terms if str(x["term"]).strip().lower() != term.lower()]
+                    choices, c_idx = _build_shuffled_mcq(term, distractors)
+                    prompt = f"Which key term from {ch.title} is defined as: \"{definition}\"?"
+                    qhash = compute_question_hash("mcq", prompt)
+                    if qhash not in used_hashes:
+                        candidate = DynamicQuestionDoc(
+                            id=f"dq_{uuid.uuid4().hex[:10]}",
+                            question_type="mcq",
+                            difficulty=diff,
+                            topic="Key Terms",
+                            module_id=mod_id,
+                            lesson_id=lesson_id,
+                            title=f"Key Term Check: {ch.title[:22]}",
+                            concept_intro=ch.description,
+                            prompt=prompt,
+                            choices=choices,
+                            correct_choice_index=c_idx,
+                            hint=_derive_pdf_hint(ch, prompt=prompt, answer_text=term),
+                            explanation=f"`{term}`: {definition}",
+                            points=points,
+                            xp_reward=xp_reward,
+                            question_hash=qhash,
+                            source="curriculum_pdf",
+                        )
+                        break
+                elif qtype == "fill_blank":
+                    prompt = f"Fill in the key term (`____`) from {ch.title} that matches this definition:\n\"{definition}\""
+                    qhash = compute_question_hash("fill_blank", prompt)
+                    if qhash not in used_hashes:
+                        candidate = DynamicQuestionDoc(
+                            id=f"dq_{uuid.uuid4().hex[:10]}",
+                            question_type="fill_blank",
+                            difficulty=diff,
+                            topic="Key Terms",
+                            module_id=mod_id,
+                            lesson_id=lesson_id,
+                            title=f"Key Term Blank: {ch.title[:22]}",
+                            concept_intro=ch.description,
+                            prompt=prompt,
+                            accepted_answers=[term, term.lower()],
+                            expected_output=term,
+                            hint=_derive_pdf_hint(ch, prompt=prompt, answer_text=term),
+                            explanation=f"`{term}`: {definition}",
+                            points=points,
+                            xp_reward=xp_reward,
+                            question_hash=qhash,
+                            source="curriculum_pdf",
+                        )
+                        break
+
+        # 4. PDF Study Section Prose Cloze (for fill_blank & mcq)
+        if candidate is None and qtype in ("fill_blank", "mcq") and ch.raw_text:
             candidate = _synthesize_from_pdf_prose(
                 ch, qtype, diff, mod_id, lesson_id, xp_reward, points
             )
 
-        # Parametric sandbox-verified synthesis grounded in this chapter's detected concepts
+        # 5. Strictly Module-Scoped Sandbox-Verified Synthesis (with PDF-derived hints)
         if candidate is None:
             candidate = _synthesize_parametric_question(
                 ch, qtype, diff, mod_id, lesson_id, xp_reward, points
             )
+            # Ensure even fallback questions carry a hint grounded in the uploaded module PDF
+            if not candidate.hint.startswith(("PDF Hint", "From ")):
+                candidate.hint = _derive_pdf_hint(
+                    ch,
+                    prompt=candidate.prompt,
+                    answer_text=candidate.expected_output,
+                    code_snippet=candidate.code_snippet or candidate.starter_code,
+                )
 
         if candidate.question_hash in used_hashes:
             # Allow graceful reuse only if history was exhausted after many retries

@@ -2,6 +2,7 @@ import {
   CheckCircle2,
   Clock,
   Gift,
+  Lightbulb,
   Play,
   Sparkles,
   Swords,
@@ -40,6 +41,7 @@ export function EventsPage() {
   const [loadingDetail, setLoadingDetail] = useState(false);
   const [competing, setCompeting] = useState(false);
   const [answers, setAnswers] = useState<Record<string, number | string>>({});
+  const [openHints, setOpenHints] = useState<Record<string, boolean>>({});
   const [sandboxOutputs, setSandboxOutputs] = useState<
     Record<string, { stdout: string; error: string | null; running: boolean }>
   >({});
@@ -92,6 +94,7 @@ export function EventsPage() {
     setLoadingDetail(true);
     setCompeting(false);
     setAnswers({});
+    setOpenHints({});
     setSubmitResult(null);
     setArenaError(null);
     submittedRef.current = false;
@@ -185,6 +188,7 @@ export function EventsPage() {
       }
     }
     setAnswers(initAnswers);
+    setOpenHints({});
     setSandboxOutputs({});
     setSubmitResult(null);
     setArenaError(null);
@@ -580,6 +584,28 @@ export function EventsPage() {
                               }
                               className="font-code mt-3 w-full rounded-xl border-2 border-[#37464F] bg-[#0B101E] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-[#1CB0F6] focus:outline-none"
                             />
+                          )}
+
+                          {q.hint && (
+                            <div className="mt-3 border-t border-[#263640] pt-3">
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setOpenHints((prev) => ({ ...prev, [q.id]: !prev[q.id] }))
+                                }
+                                className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#FF9600] hover:underline"
+                              >
+                                <Lightbulb className="h-3.5 w-3.5" />
+                                {openHints[q.id]
+                                  ? 'Hide Module PDF Hint'
+                                  : 'Show Hint (from Module PDF)'}
+                              </button>
+                              {openHints[q.id] && (
+                                <p className="mt-2 rounded-xl border border-[#FF9600]/30 bg-[#0B101E] px-3.5 py-2.5 text-xs font-semibold leading-relaxed text-amber-100">
+                                  {q.hint}
+                                </p>
+                              )}
+                            </div>
                           )}
                         </div>
                       );

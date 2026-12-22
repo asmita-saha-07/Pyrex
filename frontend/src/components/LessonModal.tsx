@@ -2,6 +2,7 @@ import {
   BookOpen,
   CheckCircle2,
   Heart,
+  Lightbulb,
   Lock,
   Play,
   RefreshCw,
@@ -33,6 +34,7 @@ import type {
 import { PixelHourglassLoader, RetroCoinAnimation, SlitheringLoaderBar } from './LottieWidgets';
 import { MascotSpeechBubble, OwlMascot } from './OwlMascot';
 import { StudyMaterialReader } from './StudyMaterialReader';
+import { hasExploredModuleTheory, markModuleTheoryExplored } from '../utils/theoryProgress';
 
 /**
  * Light-dismiss fallback for browsers lacking native <dialog closedby="any">.
@@ -272,16 +274,26 @@ export function LessonWorkspace({
   const [hearts, setHearts] = useState(5);
   const [soundEnabled, setSoundEnabled] = useState(true);
   const [authError, setAuthError] = useState(false);
-  const [showStudyPanel, setShowStudyPanel] = useState(false);
+  const [showStudyPanel, setShowStudyPanel] = useState(
+    () => lessonIndex === 0 && !hasExploredModuleTheory(lesson.module_id)
+  );
+  const [showHint, setShowHint] = useState(false);
   const [studyMaterial, setStudyMaterial] = useState<ModuleStudyMaterial | null>(null);
+  const [loadingStudy, setLoadingStudy] = useState(true);
 
   useEffect(() => {
     let active = true;
+    setLoadingStudy(true);
     fetchModuleStudyMaterial(lesson.module_id)
       .then((mat) => {
         if (active) setStudyMaterial(mat);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (active) setShowStudyPanel(false);
+      })
+      .finally(() => {
+        if (active) setLoadingStudy(false);
+      });
     return () => {
       active = false;
     };
@@ -295,6 +307,7 @@ export function LessonWorkspace({
       setSubmitResult(null);
       setSelectedChoice(null);
       setTextAnswer('');
+      setShowHint(false);
       setStdout('');
       setRunError(null);
 
@@ -382,6 +395,7 @@ export function LessonWorkspace({
         onCompleteSuccess?.();
       } else {
         if (soundEnabled) playFeedbackTone('error');
+        setShowHint(true);
         setHearts((h) => Math.max(1, h - 1));
       }
     } catch (err) {
@@ -482,9 +496,29 @@ export function LessonWorkspace({
         </div>
       </div>
 
-      {/* Main Challenge Body */}
+      {/* Main Challenge Body (or Learn-First Theory Explorer before starting module) */}
       <div className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:px-8 sm:py-8">
-        {loadingQuestion ? (
+        {showStudyPanel ? (
+          loadingStudy ? (
+            <div className="flex min-h-[340px] items-center justify-center">
+              <PixelHourglassLoader size={56} label="Loading Module Theory from PDF..." />
+            </div>
+          ) : studyMaterial ? (
+            <StudyMaterialReader
+              material={studyMaterial}
+              primaryActionLabel="I've Explored the Theory — Start Challenge!"
+              onPrimaryAction={() => {
+                markModuleTheoryExplored(lesson.module_id);
+                setShowStudyPanel(false);
+              }}
+              secondaryActionLabel="Skip to Challenge"
+              onSecondaryAction={() => {
+                markModuleTheoryExplored(lesson.module_id);
+                setShowStudyPanel(false);
+              }}
+            />
+          ) : null
+        ) : loadingQuestion ? (
           <div className="flex min-h-[340px] items-center justify-center">
             <PixelHourglassLoader size={56} label="Generating Fresh Syllabus Question..." />
           </div>
@@ -560,28 +594,14 @@ export function LessonWorkspace({
                 {studyMaterial && (
                   <button
                     type="button"
-                    onClick={() => setShowStudyPanel((s) => !s)}
-                    className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-extrabold transition-colors ${
-                      showStudyPanel
-                        ? 'border-[#58CC02] bg-[#58CC02]/20 text-[#89E219]'
-                        : 'border-[#37464F] bg-[#131F24] text-[#58CC02] hover:border-[#58CC02]'
-                    }`}
+                    onClick={() => setShowStudyPanel(true)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#37464F] bg-[#131F24] px-3 py-1.5 text-xs font-extrabold text-[#58CC02] transition-colors hover:border-[#58CC02]"
                   >
                     <BookOpen className="h-3.5 w-3.5" />
-                    {showStudyPanel ? 'Hide Study Guide' : 'Study Material'}
+                    Explore Theory
                   </button>
                 )}
               </div>
-
-              {showStudyPanel && studyMaterial && (
-                <div className="rounded-2xl border-2 border-[#58CC02]/40 bg-[#0B101E] p-3">
-                  <StudyMaterialReader
-                    material={studyMaterial}
-                    primaryActionLabel="Back to Question"
-                    onPrimaryAction={() => setShowStudyPanel(false)}
-                  />
-                </div>
-              )}
 
               <MascotSpeechBubble
                 mood={
@@ -608,9 +628,21 @@ export function LessonWorkspace({
                 <p className="mt-1.5 whitespace-pre-line text-base font-bold text-white">
                   {question.prompt}
                 </p>
-                <p className="mt-3 text-xs font-semibold text-slate-400">
-                  Tip: {question.hint || lesson.mascot_tip}
-                </p>
+                <div className="mt-3 border-t border-[#263640] pt-3">
+                  <button
+                    type="button"
+                    onClick={() => setShowHint((h) => !h)}
+                    className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#FF9600] hover:underline"
+                  >
+                    <Lightbulb className="h-3.5 w-3.5" />
+                    {showHint ? 'Hide Module PDF Hint' : 'Show Hint (from Module PDF)'}
+                  </button>
+                  {showHint && (
+                    <p className="mt-2 rounded-xl border border-[#FF9600]/30 bg-[#0B101E] px-3 py-2 text-xs font-semibold leading-relaxed text-amber-100">
+                      {question.hint || lesson.mascot_tip}
+                    </p>
+                  )}
+                </div>
               </div>
             </div>
 
@@ -800,7 +832,8 @@ export function LessonWorkspace({
         )}
       </div>
 
-      {/* Bottom Sticky Check / Feedback Bar */}
+      {/* Bottom Sticky Check / Feedback Bar (hidden while exploring theory) */}
+      {!showStudyPanel && (
       <div
         className={`sticky bottom-0 border-t-2 px-4 py-4 transition-colors sm:px-8 ${
           submitResult?.correct
@@ -899,6 +932,7 @@ export function LessonWorkspace({
           </div>
         </div>
       </div>
+      )}
     </div>
   );
 }
