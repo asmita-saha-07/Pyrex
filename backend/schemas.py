@@ -186,6 +186,8 @@ class ModuleStudyMaterialOut(BaseModel):
     difficulty: str
     description: str
     source_filename: str
+    pdf_available: bool = False
+    pdf_filename: str = ""
     learning_objectives: list[str] = []
     sections: list[StudySectionOut] = []
     key_terms: list[KeyTermOut] = []

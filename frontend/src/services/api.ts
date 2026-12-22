@@ -194,6 +194,28 @@ export function fetchModuleStudyMaterial(moduleId: number): Promise<ModuleStudyM
   return request<ModuleStudyMaterial>(`/api/curriculum/modules/${moduleId}/study`);
 }
 
+export async function fetchModulePdfBytes(moduleId: number): Promise<ArrayBuffer> {
+  const token = getStoredToken();
+  const headers = new Headers();
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`);
+  }
+  const response = await fetch(`${API_BASE}/api/curriculum/modules/${moduleId}/pdf`, {
+    headers,
+  });
+  if (!response.ok) {
+    let detail = `Unable to load module PDF (${response.status})`;
+    try {
+      const errBody = await response.json();
+      if (typeof errBody.detail === 'string') detail = errBody.detail;
+    } catch {
+      // keep fallback detail
+    }
+    throw new ApiError(detail, response.status);
+  }
+  return response.arrayBuffer();
+}
+
 export function startDynamicQuiz(payload: {
   module_id: number;
   lesson_id?: number;

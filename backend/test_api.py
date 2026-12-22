@@ -700,12 +700,19 @@ def test_all_uploaded_modules_strict_pdf_questions_and_hints(client: TestClient)
         mod_id = mod["id"]
         title_lower = mod["title"].lower()
 
-        # 1. Theory study material is available before starting every module
+        # 1. Theory study material & actual uploaded PDF preview are available before starting every module
         study_res = client.get(f"/api/curriculum/modules/{mod_id}/study", headers=headers)
         assert study_res.status_code == 200
         study = study_res.json()
         assert len(study["sections"]) >= 3
         assert len(study["key_terms"]) >= 5
+        assert study["pdf_available"] is True
+        assert study["pdf_filename"].endswith(".pdf")
+
+        pdf_res = client.get(f"/api/curriculum/modules/{mod_id}/pdf", headers=headers)
+        assert pdf_res.status_code == 200
+        assert pdf_res.headers["content-type"].startswith("application/pdf")
+        assert pdf_res.content.startswith(b"%PDF-")
 
         # 2. Generated questions & hints come strictly from this uploaded module
         qres = client.post(

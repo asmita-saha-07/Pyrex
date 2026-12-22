@@ -250,6 +250,11 @@ def get_modules_pdf_dir() -> Path:
     return MODULES_PDF_DIR
 
 
+def get_source_pdfs_dir() -> Path:
+    """Return the directory holding the original designed source module PDFs for student preview."""
+    return get_modules_pdf_dir().parent / "source_pdfs"
+
+
 def list_module_pdf_files() -> list[Path]:
     """Return sorted list of .pdf files inside backend/content/modules/."""
     mod_dir = get_modules_pdf_dir()
@@ -824,6 +829,7 @@ def _build_chapter_doc(
     page_end: int,
     difficulty: str | None = None,
     used_slugs: set[str] | None = None,
+    source_pdf_filename: str = "",
 ) -> CurriculumChapterDoc:
     study_text = _strip_footer_and_quiz_keys(raw_text)
     topics = _extract_topics(study_text, title)
@@ -871,6 +877,7 @@ def _build_chapter_doc(
         code_examples=code_examples,
         key_terms=key_terms,
         extracted_questions=extracted_qs,
+        source_pdf_filename=source_pdf_filename,
         page_start=page_start,
         page_end=page_end,
     )
@@ -999,6 +1006,7 @@ def parse_pdf_bytes(pdf_bytes: bytes, source_filename: str = "curriculum.pdf") -
             page_start=1,
             page_end=len(reader.pages),
             difficulty=diff,
+            source_pdf_filename=source_filename,
         )
         return CurriculumDocumentDoc(
             id=0,
@@ -1034,6 +1042,7 @@ def parse_pdf_bytes(pdf_bytes: bytes, source_filename: str = "curriculum.pdf") -
                 page_start=sec["page_start"],
                 page_end=sec["page_end"],
                 used_slugs=used_slugs,
+                source_pdf_filename=source_filename,
             )
         )
 
@@ -1327,6 +1336,62 @@ def ensure_curriculum_synced(db: Database[dict[str, Any]], *, force: bool = Fals
 
     default_doc = build_default_curriculum_document()
     return sync_curriculum_document(db, default_doc, force=force)
+
+
+def resolve_chapter_pdf_path(
+    chapter: CurriculumChapterDoc,
+    curr_doc: CurriculumDocumentDoc | None = None,
+) -> Path | None:
+    """Resolve the actual on-disk PDF file backing a given curriculum chapter/module.
+
+    Prefers the original designed source module PDF in `backend/content/source_pdfs/`
+    when present so learners preview the exact original study guide PDF, falling back
+    to `backend/content/modules/` or `curriculum.pdf`.
+    """
+    prefix = f"module_{chapter.order_index:02d}_"
+
+    # 1. Original designed source PDFs (backend/content/source_pdfs/)
+    src_dir = get_source_pdfs_dir()
+    if src_dir.exists() and src_dir.is_dir():
+        if chapter.source_pdf_filename:
+            exact_src = src_dir / Path(chapter.source_pdf_filename).name
+            if exact_src.exists() and exact_src.is_file():
+                return exact_src
+        src_pdfs = sorted(
+            [p for p in src_dir.iterdir() if p.is_file() and p.suffix.lower() == ".pdf"],
+            key=lambda p: p.name.lower(),
+        )
+        for p in src_pdfs:
+            if p.name.lower().startswith(prefix):
+                return p
+        if 1 <= chapter.order_index <= len(src_pdfs):
+            return src_pdfs[chapter.order_index - 1]
+
+    # 2. Parsed per-module PDFs (backend/content/modules/)
+    mod_dir = get_modules_pdf_dir()
+    if chapter.source_pdf_filename:
+        candidate = mod_dir / Path(chapter.source_pdf_filename).name
+        if candidate.exists() and candidate.is_file():
+            return candidate
+        content_cand = CONTENT_DIR / Path(chapter.source_pdf_filename).name
+        if content_cand.exists() and content_cand.is_file():
+            return content_cand
+
+    module_pdfs = list_module_pdf_files()
+    if module_pdfs:
+        for p in module_pdfs:
+            if p.name.lower().startswith(prefix):
+                return p
+        if 1 <= chapter.order_index <= len(module_pdfs):
+            return module_pdfs[chapter.order_index - 1]
+
+    # 3. Single combined curriculum PDF fallback
+    cfg_pdf = get_configured_pdf_path()
+    if cfg_pdf.exists() and cfg_pdf.is_file():
+        return cfg_pdf
+    if curr_doc and curr_doc.source_type == "pdf" and DEFAULT_PDF_PATH.exists():
+        return DEFAULT_PDF_PATH
+    return None
 
 
 def get_active_curriculum_document(db: Database[dict[str, Any]]) -> CurriculumDocumentDoc:

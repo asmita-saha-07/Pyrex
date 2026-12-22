@@ -5,6 +5,7 @@ from typing import Any
 
 from fastapi import Depends, FastAPI, File, HTTPException, Query, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from pymongo import ASCENDING, DESCENDING, ReturnDocument
 from pymongo.database import Database
 from pymongo.errors import DuplicateKeyError
@@ -23,6 +24,7 @@ from curriculum_pdf import (
     get_modules_pdf_dir,
     ingest_pdf_bytes,
     list_module_pdf_files,
+    resolve_chapter_pdf_path,
 )
 from database import close_db, connect_db, get_db, get_next_sequence
 from game_data import (
@@ -1450,6 +1452,7 @@ def get_module_study_material(
     if chapter is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Study material not found.")
 
+    pdf_path = resolve_chapter_pdf_path(chapter, curr_doc)
     key_terms_list = chapter.key_term_definitions or [
         {"term": q["term"], "definition": q["definition"]}
         for q in chapter.extracted_questions
@@ -1464,6 +1467,8 @@ def get_module_study_material(
         difficulty=chapter.difficulty,
         description=chapter.description,
         source_filename=curr_doc.source_filename,
+        pdf_available=pdf_path is not None,
+        pdf_filename=pdf_path.name if pdf_path is not None else "",
         learning_objectives=list(chapter.learning_objectives),
         sections=[
             StudySectionOut(
@@ -1476,6 +1481,55 @@ def get_module_study_material(
             for sec in chapter.study_sections
         ],
         key_terms=[KeyTermOut(term=kt["term"], definition=kt["definition"]) for kt in key_terms_list],
+    )
+
+
+@app.get("/api/curriculum/modules/{module_id}/pdf")
+def get_module_pdf_file(
+    module_id: int,
+    user: UserDoc | None = Depends(get_optional_user),
+    db: Database[dict[str, Any]] = Depends(get_db),
+):
+    """Stream the actual uploaded PDF file for a module so learners can preview it inline."""
+    modules = _all_modules_sorted(db)
+    module = next((m for m in modules if m.id == module_id), None)
+    if module is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Module not found.")
+
+    if module.order_index > 1:
+        if user is None:
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Sign in to preview PDFs beyond Module 1.",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+        completed_ids = _completed_lesson_ids(db, user)
+        unlocked_ids = _compute_unlocked_module_ids(modules, user, completed_ids)
+        if module.id not in unlocked_ids:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Module {module.order_index} is locked. Complete Module {module.order_index - 1} first!",
+            )
+
+    curr_doc = get_active_curriculum_document(db)
+    chapter = next((ch for ch in curr_doc.chapters if ch.order_index == module.order_index), None)
+    if chapter is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Module chapter not found.")
+
+    pdf_path = resolve_chapter_pdf_path(chapter, curr_doc)
+    if pdf_path is None or not pdf_path.exists():
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="No uploaded PDF file is available for this module.",
+        )
+
+    return FileResponse(
+        path=str(pdf_path),
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'inline; filename="{pdf_path.name}"',
+            "Cache-Control": "no-cache",
+        },
     )
 
 

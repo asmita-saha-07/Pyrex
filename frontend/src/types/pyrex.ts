@@ -165,6 +165,8 @@ export interface ModuleStudyMaterial {
   difficulty: string;
   description: string;
   source_filename: string;
+  pdf_available?: boolean;
+  pdf_filename?: string;
   learning_objectives: string[];
   sections: StudySection[];
   key_terms: KeyTermItem[];

@@ -59,6 +59,7 @@ class CurriculumChapterDoc(BaseModel):
     code_examples: list[str] = Field(default_factory=list)
     key_terms: list[str] = Field(default_factory=list)
     extracted_questions: list[dict[str, Any]] = Field(default_factory=list)
+    source_pdf_filename: str = ""
     page_start: int = 1
     page_end: int = 1
 
