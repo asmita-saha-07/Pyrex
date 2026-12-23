@@ -228,7 +228,7 @@ export function RoadmapWorldSection({
                 {/* Outer road bed */}
                 <path
                   d={d}
-                  stroke={isLight ? '#FFFFFF' : '#0B101E'}
+                  stroke={isLight ? '#E6F3FF' : '#0B101E'}
                   strokeWidth="22"
                   strokeLinecap="round"
                   fill="none"
@@ -239,14 +239,14 @@ export function RoadmapWorldSection({
                   stroke={
                     locked
                       ? isLight
-                        ? '#94A3B8'
+                        ? '#6489B0'
                         : '#263640'
                       : segmentDone
                         ? '#58CC02'
                         : segmentActive
                           ? meta.accentColor
                           : isLight
-                            ? '#7DD3FC'
+                            ? '#3898EC'
                             : '#334155'
                   }
                   strokeWidth="10"

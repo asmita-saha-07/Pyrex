@@ -30,6 +30,7 @@ import { hasExploredModuleTheory, markModuleTheoryExplored } from '../utils/theo
 import { formatQuestionTypeLabel } from './LessonModal';
 import { PixelHourglassLoader, RetroCoinAnimation } from './LottieWidgets';
 import { MascotGuideCard } from './MascotStages';
+import { PythonCodeEditor } from './PythonCodeEditor';
 import { StudyMaterialReader } from './StudyMaterialReader';
 
 interface DynamicChapterQuizModalProps {
@@ -518,14 +519,16 @@ export function DynamicChapterQuizModal({
                           {sb?.running ? 'Running...' : 'Run'}
                         </button>
                       </div>
-                      <textarea
+                      <PythonCodeEditor
+                        ariaLabel={`Python code editor for question ${qIdx + 1}`}
                         value={codeAnswers[q.id] ?? ''}
-                        onChange={(e) =>
-                          setCodeAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))
+                        onChange={(next) =>
+                          setCodeAnswers((prev) => ({ ...prev, [q.id]: next }))
                         }
-                        rows={5}
-                        spellCheck={false}
-                        className="font-code w-full resize-y bg-[#0B101E] p-3 text-xs text-emerald-300 focus:outline-none"
+                        onRun={() => void handleRunSnippet(q.id)}
+                        compact
+                        minHeight="140px"
+                        maxHeight="280px"
                       />
                       {sb && (sb.stdout || sb.error) && (
                         <div className="border-t border-[#1E293B] bg-[#090D16] px-3 py-2">

@@ -17,6 +17,7 @@ import { formatQuestionTypeLabel } from '../components/LessonModal';
 import { PixelHourglassLoader, RetroCoinAnimation } from '../components/LottieWidgets';
 import { MascotGuideCard } from '../components/MascotStages';
 import { FloatingCloudPair } from '../components/PixelCloudDecor';
+import { PythonCodeEditor } from '../components/PythonCodeEditor';
 import { useAuth } from '../context/useAuth';
 import { useMascot } from '../context/useMascot';
 import { fetchEventDetail, fetchEvents, runPythonCode, submitEventEntry } from '../services/api';
@@ -562,14 +563,16 @@ export function EventsPage() {
                                   {sb?.running ? 'Running...' : 'Run'}
                                 </button>
                               </div>
-                              <textarea
+                              <PythonCodeEditor
+                                ariaLabel={`Arena Python editor for question ${qIdx + 1}`}
                                 value={typeof answers[q.id] === 'string' ? String(answers[q.id]) : ''}
-                                onChange={(e) =>
-                                  setAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))
+                                onChange={(next) =>
+                                  setAnswers((prev) => ({ ...prev, [q.id]: next }))
                                 }
-                                rows={5}
-                                spellCheck={false}
-                                className="font-code w-full resize-y bg-[#0B101E] p-3 text-xs text-emerald-300 focus:outline-none"
+                                onRun={() => void handleRunArenaCode(q.id)}
+                                compact
+                                minHeight="140px"
+                                maxHeight="280px"
                               />
                               {sb && (sb.stdout || sb.error) && (
                                 <div className="border-t border-[#1E293B] bg-[#090D16] px-3 py-2">

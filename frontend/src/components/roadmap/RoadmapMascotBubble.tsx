@@ -38,7 +38,7 @@ export function RoadmapMascotBubble({
       >
         <p
           className="font-pixel text-[8px] uppercase tracking-wider"
-          style={{ color: isLight ? '#075985' : accentColor }}
+          style={{ color: isLight ? '#083358' : accentColor }}
         >
           {title}
         </p>

@@ -2,6 +2,7 @@ import { Play, RotateCcw, Sparkles, Terminal } from 'lucide-react';
 import { useState } from 'react';
 import { SlitheringLoaderBar } from '../components/LottieWidgets';
 import { MascotSpeechBubble } from '../components/OwlMascot';
+import { PythonCodeEditor } from '../components/PythonCodeEditor';
 import { runPythonCode } from '../services/api';
 
 const PRESETS = [
@@ -108,29 +109,15 @@ export function PracticePage() {
             </div>
           </div>
 
-          <label htmlFor="practice-editor" className="sr-only">
-            Python Sandbox Code Editor
-          </label>
-          <textarea
+          <PythonCodeEditor
             id="practice-editor"
+            ariaLabel="Python Sandbox Code Editor"
             value={code}
-            onChange={(e) => setCode(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Tab') {
-                e.preventDefault();
-                const textarea = e.currentTarget;
-                const start = textarea.selectionStart;
-                const end = textarea.selectionEnd;
-                const next = code.substring(0, start) + '    ' + code.substring(end);
-                setCode(next);
-                requestAnimationFrame(() => {
-                  textarea.selectionStart = textarea.selectionEnd = start + 4;
-                });
-              }
-            }}
-            spellCheck={false}
-            rows={10}
-            className="font-code w-full bg-[#0B101E] p-5 text-sm leading-relaxed text-emerald-300 focus:outline-none"
+            onChange={setCode}
+            onRun={() => void handleRun()}
+            minHeight="270px"
+            maxHeight="480px"
+            placeholder="# Write Python code here — brackets (), [], {}, and quotes auto-close!"
           />
 
           <div className="border-t-2 border-[#1E293B] bg-[#090D16] p-5">

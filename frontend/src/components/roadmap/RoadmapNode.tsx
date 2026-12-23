@@ -90,7 +90,9 @@ export function RoadmapNode({
               : nodeKind === 'boss'
                 ? 'border-[#EF4444]/70 bg-[#2A0E12] text-[#FCA5A5]'
                 : nodeKind === 'milestone'
-                  ? 'border-amber-400/60 bg-amber-500/15 text-amber-300'
+                  ? isLight
+                    ? 'border-[#D97706] bg-[#FEF3C7] text-[#78350F]'
+                    : 'border-amber-400/60 bg-amber-500/15 text-amber-300'
                   : 'border-[#FF9600]/60 bg-[#261708] text-[#FF9600]'
           }`}
         >
@@ -155,7 +157,7 @@ export function RoadmapNode({
             <span
               className={
                 isLight
-                  ? 'inline-block rounded-full border border-[#BAE6FD] bg-white/90 px-2 py-0.5 text-[#075985] shadow-xs'
+                  ? 'inline-block rounded-full border border-[#68A8E4] bg-[#E8F4FF]/95 px-2 py-0.5 text-[#083358] shadow-xs'
                   : undefined
               }
               style={isLight ? undefined : { color: accentColor }}

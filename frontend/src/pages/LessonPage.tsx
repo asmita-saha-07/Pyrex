@@ -64,7 +64,7 @@ export function LessonPage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-[75vh] items-center justify-center bg-[#0B101E] text-slate-300">
+      <div className="bg-pixel-grid flex min-h-[75vh] items-center justify-center bg-[#0B101E] text-slate-300">
         <PixelHourglassLoader size={60} label="Loading Python Quest..." />
       </div>
     );
@@ -72,7 +72,7 @@ export function LessonPage() {
 
   if (unauthorized) {
     return (
-      <div className="flex min-h-[80vh] items-center justify-center bg-[#0B101E] px-4">
+      <div className="bg-pixel-grid flex min-h-[80vh] items-center justify-center bg-[#0B101E] px-4">
         <div className="max-w-md rounded-3xl border-2 border-[#334155] bg-[#131F24] p-8 text-center shadow-2xl">
           <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border-2 border-[#FF9600]/40 bg-[#FF9600]/15 text-[#FF9600]">
             <Lock className="h-6 w-6" />
@@ -103,7 +103,7 @@ export function LessonPage() {
 
   if (forbiddenMessage) {
     return (
-      <div className="flex min-h-[80vh] items-center justify-center bg-[#0B101E] px-4">
+      <div className="bg-pixel-grid flex min-h-[80vh] items-center justify-center bg-[#0B101E] px-4">
         <div className="max-w-md rounded-3xl border-2 border-[#FF9600]/50 bg-[#131F24] p-8 text-center shadow-2xl">
           <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl border-2 border-[#FF9600]/40 bg-[#FF9600]/15 text-[#FF9600]">
             <Lock className="h-6 w-6" />
@@ -132,7 +132,7 @@ export function LessonPage() {
 
   if (!isValidModuleId || error || !moduleData) {
     return (
-      <div className="flex min-h-[75vh] items-center justify-center bg-[#0B101E] px-4">
+      <div className="bg-pixel-grid flex min-h-[75vh] items-center justify-center bg-[#0B101E] px-4">
         <div className="max-w-md rounded-3xl border-2 border-rose-500/40 bg-[#131F24] p-8 text-center">
           <p className="font-silkscreen text-lg text-white">Quest Not Found</p>
           <p className="mt-2 text-sm text-slate-300">
@@ -156,7 +156,7 @@ export function LessonPage() {
 
   if (!lesson) {
     return (
-      <div className="flex min-h-[75vh] items-center justify-center bg-[#0B101E] text-white">
+      <div className="bg-pixel-grid flex min-h-[75vh] items-center justify-center bg-[#0B101E] text-white">
         <Link to="/learn" className="underline">
           Back to Learn
         </Link>

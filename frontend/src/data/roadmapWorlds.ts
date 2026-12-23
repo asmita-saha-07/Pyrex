@@ -31,7 +31,7 @@ export const WORLD_THEMES: Record<number, WorldThemeMeta> = {
     secondaryColor: '#38BDF8',
     glowRgba: 'rgba(28, 176, 246, 0.35)',
     bannerBg: 'from-[#0F2438] via-[#131F24] to-[#0B101E]',
-    lightBannerBg: 'from-[#E0F2FE] via-white to-[#F0F9FF]',
+    lightBannerBg: 'from-[#C8E4FF] via-[#E4F2FF] to-[#D6ECFF]',
     mascotTip:
       'Every grand interpreter begins with print(). Clear all 4 nodes to awaken your first Star Trial!',
     milestoneReward: 'Origin Spark +25 XP',
@@ -44,7 +44,7 @@ export const WORLD_THEMES: Record<number, WorldThemeMeta> = {
     secondaryColor: '#FF9600',
     glowRgba: 'rgba(56, 189, 248, 0.35)',
     bannerBg: 'from-[#10253B] via-[#131F24] to-[#0B101E]',
-    lightBannerBg: 'from-[#E0F2FE] via-white to-[#FFF7ED]',
+    lightBannerBg: 'from-[#C8E4FF] via-[#E4F2FF] to-[#FDEBD2]',
     mascotTip:
       'Watch your variable names and types closely—type() is your compass in the Fundamentals Outpost!',
     milestoneReward: 'Syntax Compass +55 XP',
@@ -57,7 +57,7 @@ export const WORLD_THEMES: Record<number, WorldThemeMeta> = {
     secondaryColor: '#89E219',
     glowRgba: 'rgba(88, 204, 2, 0.35)',
     bannerBg: 'from-[#102B1A] via-[#131F24] to-[#0B101E]',
-    lightBannerBg: 'from-[#DCFCE7] via-white to-[#F0FDF4]',
+    lightBannerBg: 'from-[#C6F4D8] via-[#E4F6EC] to-[#D6F0E4]',
     mascotTip:
       'Remember: Python list indices start at 0, and negative indices count backwards from the end!',
     milestoneReward: 'Canopy Relic +65 XP',
@@ -70,7 +70,7 @@ export const WORLD_THEMES: Record<number, WorldThemeMeta> = {
     secondaryColor: '#CE82FF',
     glowRgba: 'rgba(168, 85, 247, 0.35)',
     bannerBg: 'from-[#231538] via-[#131F24] to-[#0B101E]',
-    lightBannerBg: 'from-[#F3E8FF] via-white to-[#FAF5FF]',
+    lightBannerBg: 'from-[#E2D4FF] via-[#EDE6FF] to-[#DFD4FA]',
     mascotTip:
       'Beware infinite while loops! Always double-check your loop counter and break conditions.',
     milestoneReward: 'Cycle Rune +75 XP',
@@ -83,7 +83,7 @@ export const WORLD_THEMES: Record<number, WorldThemeMeta> = {
     secondaryColor: '#FB7185',
     glowRgba: 'rgba(244, 63, 94, 0.35)',
     bannerBg: 'from-[#331320] via-[#131F24] to-[#0B101E]',
-    lightBannerBg: 'from-[#FFE4E6] via-white to-[#FFF1F2]',
+    lightBannerBg: 'from-[#FDD5DC] via-[#F9E6EB] to-[#F6DCE2]',
     mascotTip:
       'Sets automatically banish duplicates—and remember, {} creates an empty dict, while set() creates an empty set!',
     milestoneReward: 'Uniqueness Seal +85 XP',
@@ -96,7 +96,7 @@ export const WORLD_THEMES: Record<number, WorldThemeMeta> = {
     secondaryColor: '#2DD4BF',
     glowRgba: 'rgba(20, 184, 166, 0.35)',
     bannerBg: 'from-[#0E2929] via-[#131F24] to-[#0B101E]',
-    lightBannerBg: 'from-[#CCFBF1] via-white to-[#F0FDFA]',
+    lightBannerBg: 'from-[#B8F0E8] via-[#DFF5F3] to-[#CCEBE8]',
     mascotTip:
       'A single-element tuple needs a trailing comma like (42,)—without it, Python sees just parentheses!',
     milestoneReward: 'Vault Key +95 XP',
@@ -109,7 +109,7 @@ export const WORLD_THEMES: Record<number, WorldThemeMeta> = {
     secondaryColor: '#7DD3FC',
     glowRgba: 'rgba(14, 165, 233, 0.35)',
     bannerBg: 'from-[#0E2439] via-[#131F24] to-[#0B101E]',
-    lightBannerBg: 'from-[#E0F2FE] via-white to-[#F0F9FF]',
+    lightBannerBg: 'from-[#C8E4FF] via-[#E4F2FF] to-[#D6ECFF]',
     mascotTip:
       'Strings are immutable too—methods like .strip(), .split(), and f-strings forge brand new strings!',
     milestoneReward: 'Glyph Crest +100 XP',
@@ -122,7 +122,7 @@ export const WORLD_THEMES: Record<number, WorldThemeMeta> = {
     secondaryColor: '#FACC15',
     glowRgba: 'rgba(255, 150, 0, 0.35)',
     bannerBg: 'from-[#30200D] via-[#131F24] to-[#0B101E]',
-    lightBannerBg: 'from-[#FEF3C7] via-white to-[#FFFBEB]',
+    lightBannerBg: 'from-[#FCE2A8] via-[#FBF0D9] to-[#F7E6C4]',
     mascotTip:
       'Use .get(key, default) when exploring unknown keys so a KeyError trap never ambushes your hero!',
     milestoneReward: 'Keymaster Emblem +110 XP',
@@ -135,7 +135,7 @@ export const WORLD_THEMES: Record<number, WorldThemeMeta> = {
     secondaryColor: '#EF4444',
     glowRgba: 'rgba(245, 158, 11, 0.4)',
     bannerBg: 'from-[#381414] via-[#241811] to-[#0B101E]',
-    lightBannerBg: 'from-[#FEF3C7] via-white to-[#FEE2E2]',
+    lightBannerBg: 'from-[#FCE2A8] via-[#FBEAE2] to-[#FAD0D0]',
     mascotTip:
       'Final Boss ahead! Master def, parameters, return values, and scope to defeat the Syntax Dragon!',
     milestoneReward: 'Grand Interpreter Crown',
@@ -156,7 +156,7 @@ export function getWorldMeta(mod: ModuleItem): WorldThemeMeta {
     secondaryColor: '#FF9600',
     glowRgba: 'rgba(28, 176, 246, 0.3)',
     bannerBg: 'from-[#132233] via-[#131F24] to-[#0B101E]',
-    lightBannerBg: 'from-[#E0F2FE] via-white to-[#F0F9FF]',
+    lightBannerBg: 'from-[#C8E4FF] via-[#E4F2FF] to-[#D6ECFF]',
     mascotTip: mod.subtitle || 'Keep coding forward—every lesson powers up your Python skills!',
     milestoneReward: mod.badge_title || `World ${mod.order_index} Star`,
     isFinalBossWorld: false,

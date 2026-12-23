@@ -24,24 +24,26 @@ const PARALLAX_CLOUDS: Array<{
   lightOpacity: string;
   darkOpacity: string;
 }> = [
-  // High wispy layer (slow, soft depth)
-  { top: '6%', width: 148, variant: 'wispy', duration: '92s', delay: '-18s', lightOpacity: 'opacity-75', darkOpacity: 'opacity-55' },
-  { top: '16%', width: 126, variant: 'wispy', duration: '104s', delay: '-64s', lightOpacity: 'opacity-65', darkOpacity: 'opacity-45' },
-  // Mid billowing layer
-  { top: '11%', width: 196, variant: 'fluffy', duration: '66s', delay: '-10s', lightOpacity: 'opacity-95', darkOpacity: 'opacity-80' },
-  { top: '27%', width: 152, variant: 'cumulus', duration: '76s', delay: '-42s', lightOpacity: 'opacity-90', darkOpacity: 'opacity-70' },
-  { top: '42%', width: 224, variant: 'fluffy', duration: '62s', delay: '-24s', lightOpacity: 'opacity-90', darkOpacity: 'opacity-75' },
-  { top: '56%', width: 142, variant: 'wispy', duration: '84s', delay: '-56s', lightOpacity: 'opacity-80', darkOpacity: 'opacity-60' },
-  // Lower foreground layer
-  { top: '68%', width: 184, variant: 'cumulus', duration: '70s', delay: '-48s', lightOpacity: 'opacity-85', darkOpacity: 'opacity-65' },
-  { top: '81%', width: 168, variant: 'fluffy', duration: '60s', delay: '-8s', lightOpacity: 'opacity-90', darkOpacity: 'opacity-70' },
+  // High altitude Minecraft cloud slabs (slow, serene depth)
+  { top: '5%', width: 176, variant: 'wispy', duration: '96s', delay: '-16s', lightOpacity: 'opacity-85', darkOpacity: 'opacity-50' },
+  { top: '13%', width: 220, variant: 'fluffy', duration: '74s', delay: '-52s', lightOpacity: 'opacity-95', darkOpacity: 'opacity-75' },
+  { top: '21%', width: 158, variant: 'cumulus', duration: '88s', delay: '-8s', lightOpacity: 'opacity-90', darkOpacity: 'opacity-60' },
+  // Mid sky Minecraft cloud formations
+  { top: '31%', width: 244, variant: 'fluffy', duration: '66s', delay: '-34s', lightOpacity: 'opacity-95', darkOpacity: 'opacity-75' },
+  { top: '42%', width: 184, variant: 'wispy', duration: '84s', delay: '-68s', lightOpacity: 'opacity-85', darkOpacity: 'opacity-55' },
+  { top: '52%', width: 204, variant: 'cumulus', duration: '72s', delay: '-22s', lightOpacity: 'opacity-90', darkOpacity: 'opacity-65' },
+  // Lower drifting voxel cloud deck
+  { top: '63%', width: 236, variant: 'fluffy', duration: '62s', delay: '-46s', lightOpacity: 'opacity-90', darkOpacity: 'opacity-70' },
+  { top: '74%', width: 172, variant: 'wispy', duration: '90s', delay: '-12s', lightOpacity: 'opacity-85', darkOpacity: 'opacity-55' },
+  { top: '83%', width: 196, variant: 'cumulus', duration: '68s', delay: '-58s', lightOpacity: 'opacity-90', darkOpacity: 'opacity-65' },
 ];
 
 /**
  * Global animated pixel backdrop shared across all pages in both modes:
- * - Light mode: luminous sky-blue gradient, radiant pixel sun with beams, 3-depth drifting white pixel clouds,
- *   sparkle motes, and a soft horizon cloud bank along the bottom.
- * - Dark mode: #000018 midnight space, glowing cratered pixel moon, drifting indigo clouds, twinkling stars.
+ * - Light mode: calm, rich Minecraft-inspired daytime sky blue (never glaring white),
+ *   iconic square Minecraft sun, 9 multi-depth drifting 3D voxel clouds, subtle sky grid,
+ *   and a blocky Minecraft horizon cloud bank along the bottom.
+ * - Dark mode: #000018 midnight space, glowing cratered pixel moon, drifting indigo voxel clouds, twinkling stars.
  */
 export function AnimatedPixelBackdrop() {
   const { isLight } = useTheme();
@@ -53,50 +55,38 @@ export function AnimatedPixelBackdrop() {
       className="pointer-events-none fixed inset-0 z-0 overflow-hidden transition-colors duration-300"
       style={{
         background: isLight
-          ? 'linear-gradient(180deg, #7CC9FF 0%, #B4E2FF 38%, #DBF1FF 74%, #EFF9FF 100%)'
+          ? 'linear-gradient(180deg, #4B9BFF 0%, #6BB4FF 34%, #8AC8FF 68%, #A9DAFF 100%)'
           : 'linear-gradient(180deg, #000018 0%, #040826 60%, #081034 100%)',
       }}
     >
-      {/* Subtle pixel grid overlay */}
+      {/* Subtle voxel sky grid overlay */}
       <div
         className="absolute inset-0"
         style={{
           backgroundImage: isLight
-            ? 'linear-gradient(to right, rgba(14, 165, 233, 0.055) 1px, transparent 1px), linear-gradient(to bottom, rgba(14, 165, 233, 0.055) 1px, transparent 1px)'
+            ? 'linear-gradient(to right, rgba(255, 255, 255, 0.085) 1px, transparent 1px), linear-gradient(to bottom, rgba(255, 255, 255, 0.085) 1px, transparent 1px)'
             : 'linear-gradient(to right, rgba(56, 189, 248, 0.05) 1px, transparent 1px), linear-gradient(to bottom, rgba(56, 189, 248, 0.05) 1px, transparent 1px)',
-          backgroundSize: '24px 24px',
+          backgroundSize: '28px 28px',
         }}
       />
 
-      {/* Pixel Sun (Light) or Pixel Moon (Dark) in top-right */}
+      {/* Iconic Square Minecraft Sun (Light) or Cratered Pixel Moon (Dark) in top-right */}
       <div className="absolute right-6 top-16 sm:right-14 sm:top-20">
         {isLight ? (
           <div className="relative flex items-center justify-center">
-            <div className="absolute h-40 w-40 rounded-full bg-[#FEF08A]/55 blur-2xl" />
+            <div className="absolute h-36 w-36 bg-[#FEF08A]/40 blur-2xl" />
             <svg
-              width="82"
-              height="82"
-              viewBox="0 0 82 82"
+              width="78"
+              height="78"
+              viewBox="0 0 78 78"
               className="pixel-celestial-bob relative"
               fill="none"
             >
-              {/* Stepped pixel sun rays */}
-              <rect x="38" y="0" width="6" height="8" fill="#FEF08A" />
-              <rect x="38" y="74" width="6" height="8" fill="#FDE047" />
-              <rect x="0" y="38" width="8" height="6" fill="#FEF08A" />
-              <rect x="74" y="38" width="8" height="6" fill="#FDE047" />
-              <rect x="11" y="11" width="6" height="6" fill="#FEF08A" />
-              <rect x="65" y="11" width="6" height="6" fill="#FEF08A" />
-              <rect x="11" y="65" width="6" height="6" fill="#FACC15" />
-              <rect x="65" y="65" width="6" height="6" fill="#FACC15" />
-              {/* Pixel sun core */}
-              <rect x="21" y="13" width="40" height="8" fill="#FEF08A" />
-              <rect x="13" y="21" width="56" height="8" fill="#FEF08A" />
-              <rect x="9" y="29" width="64" height="24" fill="#FDE047" />
-              <rect x="13" y="53" width="56" height="8" fill="#FACC15" />
-              <rect x="21" y="61" width="40" height="8" fill="#FACC15" />
-              {/* Crisp pixel specular highlight */}
-              <rect x="23" y="23" width="12" height="6" fill="#FFFFFF" opacity="0.65" />
+              {/* Classic Minecraft nested square sun */}
+              <rect x="0" y="0" width="78" height="78" fill="#FDE047" opacity="0.32" />
+              <rect x="8" y="8" width="62" height="62" fill="#FEF08A" opacity="0.72" />
+              <rect x="16" y="16" width="46" height="46" fill="#FEF9C3" />
+              <rect x="22" y="22" width="34" height="34" fill="#FFFFFF" />
             </svg>
           </div>
         ) : (
@@ -121,7 +111,7 @@ export function AnimatedPixelBackdrop() {
         )}
       </div>
 
-      {/* Twinkling Pixel Stars / Sky Sparkles */}
+      {/* Twinkling Pixel Stars (Dark) / Soft Sky Motes (Light) */}
       {SPARKLES.map((s, idx) => (
         <span
           key={idx}
@@ -131,14 +121,18 @@ export function AnimatedPixelBackdrop() {
             top: s.top,
             width: `${s.size}px`,
             height: `${s.size}px`,
-            backgroundColor: isLight ? '#FFFFFF' : idx % 3 === 0 ? '#38BDF8' : '#FDE68A',
+            backgroundColor: isLight
+              ? 'rgba(255, 255, 255, 0.55)'
+              : idx % 3 === 0
+                ? '#38BDF8'
+                : '#FDE68A',
             animationDelay: s.delay,
             animationDuration: s.duration,
           }}
         />
       ))}
 
-      {/* Multi-Depth Parallax Drifting Pixel Clouds */}
+      {/* Multi-Depth Parallax Drifting Minecraft Voxel Clouds */}
       {PARALLAX_CLOUDS.map((cloud, idx) => (
         <div
           key={idx}
@@ -159,10 +153,10 @@ export function AnimatedPixelBackdrop() {
         </div>
       ))}
 
-      {/* Dreamy Bottom Cloud Bank Horizon in Light Mode */}
+      {/* Blocky Minecraft Bottom Cloud Shelf Horizon in Light Mode */}
       {isLight && (
         <div className="absolute inset-x-0 bottom-0 opacity-75">
-          <CloudHorizonBank className="h-16 sm:h-20" />
+          <CloudHorizonBank className="h-14 sm:h-20" />
         </div>
       )}
     </div>

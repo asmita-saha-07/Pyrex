@@ -11,6 +11,14 @@
     "test:divs": "node scripts/audit-divs.mjs"
   },
   "dependencies": {
+    "@codemirror/autocomplete": "^6.20.4",
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-python": "^6.2.1",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/search": "^6.7.3",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.4",
+    "@lezer/highlight": "^1.2.5",
     "@rive-app/react-canvas": "^4.44.0",
     "framer-motion": "^15.0.2",
     "lottie-react": "^3.1.2",

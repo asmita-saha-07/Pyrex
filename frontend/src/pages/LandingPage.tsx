@@ -23,6 +23,7 @@ import { SpiritualMascot } from '../components/MascotStages';
 import { OwlMascot } from '../components/OwlMascot';
 import { ChapterPixelArt, PixelHeroLandscape, PixelTownBanner } from '../components/PixelArt';
 import { CloudHorizonBank } from '../components/PixelCloudDecor';
+import { PythonCodeEditor } from '../components/PythonCodeEditor';
 import { RiveMascot } from '../components/RiveMascot';
 import { SnakeHeroGame } from '../components/SnakeHeroGame';
 import { useAuth } from '../context/useAuth';
@@ -40,11 +41,11 @@ const OWL_QUOTES = [
 ];
 
 const HERO_CLASSES_PREVIEW = [
-  { id: 'mage', name: 'Mage', role: 'Arcane Codemancer', color: '#C084FC', lightColor: '#6D28D9' },
-  { id: 'swordmaster', name: 'Swordmaster', role: 'Blade of Logic', color: '#F87171', lightColor: '#B91C1C' },
-  { id: 'beast_tamer', name: 'Beast Tamer', role: 'Python Whisperer', color: '#4ADE80', lightColor: '#15803D' },
-  { id: 'healer', name: 'Healer', role: 'Debugger Sage', color: '#22D3EE', lightColor: '#0E7490' },
-  { id: 'wanderer', name: 'Wanderer', role: 'Char for All', color: '#FF9600', lightColor: '#9A3412' },
+  { id: 'mage', name: 'Mage', role: 'Arcane Codemancer', color: '#C084FC', lightColor: '#5B21B6' },
+  { id: 'swordmaster', name: 'Swordmaster', role: 'Blade of Logic', color: '#F87171', lightColor: '#991B1B' },
+  { id: 'beast_tamer', name: 'Beast Tamer', role: 'Python Whisperer', color: '#4ADE80', lightColor: '#14532D' },
+  { id: 'healer', name: 'Healer', role: 'Debugger Sage', color: '#22D3EE', lightColor: '#0C4A6E' },
+  { id: 'wanderer', name: 'Wanderer', role: 'Char for All', color: '#FF9600', lightColor: '#7C2D12' },
 ];
 
 const CHAPTER_PREVIEWS = [
@@ -372,29 +373,15 @@ export function LandingPage() {
                   {isRunningDemo ? 'Running...' : 'Run Code'}
                 </button>
               </div>
-              <label htmlFor="hero-demo-editor" className="sr-only">
-                Interactive Python demo editor
-              </label>
-              <textarea
+              <PythonCodeEditor
                 id="hero-demo-editor"
+                ariaLabel="Interactive Python demo editor"
                 value={demoCode}
-                onChange={(e) => setDemoCode(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Tab') {
-                    e.preventDefault();
-                    const textarea = e.currentTarget;
-                    const start = textarea.selectionStart;
-                    const end = textarea.selectionEnd;
-                    const next = demoCode.substring(0, start) + '    ' + demoCode.substring(end);
-                    setDemoCode(next);
-                    requestAnimationFrame(() => {
-                      textarea.selectionStart = textarea.selectionEnd = start + 4;
-                    });
-                  }
-                }}
-                spellCheck={false}
-                rows={5}
-                className="font-code w-full resize-none bg-[#0B101E] p-5 text-sm leading-relaxed text-emerald-300 focus:outline-none"
+                onChange={setDemoCode}
+                onRun={() => void handleRunDemo()}
+                compact
+                minHeight="135px"
+                maxHeight="240px"
               />
               <div className="border-t-2 border-[#1E293B] bg-[#090D16] px-5 py-3.5">
                 <div className="mb-1 flex items-center justify-between text-xs font-extrabold uppercase tracking-wider text-slate-400">

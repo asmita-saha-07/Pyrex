@@ -78,10 +78,10 @@ async function runDomDivAudit(page, routeLabel, themeMode) {
       }
 
       function effectiveBg(el) {
-        // Base canvas sky color in light mode vs midnight in dark mode
+        // Base canvas Minecraft sky-blue color in light mode vs midnight in dark mode
         const base =
           mode === 'light'
-            ? { r: 196, g: 232, b: 255, a: 1 }
+            ? { r: 112, g: 184, b: 255, a: 1 }
             : { r: 0, g: 0, b: 24, a: 1 };
         const stack = [];
         let cur = el;
@@ -227,13 +227,16 @@ async function runDomDivAudit(page, routeLabel, themeMode) {
         }
       }
 
-      // 3. Check Cloud Backdrop Aesthetics
+      // 3. Check Cloud Backdrop Aesthetics & Transparent Page Wrapper
       const backdrop = document.querySelector('[data-testid="animated-pixel-backdrop"]');
       const clouds = Array.from(document.querySelectorAll('[data-cloud-layer="backdrop"]'));
       const backdropNonInteractive =
         backdrop !== null &&
         getComputedStyle(backdrop).pointerEvents === 'none' &&
         backdrop.getAttribute('aria-hidden') === 'true';
+      const gridWrapper = document.querySelector('.bg-pixel-grid');
+      const skyVisibleThroughGrid =
+        gridWrapper === null || parseRgba(getComputedStyle(gridWrapper).backgroundColor).a < 0.05;
 
       return {
         route: label,
@@ -247,6 +250,7 @@ async function runDomDivAudit(page, routeLabel, themeMode) {
         contrastIssues: contrastIssues.slice(0, 20),
         cloudCount: clouds.length,
         backdropNonInteractive,
+        skyVisibleThroughGrid,
       };
     },
     { routeLabel, themeMode }
@@ -328,6 +332,49 @@ async function main() {
       }
     }
 
+    // Interactive CodeMirror 6 IDE feature checks on /practice
+    await page.goto(`${BASE_URL}/practice`, { waitUntil: 'networkidle', timeout: 25000 });
+    await page.waitForTimeout(500);
+    await page.getByRole('button', { name: /Clear/i }).click();
+    const cmContent = page.locator('[data-testid="pyrex-code-editor"] .cm-content').first();
+    await cmContent.click();
+
+    // Test 1: Auto-closing parentheses & quotes
+    await page.keyboard.type('print("Pyrex');
+    const afterParenQuote = await cmContent.innerText();
+    const autoCloseParenQuoteOk = afterParenQuote.includes('print("Pyrex")');
+
+    // Test 2: Auto-closing brackets & braces
+    await page.getByRole('button', { name: /Clear/i }).click();
+    await cmContent.click();
+    await page.keyboard.type('a = [1, {"k": 2');
+    const afterBrackets = await cmContent.innerText();
+    const autoCloseBracketsOk = afterBrackets.includes('a = [1, {"k": 2}]');
+
+    // Test 3: Smart Python 4-space auto-indent after colon
+    await page.getByRole('button', { name: /Clear/i }).click();
+    await cmContent.click();
+    await page.keyboard.type('def hero():');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('return 1');
+    const afterIndent = await cmContent.innerText();
+    const autoIndentOk = afterIndent.includes('def hero():') && afterIndent.includes('    return 1');
+
+    // Test 4: Run preset code in live backend sandbox
+    await page.getByRole('button', { name: /Owl Greeting/i }).click();
+    await page.getByRole('button', { name: /Run Python/i }).click();
+    await page.waitForTimeout(1200);
+    const bodyTextAfterRun = await page.locator('pre').first().innerText().catch(() => '');
+    const liveRunOk = bodyTextAfterRun.includes('Pyrex Quest Level 1!');
+
+    const editorChecks = {
+      autoCloseParenQuoteOk,
+      autoCloseBracketsOk,
+      autoIndentOk,
+      liveRunOk,
+      samples: { afterParenQuote, afterBrackets, afterIndent },
+    };
+
     // Mobile responsive div overflow audit (390x844) in Light Mode
     const mobileCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const mobilePage = await mobileCtx.newPage();
@@ -367,25 +414,33 @@ async function main() {
       }
     }
     await darkCtx.close();
+
+    console.log(JSON.stringify({ consoleErrors, editorChecks, reports: allReports }, null, 2));
+
+    const editorFailed =
+      !editorChecks.autoCloseParenQuoteOk ||
+      !editorChecks.autoCloseBracketsOk ||
+      !editorChecks.autoIndentOk ||
+      !editorChecks.liveRunOk;
+
+    const totalFailures =
+      (editorFailed ? 1 : 0) +
+      allReports.reduce(
+        (sum, r) =>
+          sum +
+          (r.docOverflowPx > 2 ? 1 : 0) +
+          r.overflowingDivs.length +
+          r.strayDarkDivs.length +
+          r.contrastIssueCount +
+          (r.cloudCount < 6 || !r.backdropNonInteractive || !r.skyVisibleThroughGrid ? 1 : 0),
+        0
+      );
+
+    if (totalFailures > 0 || consoleErrors.length > 0) {
+      process.exitCode = 1;
+    }
   } finally {
     await browser.close();
-  }
-
-  console.log(JSON.stringify({ consoleErrors, reports: allReports }, null, 2));
-
-  const totalFailures = allReports.reduce(
-    (sum, r) =>
-      sum +
-      (r.docOverflowPx > 2 ? 1 : 0) +
-      r.overflowingDivs.length +
-      r.strayDarkDivs.length +
-      r.contrastIssueCount +
-      (r.cloudCount < 6 || !r.backdropNonInteractive ? 1 : 0),
-    0
-  );
-
-  if (totalFailures > 0 || consoleErrors.length > 0) {
-    process.exitCode = 1;
   }
 }
 

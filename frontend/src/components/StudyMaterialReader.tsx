@@ -16,6 +16,7 @@ import { runPythonCode } from '../services/api';
 import type { ModuleStudyMaterial } from '../types/pyrex';
 import { getModulePdfProgress, markModuleTheoryExplored } from '../utils/theoryProgress';
 import { ModulePdfPreview } from './ModulePdfPreview';
+import { PythonCodeEditor } from './PythonCodeEditor';
 
 interface StudyMaterialReaderProps {
   material: ModuleStudyMaterial;
@@ -382,7 +383,6 @@ export function StudyMaterialReader({
                     const key = `${slideIdx}-${exIdx}`;
                     const currentVal = editableCode[key] ?? snippet;
                     const state = runState[key];
-                    const lineCount = Math.min(10, Math.max(2, currentVal.split('\n').length + 1));
                     const isEdited =
                       editableCode[key] !== undefined && editableCode[key] !== snippet;
 
@@ -424,15 +424,16 @@ export function StudyMaterialReader({
                             </button>
                           </div>
                         </div>
-                        <textarea
-                          aria-label={`Interactive Python example ${exIdx + 1}`}
+                        <PythonCodeEditor
+                          ariaLabel={`Interactive Python example ${exIdx + 1}`}
                           value={currentVal}
-                          onChange={(e) =>
-                            setEditableCode((prev) => ({ ...prev, [key]: e.target.value }))
+                          onChange={(next) =>
+                            setEditableCode((prev) => ({ ...prev, [key]: next }))
                           }
-                          rows={lineCount}
-                          spellCheck={false}
-                          className="font-code w-full resize-y bg-[#090D16] p-3.5 text-sm leading-relaxed text-emerald-300 focus:outline-none"
+                          onRun={() => void handleRunExample(key, snippet)}
+                          compact
+                          minHeight="110px"
+                          maxHeight="260px"
                         />
                         {state && (state.stdout || state.error) && (
                           <div className="border-t border-[#1E293B] bg-[#060910] px-3.5 py-2.5">

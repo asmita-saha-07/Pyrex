@@ -33,6 +33,7 @@ import type {
 } from '../types/pyrex';
 import { PixelHourglassLoader, RetroCoinAnimation, SlitheringLoaderBar } from './LottieWidgets';
 import { MascotSpeechBubble, OwlMascot } from './OwlMascot';
+import { PythonCodeEditor } from './PythonCodeEditor';
 import { StudyMaterialReader } from './StudyMaterialReader';
 import { hasExploredModuleTheory, markModuleTheoryExplored } from '../utils/theoryProgress';
 
@@ -774,33 +775,18 @@ export function LessonWorkspace({
                     </div>
                   </div>
 
-                  {/* Code Textarea */}
-                  <label htmlFor="pyrex-lesson-editor" className="sr-only">
-                    Python Code Editor
-                  </label>
-                  <textarea
+                  {/* Modern Python Code Editor */}
+                  <PythonCodeEditor
                     id="pyrex-lesson-editor"
+                    ariaLabel="Python Code Editor"
                     value={code}
-                    onChange={(e) => {
-                      setCode(e.target.value);
+                    onChange={(next) => {
+                      setCode(next);
                       if (submitResult) setSubmitResult(null);
                     }}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Tab') {
-                        e.preventDefault();
-                        const textarea = e.currentTarget;
-                        const start = textarea.selectionStart;
-                        const end = textarea.selectionEnd;
-                        const next = code.substring(0, start) + '    ' + code.substring(end);
-                        setCode(next);
-                        requestAnimationFrame(() => {
-                          textarea.selectionStart = textarea.selectionEnd = start + 4;
-                        });
-                      }
-                    }}
-                    spellCheck={false}
-                    rows={8}
-                    className="font-code w-full resize-y bg-[#0B101E] p-4 text-sm leading-relaxed text-emerald-300 focus:outline-none"
+                    onRun={() => void handleRunCode()}
+                    minHeight="210px"
+                    maxHeight="380px"
                     placeholder="# Write or fix your Python code here..."
                   />
 

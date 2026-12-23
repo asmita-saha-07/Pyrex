@@ -76,7 +76,7 @@ export function CharacterSelectPage() {
 
   if (isLoading || loadingChars) {
     return (
-      <div className="flex min-h-[80vh] items-center justify-center bg-[#0B101E]">
+      <div className="bg-pixel-grid flex min-h-[80vh] items-center justify-center bg-[#0B101E]">
         <PixelHourglassLoader size={56} label="Summoning Hero Classes..." />
       </div>
     );

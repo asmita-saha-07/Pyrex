@@ -299,7 +299,7 @@ export function ModulePdfPreview({
       {/* Sticky Top PDF Toolbar + Live Scroll-Tracked Progress Bar */}
       <div
         className={`border-b-2 px-4 py-3.5 sm:px-5 ${
-          isLight ? 'border-[#BAE6FD] bg-[#F8FCFF]' : 'border-[#263640] bg-[#0F172A]'
+          isLight ? 'border-[#68A8E4] bg-[#D6EAFF]' : 'border-[#263640] bg-[#0F172A]'
         }`}
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -422,7 +422,7 @@ export function ModulePdfPreview({
       {loading ? (
         <div
           className={`flex min-h-[380px] items-center justify-center ${
-            isLight ? 'bg-[#E2EEFA]' : 'bg-[#090D16]'
+            isLight ? 'bg-[#B9DCFA]' : 'bg-[#090D16]'
           }`}
         >
           <PixelHourglassLoader size={52} label="Loading Original Module PDF..." />
@@ -430,7 +430,7 @@ export function ModulePdfPreview({
       ) : error ? (
         <div
           className={`flex min-h-[260px] flex-col items-center justify-center p-8 text-center ${
-            isLight ? 'bg-[#E2EEFA]' : 'bg-[#090D16]'
+            isLight ? 'bg-[#B9DCFA]' : 'bg-[#090D16]'
           }`}
         >
           <p className="font-silkscreen text-base font-bold text-rose-300">
@@ -443,7 +443,7 @@ export function ModulePdfPreview({
           ref={scrollRef}
           onScroll={handleScroll}
           className={`max-h-[66vh] space-y-5 overflow-y-auto px-3 py-5 sm:px-6 ${
-            isLight ? 'bg-[#E2EEFA]' : 'bg-[#090D16]'
+            isLight ? 'bg-[#B9DCFA]' : 'bg-[#090D16]'
           }`}
         >
           {pageSizes.map((natural, idx) => {
