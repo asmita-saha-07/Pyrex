@@ -1,10 +1,22 @@
 @import "tailwindcss";
 
+@font-face {
+  font-family: "Game Paused";
+  src:
+    local("Game Paused"),
+    local("GamePaused-Regular"),
+    url("/fonts/GamePaused-Regular.ttf") format("truetype"),
+    url("/fonts/GamePaused-Regular.otf") format("opentype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
 :root {
   color-scheme: light dark;
-  --font-pixel: "Press Start 2P", "Silkscreen", monospace;
-  --font-display: "Silkscreen", "Press Start 2P", monospace;
-  --font-vt: "VT323", monospace;
+  --font-pixel: "Pixelify Sans", "Silkscreen", sans-serif;
+  --font-display: "Pixelify Sans", "Silkscreen", sans-serif;
+  --font-vt: "Pixelify Sans", "Silkscreen", sans-serif;
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
@@ -255,8 +267,111 @@ html[data-theme="light"] .text-purple-200 {
 html[data-theme="light"] .bg-\[\#1CB0F6\],
 html[data-theme="light"] .bg-\[\#58CC02\],
 html[data-theme="light"] .bg-\[\#FF9600\],
-html[data-theme="light"] .bg-\[\#FACC15\] {
+html[data-theme="light"] .bg-\[\#FACC15\],
+html[data-theme="light"] .bg-\[\#84A98C\] {
   color: #0b101e !important;
+}
+
+/* Brighter warm yellow-green theme for buttons & yellow/orange accent classes */
+button.bg-\[\#FF9600\],
+a.bg-\[\#FF9600\],
+button.bg-\[\#FACC15\],
+a.bg-\[\#FACC15\] {
+  background-color: #a3e635 !important;
+  border-color: #65a30d !important;
+  color: #0b101e !important;
+}
+
+button.bg-\[\#FF9600\]:hover,
+a.bg-\[\#FF9600\]:hover,
+button.bg-\[\#FACC15\]:hover,
+a.bg-\[\#FACC15\]:hover {
+  background-color: #bef264 !important;
+}
+
+/* Convert remaining yellow/orange #FF9600 accents (text, borders, badges, fills) to bright yellow-green */
+.text-\[\#FF9600\] {
+  color: #a3e635 !important;
+}
+
+html[data-theme="light"] .text-\[\#FF9600\] {
+  color: #3f6212 !important;
+}
+
+.fill-\[\#FF9600\] {
+  fill: #a3e635 !important;
+}
+
+.border-\[\#FF9600\],
+.border-\[\#FF9600\]\/40,
+.border-\[\#FF9600\]\/45,
+.border-\[\#FF9600\]\/60,
+.border-\[\#CC7700\] {
+  border-color: rgba(163, 230, 53, 0.65) !important;
+}
+
+.bg-\[\#FF9600\]\/15,
+.bg-\[\#FF9600\]\/20 {
+  background-color: rgba(163, 230, 53, 0.18) !important;
+}
+
+.hover\:border-\[\#FF9600\]:hover {
+  border-color: #a3e635 !important;
+}
+
+/* Stop-motion / stop-clock ticking hero letters */
+@keyframes pastelTickA {
+  0%   { transform: translate(0px, 0px) rotate(-2deg); }
+  25%  { transform: translate(-2px, -3px) rotate(3deg); }
+  50%  { transform: translate(2px, -1px) rotate(-4deg); }
+  75%  { transform: translate(-1px, 3px) rotate(2deg); }
+  100% { transform: translate(0px, 0px) rotate(-2deg); }
+}
+
+@keyframes pastelTickB {
+  0%   { transform: translate(1px, 1px) rotate(3deg); }
+  25%  { transform: translate(-2px, 2px) rotate(-3deg); }
+  50%  { transform: translate(2px, -3px) rotate(4deg); }
+  75%  { transform: translate(0px, 2px) rotate(-2deg); }
+  100% { transform: translate(1px, 1px) rotate(3deg); }
+}
+
+@keyframes pastelTickC {
+  0%   { transform: translate(-1px, -2px) rotate(-4deg); }
+  25%  { transform: translate(2px, 2px) rotate(2deg); }
+  50%  { transform: translate(-2px, 1px) rotate(4deg); }
+  75%  { transform: translate(1px, -3px) rotate(-2deg); }
+  100% { transform: translate(-1px, -2px) rotate(-4deg); }
+}
+
+@keyframes pastelTickD {
+  0%   { transform: translate(2px, -1px) rotate(2deg); }
+  25%  { transform: translate(-1px, -3px) rotate(-4deg); }
+  50%  { transform: translate(1px, 3px) rotate(3deg); }
+  75%  { transform: translate(-2px, 0px) rotate(-2deg); }
+  100% { transform: translate(2px, -1px) rotate(2deg); }
+}
+
+.pastel-letter {
+  display: inline-block;
+  color: var(--letter-dark);
+  text-shadow: 0 3px 0 rgba(11, 16, 30, 0.35);
+}
+
+.pastel-drift-0 { animation: pastelTickA 4.2s ease-in-out infinite; }
+.pastel-drift-1 { animation: pastelTickB 4.6s ease-in-out infinite; }
+.pastel-drift-2 { animation: pastelTickC 3.9s ease-in-out infinite; }
+.pastel-drift-3 { animation: pastelTickD 4.8s ease-in-out infinite; }
+
+html[data-theme="light"] .pastel-letter {
+  color: var(--letter-light);
+  text-shadow: 0 2px 0 rgba(255, 255, 255, 0.85);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pastel-letter {
+    animation: none !important;
+  }
 }
 
 html[data-theme="light"] .bg-\[\#1CB0F6\] .text-white,
