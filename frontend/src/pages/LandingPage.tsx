@@ -158,8 +158,40 @@ export function LandingPage() {
                 Trial Begins Now!! • Python RPG
               </div>
 
-              <h1 className="hero-title-shadow font-pixel text-2xl leading-relaxed text-white drop-shadow-[0_4px_0_#070B19] sm:text-4xl lg:leading-snug">
-                Start Your <span className="text-[#FF9600]">Python</span> Adventure
+              <h1 className="hero-title-shadow font-pixel text-3xl leading-relaxed sm:text-5xl lg:leading-snug">
+                {['Start', 'Your', 'Python', 'Adventure'].map((word, wIdx) => {
+                  const palette = [
+                    { dark: '#FFB5C8', light: '#BE185D' }, // pink
+                    { dark: '#FFD6A5', light: '#B45309' }, // peach / amber
+                    { dark: '#FDFFB6', light: '#854D0E' }, // yellow / gold
+                    { dark: '#CAFFBF', light: '#15803D' }, // mint / green
+                    { dark: '#A0C4FF', light: '#1D4ED8' }, // sky / blue
+                    { dark: '#BDB2FF', light: '#6D28D9' }, // lavender / purple
+                  ];
+                  return (
+                    <span key={word} className="mr-3 inline-block whitespace-nowrap last:mr-0">
+                      {Array.from(word).map((char, cIdx) => {
+                        const idx = wIdx * 7 + cIdx;
+                        const shade = palette[idx % palette.length];
+                        return (
+                          <span
+                            key={`${word}-${cIdx}`}
+                            className={`pastel-letter pastel-drift-${idx % 4}`}
+                            style={
+                              {
+                                '--letter-dark': shade.dark,
+                                '--letter-light': shade.light,
+                                animationDelay: `${((idx * 0.37) % 1.8).toFixed(2)}s`,
+                              } as React.CSSProperties
+                            }
+                          >
+                            {char}
+                          </span>
+                        );
+                      })}
+                    </span>
+                  );
+                })}
               </h1>
 
               <p className="mx-auto mt-4 max-w-xl text-base font-semibold text-slate-200 sm:text-lg lg:mx-0">
