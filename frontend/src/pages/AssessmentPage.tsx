@@ -21,7 +21,12 @@ import { FloatingCloudPair } from '../components/PixelCloudDecor';
 import { StudyMaterialReader } from '../components/StudyMaterialReader';
 import { useAuth } from '../context/useAuth';
 import { useMascot } from '../context/useMascot';
-import { fetchModuleStudyMaterial, startAssessment, submitAssessment } from '../services/api';
+import {
+  fetchCurriculum,
+  fetchModuleStudyMaterial,
+  startAssessment,
+  submitAssessment,
+} from '../services/api';
 import type {
   AssessmentStartResponse,
   AssessmentSubmitResponse,
@@ -160,7 +165,13 @@ export function AssessmentPage() {
       setStarting(true);
       setError(null);
       try {
-        const material = await fetchModuleStudyMaterial(1);
+        const curr = await fetchCurriculum();
+        const firstMod =
+          curr.modules.find((m) => m.order_index === 1) ?? curr.modules[0];
+        if (!firstMod) {
+          throw new Error('No curriculum modules are loaded yet.');
+        }
+        const material = await fetchModuleStudyMaterial(firstMod.id);
         setStudyMaterial(material);
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Could not load Module 1 study material.');

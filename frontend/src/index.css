@@ -206,7 +206,8 @@ html[data-theme="light"] .text-slate-500 {
 }
 
 /* Accessible Saturated Brand Accents on Minecraft Sky & Soft Frosted Cards (WCAG AA 4.5:1+) */
-html[data-theme="light"] .text-\[\#1CB0F6\] {
+html[data-theme="light"] .text-\[\#1CB0F6\],
+html[data-theme="light"] .text-\[\#38BDF8\] {
   color: #083358 !important;
 }
 
@@ -460,7 +461,8 @@ html[data-theme="light"] [data-surface="dark-code"] .text-\[\#FF9600\] {
   color: #ff9600 !important;
 }
 
-html[data-theme="light"] [data-surface="dark-code"] .text-\[\#1CB0F6\] {
+html[data-theme="light"] [data-surface="dark-code"] .text-\[\#1CB0F6\],
+html[data-theme="light"] [data-surface="dark-code"] .text-\[\#38BDF8\] {
   color: #38bdf8 !important;
 }
 

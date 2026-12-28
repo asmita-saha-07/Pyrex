@@ -1235,11 +1235,15 @@ def sync_curriculum_document(
 ) -> CurriculumDocumentDoc:
     """Persist a CurriculumDocumentDoc as active and upsert `modules` while preserving IDs."""
     active_raw = db["curriculum_documents"].find_one({"is_active": True})
+    existing_orders = {
+        int(m["order_index"]) for m in db["modules"].find({}, {"_id": 0, "order_index": 1})
+    }
+    expected_orders = {ch.order_index for ch in doc.chapters}
     if (
         not force
         and active_raw is not None
         and active_raw.get("content_hash") == doc.content_hash
-        and db["modules"].count_documents({}) > 0
+        and existing_orders == expected_orders
     ):
         return CurriculumDocumentDoc.model_validate(active_raw)
 
