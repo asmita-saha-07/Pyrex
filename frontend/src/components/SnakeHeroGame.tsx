@@ -433,7 +433,7 @@ export function SnakeHeroGame() {
           for (const p of popupsRef.current) {
             ctx.save();
             ctx.globalAlpha = Math.max(0, p.alpha);
-            ctx.font = 'bold 10px "Press Start 2P", monospace';
+            ctx.font = 'bold 12px "Plus Jakarta Sans", sans-serif';
             ctx.textAlign = 'center';
             ctx.fillStyle = '#090F24';
             ctx.fillText(p.text, p.x + 1, p.y + 1);
@@ -463,7 +463,7 @@ export function SnakeHeroGame() {
             <RetroCoinAnimation size={24} />
             <div>
               <span className="block font-pixel text-[8px] uppercase text-slate-400">XP</span>
-              <span className="font-pixel text-xs text-[#58CC02]">{score}</span>
+              <span className="font-sans text-sm font-extrabold tabular-nums text-[#58CC02]">{score}</span>
             </div>
           </div>
 
@@ -471,7 +471,7 @@ export function SnakeHeroGame() {
 
           <div>
             <span className="block font-pixel text-[8px] uppercase text-slate-400">High</span>
-            <span className="font-pixel text-xs text-[#FF9600]">{highScore}</span>
+            <span className="font-sans text-sm font-extrabold tabular-nums text-[#FF9600]">{highScore}</span>
           </div>
         </div>
 

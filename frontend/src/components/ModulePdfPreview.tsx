@@ -54,10 +54,21 @@ export function ModulePdfPreview({
   const scrollRef = useRef<HTMLDivElement>(null);
   const canvasRefs = useRef<(HTMLCanvasElement | null)[]>([]);
   const pageBoxRefs = useRef<(HTMLDivElement | null)[]>([]);
-  const renderedZoomRef = useRef<Record<number, number>>({});
+  const renderedKeyRef = useRef<Record<number, string>>({});
   const renderingPagesRef = useRef<Set<number>>(new Set());
+  const renderTasksRef = useRef<Record<number, { cancel: () => void }>>({});
+  const onProgressChangeRef = useRef(onProgressChange);
+  const onExploredRef = useRef(onExplored);
   const rafRef = useRef<number | null>(null);
   const rawBytesRef = useRef<ArrayBuffer | null>(null);
+
+  useEffect(() => {
+    onProgressChangeRef.current = onProgressChange;
+  }, [onProgressChange]);
+
+  useEffect(() => {
+    onExploredRef.current = onExplored;
+  }, [onExplored]);
 
   const [pdfDoc, setPdfDoc] = useState<PDFDocumentProxy | null>(null);
   const [pageSizes, setPageSizes] = useState<PageSize[]>([]);
@@ -86,8 +97,16 @@ export function ModulePdfPreview({
     setMaxReadPct(getModulePdfProgress(moduleId));
     canvasRefs.current = [];
     pageBoxRefs.current = [];
-    renderedZoomRef.current = {};
+    renderedKeyRef.current = {};
     renderingPagesRef.current.clear();
+    Object.values(renderTasksRef.current).forEach((task) => {
+      try {
+        task.cancel();
+      } catch {
+        // Ignore already-completed tasks
+      }
+    });
+    renderTasksRef.current = {};
     rawBytesRef.current = null;
 
     fetchModulePdfBytes(moduleId)
@@ -161,13 +180,13 @@ export function ModulePdfPreview({
 
     const best = saveModulePdfProgress(moduleId, pct);
     setMaxReadPct(best);
-    onProgressChange?.(pct, best);
+    onProgressChangeRef.current?.(pct, best);
 
     if (pct >= 15) {
       markModuleTheoryExplored(moduleId);
-      onExplored?.(moduleId);
+      onExploredRef.current?.(moduleId);
     }
-  }, [moduleId, pageCount, onProgressChange, onExplored]);
+  }, [moduleId, pageCount]);
 
   // Track viewport width responsively without reading refs during render
   useEffect(() => {
@@ -202,12 +221,24 @@ export function ModulePdfPreview({
   const renderPage = useCallback(
     async (pageNum: number) => {
       if (!pdfDoc) return;
-      if (renderedZoomRef.current[pageNum] === zoom) return;
+      const renderKey = `${zoom}-${containerWidth}`;
+      if (renderedKeyRef.current[pageNum] === renderKey) return;
       if (renderingPagesRef.current.has(pageNum)) return;
 
       const canvas = canvasRefs.current[pageNum - 1];
       const natural = pageSizes[pageNum - 1];
       if (!canvas || !natural) return;
+
+      // Cancel any prior in-flight render for this page before starting a new one
+      const prevTask = renderTasksRef.current[pageNum];
+      if (prevTask) {
+        try {
+          prevTask.cancel();
+        } catch {
+          // Ignore cancellation errors
+        }
+        delete renderTasksRef.current[pageNum];
+      }
 
       renderingPagesRef.current.add(pageNum);
       try {
@@ -216,32 +247,38 @@ export function ModulePdfPreview({
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
         const viewport = page.getViewport({ scale });
 
-        canvas.width = Math.floor(width * dpr);
-        canvas.height = Math.floor(height * dpr);
+        const targetPixelW = Math.floor(width * dpr);
+        const targetPixelH = Math.floor(height * dpr);
+        if (canvas.width !== targetPixelW || canvas.height !== targetPixelH) {
+          canvas.width = targetPixelW;
+          canvas.height = targetPixelH;
+        }
         canvas.style.width = `${width}px`;
         canvas.style.height = `${height}px`;
 
         const ctx = canvas.getContext('2d');
         if (!ctx) return;
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        await page.render({ canvasContext: ctx, viewport, canvas }).promise;
-        renderedZoomRef.current[pageNum] = zoom;
+        const task = page.render({ canvasContext: ctx, viewport, canvas });
+        renderTasksRef.current[pageNum] = task;
+        await task.promise;
+        if (renderTasksRef.current[pageNum] === task) {
+          delete renderTasksRef.current[pageNum];
+          renderedKeyRef.current[pageNum] = renderKey;
+        }
       } catch {
         // Ignore cancellation during zoom/module switch
       } finally {
         renderingPagesRef.current.delete(pageNum);
       }
     },
-    [pdfDoc, pageSizes, zoom, getDisplaySize]
+    [pdfDoc, pageSizes, zoom, containerWidth, getDisplaySize]
   );
 
   // Lazily observe pages near the scroll viewport and render them cleanly
   useEffect(() => {
     const root = scrollRef.current;
     if (!root || !pdfDoc || pageCount === 0) return;
-
-    renderedZoomRef.current = {};
-    renderingPagesRef.current.clear();
 
     // Immediately render the first 2 pages so page 1 is crisp right away
     void renderPage(1);
@@ -274,13 +311,21 @@ export function ModulePdfPreview({
     return () => {
       observer.disconnect();
     };
-  }, [pdfDoc, pageCount, zoom, renderPage, computeScrollProgress]);
+  }, [pdfDoc, pageCount, zoom, containerWidth, renderPage, computeScrollProgress]);
 
   useEffect(() => {
     return () => {
       if (rafRef.current !== null) {
         window.cancelAnimationFrame(rafRef.current);
       }
+      Object.values(renderTasksRef.current).forEach((task) => {
+        try {
+          task.cancel();
+        } catch {
+          // Ignore already-completed tasks
+        }
+      });
+      renderTasksRef.current = {};
     };
   }, []);
 
@@ -307,7 +352,10 @@ export function ModulePdfPreview({
   const isCompleted = scrollPct >= 95 || maxReadPct >= 95;
 
   return (
-    <div className="overflow-hidden rounded-3xl border-2 border-[#263640] bg-[#131F24] shadow-xl">
+    <div
+      className="overflow-hidden rounded-3xl border-2 border-[#263640] bg-[#131F24] shadow-xl"
+      style={{ backdropFilter: 'none', WebkitBackdropFilter: 'none' }}
+    >
       {/* Sticky Top PDF Toolbar + Live Scroll-Tracked Progress Bar */}
       <div
         className={`border-b-2 px-4 py-3.5 sm:px-5 ${
@@ -457,6 +505,11 @@ export function ModulePdfPreview({
           className={`max-h-[66vh] space-y-5 overflow-y-auto px-3 py-5 sm:px-6 ${
             isLight ? 'bg-[#B9DCFA]' : 'bg-[#090D16]'
           }`}
+          style={{
+            transform: 'translateZ(0)',
+            WebkitOverflowScrolling: 'touch',
+            isolation: 'isolate',
+          }}
         >
           {pageSizes.map((natural, idx) => {
             const pageNum = idx + 1;
@@ -478,13 +531,21 @@ export function ModulePdfPreview({
                 </div>
                 <div
                   className="overflow-x-auto rounded-xl border border-[#263640] bg-white shadow-2xl"
-                  style={{ minHeight: `${height}px`, minWidth: `${Math.min(width, 300)}px` }}
+                  style={{
+                    minHeight: `${height}px`,
+                    minWidth: `${Math.min(width, 300)}px`,
+                    contain: 'layout paint',
+                  }}
                 >
                   <canvas
                     ref={(el) => {
                       canvasRefs.current[idx] = el;
                     }}
                     className="block"
+                    style={{
+                      transform: 'translateZ(0)',
+                      backfaceVisibility: 'hidden',
+                    }}
                   />
                 </div>
               </div>

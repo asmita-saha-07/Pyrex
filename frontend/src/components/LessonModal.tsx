@@ -487,7 +487,7 @@ export function LessonWorkspace({
           <div className="flex-1">
             <div className="mb-1 flex items-center justify-between text-xs font-bold text-slate-400">
               <span className="truncate">{moduleTitle}</span>
-              <span className="font-silkscreen text-[#1CB0F6]">
+              <span className="font-sans text-xs font-extrabold tabular-nums text-[#1CB0F6]">
                 {lessonIndex + 1} / {totalLessons}
               </span>
             </div>
@@ -572,7 +572,7 @@ export function LessonWorkspace({
             <div className="space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-lg border border-[#FF9600]/40 bg-[#FF9600]/15 px-2.5 py-1 font-pixel text-[10px] text-[#FF9600]">
+                  <span className="rounded-lg border border-[#FF9600]/40 bg-[#FF9600]/15 px-2.5 py-1 font-sans text-xs font-extrabold tabular-nums text-[#FF9600]">
                     +{lesson.xp_reward} XP
                   </span>
                   <span className="rounded-lg border border-[#1CB0F6]/40 bg-[#1CB0F6]/15 px-2.5 py-1 text-xs font-extrabold uppercase text-[#1CB0F6]">
@@ -639,7 +639,7 @@ export function LessonWorkspace({
                           }`}
                         >
                           <span
-                            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border-2 font-silkscreen text-xs font-bold ${
+                            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border-2 font-sans text-xs font-extrabold tabular-nums ${
                               isSelected
                                 ? 'border-[#1CB0F6] bg-[#1CB0F6] text-[#0B101E]'
                                 : 'border-[#37464F] bg-[#0B101E] text-slate-400'
@@ -834,7 +834,7 @@ export function LessonWorkspace({
                     <p className="flex items-center gap-2 font-silkscreen text-sm font-bold text-[#89E219]">
                       Quest Complete!
                       {submitResult.xp_earned > 0 && (
-                        <span className="inline-flex items-center gap-1 rounded-lg bg-[#58CC02]/20 px-2 py-0.5 text-xs">
+                        <span className="inline-flex items-center gap-1 rounded-lg bg-[#58CC02]/20 px-2 py-0.5 font-sans text-xs font-extrabold tabular-nums">
                           +{submitResult.xp_earned} XP
                         </span>
                       )}

@@ -46,9 +46,15 @@ export function DynamicChapterQuizModal({
   onTheoryExplored,
 }: DynamicChapterQuizModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const onCloseRef = useRef(onClose);
   const titleId = useId();
   const { refreshUser, triggerCourseComplete } = useAuth();
   const { setLessonActive } = useMascot();
+  const moduleId = module?.id ?? null;
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   // Hide the floating corner mascot while the chapter quiz modal is open
   useEffect(() => {
@@ -105,39 +111,55 @@ export function DynamicChapterQuizModal({
       }
     }, []);
 
+  // Keep dialog close event synced without re-triggering data fetches when onClose identity changes
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    const handleClose = () => {
+      dialog.returnValue = '';
+      onCloseRef.current();
+    };
+    dialog.addEventListener('close', handleClose);
+    return () => dialog.removeEventListener('close', handleClose);
+  }, []);
+
   // Open dialog, load module theory, and default to Theory tab first if user hasn't explored it yet
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
+    let active = true;
 
-    if (open && module) {
+    if (open && moduleId !== null) {
       if (!dialog.open) dialog.showModal();
-      const alreadyExplored = hasExploredModuleTheory(module.id);
+      const alreadyExplored = hasExploredModuleTheory(moduleId);
       setActiveTab(alreadyExplored ? 'quiz' : 'theory');
       setSession(null);
       setResult(null);
       setError(null);
 
       setLoadingTheory(true);
-      fetchModuleStudyMaterial(module.id)
-        .then((mat) => setStudyMaterial(mat))
-        .catch(() => setStudyMaterial(null))
-        .finally(() => setLoadingTheory(false));
+      fetchModuleStudyMaterial(moduleId)
+        .then((mat) => {
+          if (active) setStudyMaterial(mat);
+        })
+        .catch(() => {
+          if (active) setStudyMaterial(null);
+        })
+        .finally(() => {
+          if (active) setLoadingTheory(false);
+        });
 
       if (alreadyExplored) {
-        void loadQuiz(module.id);
+        void loadQuiz(moduleId);
       }
     } else if (!open && dialog.open) {
       dialog.close();
     }
 
-    const handleClose = () => {
-      dialog.returnValue = '';
-      onClose();
+    return () => {
+      active = false;
     };
-    dialog.addEventListener('close', handleClose);
-    return () => dialog.removeEventListener('close', handleClose);
-  }, [open, module, onClose]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open, moduleId, loadQuiz]);
 
   const handleEnterQuizTab = () => {
     if (!module) return;
@@ -314,7 +336,7 @@ export function DynamicChapterQuizModal({
                 {result.correct_count}/{result.total_questions} Correct ({result.accuracy_pct}%)
               </h2>
               {result.xp_earned > 0 && (
-                <p className="mt-2 inline-flex items-center gap-1 rounded-xl border border-[#FF9600]/40 bg-[#FF9600]/15 px-3 py-1 font-silkscreen text-xs font-bold text-[#FF9600]">
+                <p className="mt-2 inline-flex items-center gap-1 rounded-xl border border-[#FF9600]/40 bg-[#FF9600]/15 px-3 py-1 font-vt text-lg leading-none tracking-wide text-[#FF9600]">
                   +{result.xp_earned} XP Earned
                 </p>
               )}
