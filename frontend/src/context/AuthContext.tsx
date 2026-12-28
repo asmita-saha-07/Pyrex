@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import {
+  ApiError,
   fetchMe,
   getStoredToken,
   loginUser,
@@ -7,6 +8,7 @@ import {
   setStoredToken,
 } from '../services/api';
 import type { User } from '../types/pyrex';
+import { setActiveTheoryUser } from '../utils/theoryProgress';
 import { AuthContext, type WelcomeAnimationVariant } from './useAuth';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -31,6 +33,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const refreshUser = useCallback(async () => {
     const activeToken = getStoredToken();
     if (!activeToken) {
+      setActiveTheoryUser(null);
       setUser(null);
       setToken(null);
       setIsLoading(false);
@@ -38,12 +41,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     try {
       const profile = await fetchMe();
+      setActiveTheoryUser(profile.id);
       setUser(profile);
       setToken(activeToken);
-    } catch {
-      setStoredToken(null);
-      setToken(null);
-      setUser(null);
+    } catch (err) {
+      // Only wipe credentials on explicit 401 unauthorized; preserve token across transient 5xx/offline errors
+      if (err instanceof ApiError && err.status === 401) {
+        setActiveTheoryUser(null);
+        setStoredToken(null);
+        setToken(null);
+        setUser(null);
+      }
     } finally {
       setIsLoading(false);
     }
@@ -57,14 +65,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     fetchMe()
       .then((profile) => {
         if (!active) return;
+        setActiveTheoryUser(profile.id);
         setUser(profile);
         setToken(activeToken);
       })
-      .catch(() => {
+      .catch((err) => {
         if (!active) return;
-        setStoredToken(null);
-        setToken(null);
-        setUser(null);
+        if (err instanceof ApiError && err.status === 401) {
+          setActiveTheoryUser(null);
+          setStoredToken(null);
+          setToken(null);
+          setUser(null);
+        }
       })
       .finally(() => {
         if (active) setIsLoading(false);
@@ -77,6 +89,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const onAuthExpired = () => {
+      setActiveTheoryUser(null);
       setStoredToken(null);
       setToken(null);
       setUser(null);
@@ -88,6 +101,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(async (email: string, password: string) => {
     const res = await loginUser({ email, password });
+    setActiveTheoryUser(res.user.id);
     setStoredToken(res.access_token);
     setToken(res.access_token);
     setUser(res.user);
@@ -99,6 +113,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const register = useCallback(async (email: string, username: string, password: string) => {
     const res = await registerUser({ email, username, password });
+    setActiveTheoryUser(res.user.id);
     setStoredToken(res.access_token);
     setToken(res.access_token);
     setUser(res.user);
@@ -109,6 +124,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const logout = useCallback(() => {
+    setActiveTheoryUser(null);
     setStoredToken(null);
     setToken(null);
     setUser(null);

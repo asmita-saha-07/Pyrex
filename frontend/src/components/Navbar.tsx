@@ -34,13 +34,13 @@ export function Navbar() {
   return (
     <header className="sticky top-0 z-40 border-b-2 border-[#1E293B] bg-[#0B101E]/95 backdrop-blur-md">
       <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6">
-        {/* Left: Interactive Rive Owl Mascot + Brand Wordmark */}
+        {/* Left: Interactive Penguin Mascot + Brand Wordmark */}
         <Link
           to="/"
           className="group flex items-center gap-2.5 rounded-xl pr-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FF9600]"
         >
           <div className="flex h-10 w-10 items-center justify-center rounded-xl border-2 border-[#FF9600]/40 bg-[#131F24] transition-transform group-hover:scale-105">
-            <RiveMascot size={36} />
+            <RiveMascot size={36} interactive={false} />
           </div>
           <div className="flex items-center gap-2">
             <span className="font-silkscreen text-xl font-bold tracking-wider text-white">
@@ -63,8 +63,8 @@ export function Navbar() {
           <button
             type="button"
             onClick={toggleTheme}
-            title={isLight ? 'Switch to Dark Mode (#000018)' : 'Switch to White Mode'}
-            aria-label={isLight ? 'Switch to Dark Mode' : 'Switch to White Mode'}
+            title={isLight ? 'Switch to Dark Mode' : 'Switch to Light Mode'}
+            aria-label={isLight ? 'Switch to Dark Mode' : 'Switch to Light Mode'}
             className="btn-3d rounded-xl border-2 border-[#37464F] border-b-4 bg-[#131F24] p-2 text-slate-300 hover:text-white active:border-b-2"
           >
             {isLight ? (

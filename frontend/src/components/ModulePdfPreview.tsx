@@ -41,7 +41,11 @@ interface ModulePdfPreviewProps {
  * viewport. Pre-measures exact page dimensions for an instant, jitter-free live reading progress
  * bar that follows scroll position, and lazily renders visible pages at high DPI.
  */
-export function ModulePdfPreview({
+export function ModulePdfPreview(props: ModulePdfPreviewProps) {
+  return <ModulePdfPreviewInner key={props.moduleId} {...props} />;
+}
+
+function ModulePdfPreviewInner({
   moduleId,
   moduleTitle,
   pdfFilename,
@@ -55,10 +59,11 @@ export function ModulePdfPreview({
   const canvasRefs = useRef<(HTMLCanvasElement | null)[]>([]);
   const pageBoxRefs = useRef<(HTMLDivElement | null)[]>([]);
   const renderedKeyRef = useRef<Record<number, string>>({});
-  const renderingPagesRef = useRef<Set<number>>(new Set());
+  const renderingKeyRef = useRef<Record<number, string>>({});
   const renderTasksRef = useRef<Record<number, { cancel: () => void }>>({});
   const onProgressChangeRef = useRef(onProgressChange);
   const onExploredRef = useRef(onExplored);
+  const notifiedExploredRef = useRef(false);
   const rafRef = useRef<number | null>(null);
   const rawBytesRef = useRef<ArrayBuffer | null>(null);
 
@@ -83,22 +88,7 @@ export function ModulePdfPreview({
 
   const pageCount = pageSizes.length;
 
-  // Fetch & parse the actual original uploaded PDF whenever moduleId changes
-  useEffect(() => {
-    let active = true;
-    let loadingTask: ReturnType<typeof getDocument> | null = null;
-
-    setLoading(true);
-    setError(null);
-    setPdfDoc(null);
-    setPageSizes([]);
-    setScrollPct(0);
-    setCurrentPage(1);
-    setMaxReadPct(getModulePdfProgress(moduleId));
-    canvasRefs.current = [];
-    pageBoxRefs.current = [];
-    renderedKeyRef.current = {};
-    renderingPagesRef.current.clear();
+  const cancelAllRenderTasks = useCallback(() => {
     Object.values(renderTasksRef.current).forEach((task) => {
       try {
         task.cancel();
@@ -107,16 +97,23 @@ export function ModulePdfPreview({
       }
     });
     renderTasksRef.current = {};
-    rawBytesRef.current = null;
+    renderingKeyRef.current = {};
+  }, []);
 
-    fetchModulePdfBytes(moduleId)
+  // Fetch & parse the actual original uploaded PDF (keyed by moduleId so state initializes cleanly)
+  useEffect(() => {
+    let active = true;
+    const controller = new AbortController();
+    let loadingTask: ReturnType<typeof getDocument> | null = null;
+
+    fetchModulePdfBytes(moduleId, controller.signal)
       .then(async (buffer) => {
         if (!active) return;
         rawBytesRef.current = buffer.slice(0);
         loadingTask = getDocument({ data: new Uint8Array(buffer) });
         const loadedDoc = await loadingTask.promise;
         if (!active) {
-          void loadingTask.destroy();
+          void loadingTask.destroy().catch(() => {});
           return;
         }
 
@@ -128,7 +125,7 @@ export function ModulePdfPreview({
           dims.push({ width: vp.width, height: vp.height });
         }
         if (!active) {
-          void loadingTask.destroy();
+          void loadingTask.destroy().catch(() => {});
           return;
         }
 
@@ -137,6 +134,7 @@ export function ModulePdfPreview({
       })
       .catch((err) => {
         if (!active) return;
+        if (err instanceof DOMException && err.name === 'AbortError') return;
         setError(err instanceof Error ? err.message : 'Unable to preview the uploaded PDF.');
       })
       .finally(() => {
@@ -145,54 +143,65 @@ export function ModulePdfPreview({
 
     return () => {
       active = false;
+      controller.abort();
+      cancelAllRenderTasks();
+      rawBytesRef.current = null;
       if (loadingTask) {
-        void loadingTask.destroy();
+        void loadingTask.destroy().catch(() => {});
       }
     };
-  }, [moduleId]);
+  }, [moduleId, cancelAllRenderTasks]);
 
-  const computeScrollProgress = useCallback(() => {
-    const el = scrollRef.current;
-    if (!el || pageCount === 0) return;
+  const computeScrollProgress = useCallback(
+    (persistSinglePage = false) => {
+      const el = scrollRef.current;
+      if (!el || pageCount === 0 || el.clientHeight <= 0 || el.scrollHeight <= 0) return;
 
-    const maxScroll = el.scrollHeight - el.clientHeight;
-    let pct = 0;
-    if (maxScroll <= 4) {
-      pct = 100;
-    } else {
-      pct = Math.max(0, Math.min(100, Math.round((el.scrollTop / maxScroll) * 100)));
-    }
-
-    const markerY = el.scrollTop + el.clientHeight * 0.35;
-    let activePg = 1;
-    for (let i = 0; i < pageCount; i += 1) {
-      const box = pageBoxRefs.current[i];
-      if (!box) continue;
-      if (box.offsetTop <= markerY) {
-        activePg = i + 1;
+      const maxScroll = el.scrollHeight - el.clientHeight;
+      let pct = 0;
+      const isSingleScreen = maxScroll <= 4;
+      if (isSingleScreen) {
+        pct = 100;
       } else {
-        break;
+        pct = Math.max(0, Math.min(100, Math.round((el.scrollTop / maxScroll) * 100)));
       }
-    }
 
-    setScrollPct(pct);
-    setCurrentPage(activePg);
+      const markerY = el.scrollTop + el.clientHeight * 0.35;
+      let activePg = 1;
+      for (let i = 0; i < pageCount; i += 1) {
+        const box = pageBoxRefs.current[i];
+        if (!box) continue;
+        if (box.offsetTop <= markerY) {
+          activePg = i + 1;
+        } else {
+          break;
+        }
+      }
 
-    const best = saveModulePdfProgress(moduleId, pct);
-    setMaxReadPct(best);
-    onProgressChangeRef.current?.(pct, best);
+      setScrollPct(pct);
+      setCurrentPage(activePg);
 
-    if (pct >= 15) {
-      markModuleTheoryExplored(moduleId);
-      onExploredRef.current?.(moduleId);
-    }
-  }, [moduleId, pageCount]);
+      if (!isSingleScreen || persistSinglePage) {
+        const best = saveModulePdfProgress(moduleId, pct);
+        setMaxReadPct(best);
+        onProgressChangeRef.current?.(pct, best);
+
+        if (pct >= 15 && !notifiedExploredRef.current) {
+          notifiedExploredRef.current = true;
+          markModuleTheoryExplored(moduleId);
+          onExploredRef.current?.(moduleId);
+        }
+      }
+    },
+    [moduleId, pageCount]
+  );
 
   // Track viewport width responsively without reading refs during render
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
     const measure = () => {
+      if (el.clientWidth <= 0) return;
       const next = Math.max(300, el.clientWidth - 48);
       setContainerWidth((prev) => (Math.abs(prev - next) >= 4 ? next : prev));
     };
@@ -217,19 +226,19 @@ export function ModulePdfPreview({
     [containerWidth, zoom]
   );
 
-  // Render a single page canvas on demand
+  // Render a single page canvas on demand — cancels stale zoom/resize renders cleanly
   const renderPage = useCallback(
     async (pageNum: number) => {
       if (!pdfDoc) return;
       const renderKey = `${zoom}-${containerWidth}`;
       if (renderedKeyRef.current[pageNum] === renderKey) return;
-      if (renderingPagesRef.current.has(pageNum)) return;
+      if (renderingKeyRef.current[pageNum] === renderKey) return;
 
       const canvas = canvasRefs.current[pageNum - 1];
       const natural = pageSizes[pageNum - 1];
       if (!canvas || !natural) return;
 
-      // Cancel any prior in-flight render for this page before starting a new one
+      // Cancel any stale in-flight render for an older zoom/width BEFORE starting the new one
       const prevTask = renderTasksRef.current[pageNum];
       if (prevTask) {
         try {
@@ -240,9 +249,11 @@ export function ModulePdfPreview({
         delete renderTasksRef.current[pageNum];
       }
 
-      renderingPagesRef.current.add(pageNum);
+      renderingKeyRef.current[pageNum] = renderKey;
       try {
         const page = await pdfDoc.getPage(pageNum);
+        if (renderingKeyRef.current[pageNum] !== renderKey) return;
+
         const { width, height, scale } = getDisplaySize(natural);
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
         const viewport = page.getViewport({ scale });
@@ -269,7 +280,9 @@ export function ModulePdfPreview({
       } catch {
         // Ignore cancellation during zoom/module switch
       } finally {
-        renderingPagesRef.current.delete(pageNum);
+        if (renderingKeyRef.current[pageNum] === renderKey) {
+          delete renderingKeyRef.current[pageNum];
+        }
       }
     },
     [pdfDoc, pageSizes, zoom, containerWidth, getDisplaySize]
@@ -307,33 +320,28 @@ export function ModulePdfPreview({
       if (box) observer.observe(box);
     }
 
-    computeScrollProgress();
+    const dwellTimer = window.setTimeout(() => computeScrollProgress(true), 1500);
     return () => {
+      window.clearTimeout(dwellTimer);
       observer.disconnect();
+      cancelAllRenderTasks();
     };
-  }, [pdfDoc, pageCount, zoom, containerWidth, renderPage, computeScrollProgress]);
+  }, [pdfDoc, pageCount, zoom, containerWidth, renderPage, computeScrollProgress, cancelAllRenderTasks]);
 
   useEffect(() => {
     return () => {
       if (rafRef.current !== null) {
         window.cancelAnimationFrame(rafRef.current);
       }
-      Object.values(renderTasksRef.current).forEach((task) => {
-        try {
-          task.cancel();
-        } catch {
-          // Ignore already-completed tasks
-        }
-      });
-      renderTasksRef.current = {};
+      cancelAllRenderTasks();
     };
-  }, []);
+  }, [cancelAllRenderTasks]);
 
   const handleScroll = () => {
     if (rafRef.current !== null) return;
     rafRef.current = window.requestAnimationFrame(() => {
       rafRef.current = null;
-      computeScrollProgress();
+      computeScrollProgress(true);
     });
   };
 
@@ -425,7 +433,7 @@ export function ModulePdfPreview({
                 type="button"
                 onClick={() => {
                   markModuleTheoryExplored(moduleId);
-                  onExplored?.(moduleId);
+                  onExploredRef.current?.(moduleId);
                   onSkipTheory();
                 }}
                 className="btn-3d inline-flex items-center gap-1.5 rounded-xl border-b-4 border-[#CC7700] bg-[#FF9600] px-3.5 py-1.5 text-xs font-black uppercase text-[#0B101E] hover:brightness-105 active:border-b-0"
@@ -458,7 +466,9 @@ export function ModulePdfPreview({
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={scrollPct}
-            className="relative h-3 w-full overflow-hidden rounded-full bg-[#0B101E]"
+            className={`relative h-3 w-full overflow-hidden rounded-full ${
+              isLight ? 'bg-[#A9CEEF]' : 'bg-[#0B101E]'
+            }`}
           >
             {maxReadPct > scrollPct && (
               <div
@@ -502,7 +512,7 @@ export function ModulePdfPreview({
         <div
           ref={scrollRef}
           onScroll={handleScroll}
-          className={`max-h-[66vh] space-y-5 overflow-y-auto px-3 py-5 sm:px-6 ${
+          className={`relative max-h-[66vh] space-y-5 overflow-y-auto px-3 py-5 sm:px-6 ${
             isLight ? 'bg-[#B9DCFA]' : 'bg-[#090D16]'
           }`}
           style={{
@@ -567,7 +577,7 @@ export function ModulePdfPreview({
                 type="button"
                 onClick={() => {
                   markModuleTheoryExplored(moduleId);
-                  onExplored?.(moduleId);
+                  onExploredRef.current?.(moduleId);
                   onSkipTheory();
                 }}
                 className="btn-3d mt-4 inline-flex items-center gap-2 rounded-xl border-b-4 border-[#46A302] bg-[#58CC02] px-5 py-2.5 font-silkscreen text-xs font-bold uppercase text-[#0B101E] active:border-b-0"

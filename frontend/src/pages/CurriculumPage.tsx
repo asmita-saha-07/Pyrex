@@ -8,7 +8,7 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { DynamicChapterQuizModal } from '../components/DynamicChapterQuizModal';
 import { AuthGateModal } from '../components/LessonModal';
@@ -34,6 +34,7 @@ import type {
   ModuleItem,
   ModuleStudyMaterial,
 } from '../types/pyrex';
+import { attachDialogLightDismissFallback } from '../utils/dialogHelpers';
 import { getExploredModuleIds, markModuleTheoryExplored } from '../utils/theoryProgress';
 
 export function CurriculumPage() {
@@ -48,9 +49,14 @@ export function CurriculumPage() {
   const [quizModalModule, setQuizModalModule] = useState<ModuleItem | null>(null);
   const [studyModalModule, setStudyModalModule] = useState<ModuleItem | null>(null);
   const [studyModalData, setStudyModalData] = useState<ModuleStudyMaterial | null>(null);
+  const [studyDialogOpen, setStudyDialogOpen] = useState(false);
   const [loadingStudy, setLoadingStudy] = useState(false);
-  const [exploredModuleIds, setExploredModuleIds] = useState<number[]>(() => getExploredModuleIds());
+  const [exploredScope, setExploredScope] = useState<{
+    userId: number | null;
+    ids: number[];
+  }>(() => ({ userId: user?.id ?? null, ids: getExploredModuleIds(user?.id) }));
   const studyDialogRef = useRef<HTMLDialogElement>(null);
+  const studyReqIdRef = useRef(0);
   const pdfInputRef = useRef<HTMLInputElement>(null);
   const worldRefs = useRef<Record<number, HTMLElement | null>>({});
   const [reloadNonce, setReloadNonce] = useState(0);
@@ -60,8 +66,15 @@ export function CurriculumPage() {
   const [gateOpen, setGateOpen] = useState(false);
   const [lockedNotice, setLockedNotice] = useState<string | null>(null);
 
+  const currentUserId = user?.id ?? null;
+  const exploredModuleIds =
+    exploredScope.userId === currentUserId
+      ? exploredScope.ids
+      : getExploredModuleIds(currentUserId);
+
   const requestKey = `${isAuthenticated}-${user?.id ?? 'guest'}-${user?.xp ?? 0}-${reloadNonce}`;
   const loading = loadedKey !== requestKey;
+  const showFullLoader = loading && modules.length === 0;
 
   useEffect(() => {
     let active = true;
@@ -100,24 +113,66 @@ export function CurriculumPage() {
     };
   }, [isAuthenticated, requestKey]);
 
-  const handleMarkExplored = (modId: number) => {
-    setExploredModuleIds(markModuleTheoryExplored(modId));
-  };
+  // Clean up study modal state & unmount PDF.js worker whenever native <dialog> closes (Esc, backdrop, button)
+  useEffect(() => {
+    const dialog = studyDialogRef.current;
+    if (!dialog) return;
+    const cleanupFallback = attachDialogLightDismissFallback(dialog);
+    const handleClose = () => {
+      dialog.returnValue = '';
+      studyReqIdRef.current += 1;
+      setStudyDialogOpen(false);
+      setStudyModalData(null);
+      setStudyModalModule(null);
+      setLoadingStudy(false);
+    };
+    dialog.addEventListener('close', handleClose);
+    return () => {
+      cleanupFallback();
+      dialog.removeEventListener('close', handleClose);
+    };
+  }, []);
+
+  const handleMarkExplored = useCallback(
+    (modId: number) => {
+      markModuleTheoryExplored(modId, currentUserId);
+      setExploredScope((prev) => {
+        const baseIds =
+          prev.userId === currentUserId ? prev.ids : getExploredModuleIds(currentUserId);
+        if (prev.userId === currentUserId && baseIds.includes(modId)) {
+          return prev;
+        }
+        return {
+          userId: currentUserId,
+          ids: baseIds.includes(modId) ? baseIds : [...baseIds, modId],
+        };
+      });
+    },
+    [currentUserId]
+  );
 
   const handleOpenStudyGuide = async (mod: ModuleItem) => {
+    const reqId = ++studyReqIdRef.current;
     setStudyModalModule(mod);
     setStudyModalData(null);
+    setStudyDialogOpen(true);
     setLoadingStudy(true);
-    studyDialogRef.current?.showModal();
+    if (studyDialogRef.current && !studyDialogRef.current.open) {
+      studyDialogRef.current.showModal();
+    }
     try {
       const data = await fetchModuleStudyMaterial(mod.id);
+      if (studyReqIdRef.current !== reqId) return;
       setStudyModalData(data);
       handleMarkExplored(mod.id);
     } catch (err) {
+      if (studyReqIdRef.current !== reqId) return;
       setLockedNotice(err instanceof Error ? err.message : 'Unable to load study material.');
       studyDialogRef.current?.close();
     } finally {
-      setLoadingStudy(false);
+      if (studyReqIdRef.current === reqId) {
+        setLoadingStudy(false);
+      }
     }
   };
 
@@ -327,7 +382,7 @@ export function CurriculumPage() {
                     <p className="mt-1 text-xs font-bold text-white">
                       {curriculumSource.source_filename}
                     </p>
-                    {isAuthenticated && (
+                    {isAuthenticated && activeUser?.is_admin && (
                       <div className="mt-3 flex flex-wrap gap-2">
                         <input
                           ref={pdfInputRef}
@@ -398,7 +453,7 @@ export function CurriculumPage() {
         )}
 
         {/* Main Python Adventure Winding Roadmap (Modules 1 to 9) */}
-        {loading ? (
+        {showFullLoader ? (
           <div className="flex min-h-[340px] items-center justify-center rounded-3xl border-2 border-[#1E293B] bg-[#131F24]/70">
             <PixelHourglassLoader size={56} label="Charting Your Python Adventure..." />
           </div>
@@ -474,49 +529,53 @@ export function CurriculumPage() {
       {/* Native <dialog> Module Study Material Reader */}
       <dialog
         ref={studyDialogRef}
+        {...({ closedby: 'any' } as Record<string, string>)}
+        aria-label={studyModalModule ? `Study guide for ${studyModalModule.title}` : 'Module Study Guide'}
         className="m-auto max-h-[92vh] w-[min(96vw,900px)] overflow-y-auto rounded-3xl border-2 border-[#334155] bg-[#0B101E] p-0 text-slate-100 shadow-2xl"
       >
-        <div className="relative p-5 sm:p-7">
-          <button
-            type="button"
-            onClick={() => studyDialogRef.current?.close()}
-            aria-label="Close study guide"
-            className="absolute top-5 right-5 z-10 rounded-xl border border-slate-700 bg-[#131F24] p-2 text-slate-400 hover:text-white"
-          >
-            <X className="h-4 w-4" />
-          </button>
+        {studyDialogOpen && (
+          <div className="relative p-5 sm:p-7">
+            <button
+              type="button"
+              onClick={() => studyDialogRef.current?.close()}
+              aria-label="Close study guide"
+              className="absolute top-5 right-5 z-10 rounded-xl border border-slate-700 bg-[#131F24] p-2 text-slate-400 hover:text-white"
+            >
+              <X className="h-4 w-4" />
+            </button>
 
-          {loadingStudy || !studyModalData ? (
-            <div className="flex min-h-[260px] items-center justify-center">
-              <PixelHourglassLoader size={52} label="Loading Module Study Material..." />
-            </div>
-          ) : (
-            <StudyMaterialReader
-              material={studyModalData}
-              primaryActionLabel={
-                studyModalModule?.lessons[0] ? 'Start Lesson 1' : 'Take Chapter Quiz'
-              }
-              onPrimaryAction={() => {
-                const target = studyModalModule;
-                if (target) handleMarkExplored(target.id);
-                studyDialogRef.current?.close();
-                if (target?.lessons[0]) {
-                  navigate(`/lesson/${target.id}/${target.lessons[0].id}`);
-                } else if (target) {
-                  setQuizModalModule(target);
+            {loadingStudy || !studyModalData ? (
+              <div className="flex min-h-[260px] items-center justify-center">
+                <PixelHourglassLoader size={52} label="Loading Module Study Material..." />
+              </div>
+            ) : (
+              <StudyMaterialReader
+                material={studyModalData}
+                primaryActionLabel={
+                  studyModalModule?.lessons[0] ? 'Start Lesson 1' : 'Take Chapter Quiz'
                 }
-              }}
-              secondaryActionLabel="Take 5-Question Quiz"
-              onSecondaryAction={() => {
-                const target = studyModalModule;
-                if (target) handleMarkExplored(target.id);
-                studyDialogRef.current?.close();
-                if (target) setQuizModalModule(target);
-              }}
-              onExplored={handleMarkExplored}
-            />
-          )}
-        </div>
+                onPrimaryAction={() => {
+                  const target = studyModalModule;
+                  if (target) handleMarkExplored(target.id);
+                  studyDialogRef.current?.close();
+                  if (target?.lessons[0]) {
+                    navigate(`/lesson/${target.id}/${target.lessons[0].id}`);
+                  } else if (target) {
+                    setQuizModalModule(target);
+                  }
+                }}
+                secondaryActionLabel="Take 5-Question Quiz"
+                onSecondaryAction={() => {
+                  const target = studyModalModule;
+                  if (target) handleMarkExplored(target.id);
+                  studyDialogRef.current?.close();
+                  if (target) setQuizModalModule(target);
+                }}
+                onExplored={handleMarkExplored}
+              />
+            )}
+          </div>
+        )}
       </dialog>
     </div>
   );

@@ -1,9 +1,13 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { MascotContext } from './useMascot';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { MascotContext, type LookListener } from './useMascot';
 
 export function MascotProvider({ children }: { children: ReactNode }) {
-  const [lookX, setLookX] = useState(0);
-  const [lookY, setLookY] = useState(0);
+  // Store high-frequency pointer tracking in refs + RAF-throttled subscriber set
+  // so moving the mouse NEVER re-renders AppShell or page trees.
+  const lookRef = useRef({ x: 0, y: 0 });
+  const listenersRef = useRef<Set<LookListener>>(new Set());
+  const lookRafRef = useRef<number | null>(null);
+
   const [isCurious, setIsCurious] = useState(false);
   const [isSleepy, setIsSleepy] = useState(false);
   const [celebrateSignal, setCelebrateSignal] = useState(0);
@@ -19,18 +23,36 @@ export function MascotProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const resetIdle = useCallback(() => {
-    setIsSleepy(false);
+    setIsSleepy((prev) => (prev ? false : prev));
     scheduleIdle();
   }, [scheduleIdle]);
+
+  const getLook = useCallback(() => lookRef.current, []);
+
+  const subscribeLook = useCallback((listener: LookListener) => {
+    listenersRef.current.add(listener);
+    listener(lookRef.current.x, lookRef.current.y);
+    return () => {
+      listenersRef.current.delete(listener);
+    };
+  }, []);
 
   useEffect(() => {
     scheduleIdle();
 
     const onPointerMove = (e: MouseEvent) => {
-      const nx = ((e.clientX / Math.max(window.innerWidth, 1)) * 2 - 1) * 100;
-      const ny = ((e.clientY / Math.max(window.innerHeight, 1)) * 2 - 1) * 100;
-      setLookX(Math.max(-100, Math.min(100, nx)));
-      setLookY(Math.max(-100, Math.min(100, ny)));
+      const nx = Math.max(-100, Math.min(100, ((e.clientX / Math.max(window.innerWidth, 1)) * 2 - 1) * 100));
+      const ny = Math.max(-100, Math.min(100, ((e.clientY / Math.max(window.innerHeight, 1)) * 2 - 1) * 100));
+      lookRef.current.x = nx;
+      lookRef.current.y = ny;
+
+      if (lookRafRef.current === null && listenersRef.current.size > 0) {
+        lookRafRef.current = window.requestAnimationFrame(() => {
+          lookRafRef.current = null;
+          const { x, y } = lookRef.current;
+          listenersRef.current.forEach((fn) => fn(x, y));
+        });
+      }
       resetIdle();
     };
 
@@ -43,6 +65,7 @@ export function MascotProvider({ children }: { children: ReactNode }) {
 
     return () => {
       if (idleTimerRef.current) window.clearTimeout(idleTimerRef.current);
+      if (lookRafRef.current !== null) window.cancelAnimationFrame(lookRafRef.current);
       window.removeEventListener('mousemove', onPointerMove);
       window.removeEventListener('keydown', onActivity);
       window.removeEventListener('mousedown', onActivity);
@@ -63,23 +86,36 @@ export function MascotProvider({ children }: { children: ReactNode }) {
     setWaveSignal((w) => w + 1);
   }, [resetIdle]);
 
-  return (
-    <MascotContext.Provider
-      value={{
-        lookX,
-        lookY,
-        isCurious,
-        isSleepy,
-        celebrateSignal,
-        waveSignal,
-        isLessonActive: lessonActiveCount > 0,
-        setCurious,
-        setLessonActive,
-        triggerCelebrate,
-        triggerWave,
-      }}
-    >
-      {children}
-    </MascotContext.Provider>
+  const isLessonActive = lessonActiveCount > 0;
+
+  const value = useMemo(
+    () => ({
+      getLook,
+      subscribeLook,
+      isCurious,
+      isSleepy,
+      celebrateSignal,
+      waveSignal,
+      isLessonActive,
+      setCurious,
+      setLessonActive,
+      triggerCelebrate,
+      triggerWave,
+    }),
+    [
+      getLook,
+      subscribeLook,
+      isCurious,
+      isSleepy,
+      celebrateSignal,
+      waveSignal,
+      isLessonActive,
+      setCurious,
+      setLessonActive,
+      triggerCelebrate,
+      triggerWave,
+    ]
   );
+
+  return <MascotContext.Provider value={value}>{children}</MascotContext.Provider>;
 }

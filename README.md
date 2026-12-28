@@ -7,7 +7,7 @@
 ![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v4-06B6D4?logo=tailwindcss&logoColor=white)
 ![CodeMirror](https://img.shields.io/badge/CodeMirror-6-D30707)
 
-**Pyrex** is a full-stack RPG-inspired Python learning platform built with **FastAPI**, **MongoDB**, **React**, and **TypeScript**. Learners choose an RPG hero class, study directly from uploaded curriculum PDFs, conquer dynamically generated coding quests, evolve their character alongside **Pip** (a chubby spiritual owl), and compete in timed coding arenas.
+**Pyrex** is a full-stack RPG-inspired Python learning platform built with **FastAPI**, **MongoDB**, **React**, and **TypeScript**. Learners choose an RPG hero class, study directly from uploaded curriculum PDFs, conquer dynamically generated coding quests, evolve their character alongside **Pip** (the chubby smart penguin companion), and compete in timed coding arenas.
 
 ---
 
@@ -89,7 +89,7 @@ Pyrex/
 │   ├── requirements.txt
 │   └── .env.example
 └── frontend/
-    ├── index.html               # Pre-paint theme init & Google Fonts (Pixelify Sans, JetBrains Mono)
+    ├── index.html               # Pre-paint theme init & Google Fonts (Pixelify Sans, VT323, JetBrains Mono)
     ├── scripts/
     │   └── audit-divs.mjs       # Headless Chrome layout, WCAG AA contrast, cloud & IDE test suite
     └── src/

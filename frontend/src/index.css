@@ -2,8 +2,8 @@
 
 :root {
   color-scheme: light dark;
-  --font-pixel: "VT323", "Pixelify Sans", monospace;
-  --font-display: "VT323", "Pixelify Sans", monospace;
+  --font-pixel: "Pixelify Sans", "Silkscreen", sans-serif;
+  --font-display: "Pixelify Sans", "Silkscreen", sans-serif;
   --font-vt: "VT323", "Silkscreen", monospace;
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -212,7 +212,8 @@ html[data-theme="light"] .text-\[\#38BDF8\] {
 }
 
 html[data-theme="light"] .text-\[\#58CC02\],
-html[data-theme="light"] .text-\[\#89E219\] {
+html[data-theme="light"] .text-\[\#89E219\],
+html[data-theme="light"] .text-\[\#4ADE80\] {
   color: #14532d !important;
 }
 
@@ -255,6 +256,14 @@ html[data-theme="light"] .bg-\[\#FF9600\],
 html[data-theme="light"] .bg-\[\#FACC15\],
 html[data-theme="light"] .bg-\[\#84A98C\] {
   color: #0b101e !important;
+}
+
+/* Accessible disabled button styling in Light Mode (WCAG AA >= 4.5:1) */
+html[data-theme="light"] button:disabled.disabled\:bg-\[\#202F36\],
+html[data-theme="light"] button:disabled.bg-\[\#202F36\] {
+  background-color: #cbd5e1 !important;
+  border-color: #94a3b8 !important;
+  color: #334155 !important;
 }
 
 /* Brighter warm yellow-green theme for buttons & yellow/orange accent classes */
@@ -506,16 +515,19 @@ html[data-theme="light"] pre.bg-\[\#090D16\] {
   image-rendering: pixelated;
 }
 
-/* Desktop-only custom snake cursor override when active */
+/* Desktop-only custom snake cursor override when active (never hides text cursors or dialogs) */
 @media (pointer: fine) and (prefers-reduced-motion: no-preference) {
-  html.has-snake-cursor,
-  html.has-snake-cursor * {
+  html.has-snake-cursor:not(:has(dialog[open])),
+  html.has-snake-cursor:not(:has(dialog[open])) * {
     cursor: none !important;
   }
 
-  html.has-snake-cursor:has(dialog[open]),
-  html.has-snake-cursor:has(dialog[open]) * {
-    cursor: auto !important;
+  html.has-snake-cursor:not(:has(dialog[open])) input,
+  html.has-snake-cursor:not(:has(dialog[open])) textarea,
+  html.has-snake-cursor:not(:has(dialog[open])) [contenteditable="true"],
+  html.has-snake-cursor:not(:has(dialog[open])) .cm-editor,
+  html.has-snake-cursor:not(:has(dialog[open])) .cm-editor * {
+    cursor: text !important;
   }
 }
 

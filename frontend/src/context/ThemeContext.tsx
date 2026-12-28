@@ -1,15 +1,5 @@
-import { createContext, useEffect, useState, type ReactNode } from 'react';
-
-export type ThemeMode = 'dark' | 'light';
-
-interface ThemeContextValue {
-  theme: ThemeMode;
-  isLight: boolean;
-  toggleTheme: () => void;
-  setTheme: (mode: ThemeMode) => void;
-}
-
-export const ThemeContext = createContext<ThemeContextValue | null>(null);
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { ThemeContext, type ThemeMode } from './useTheme';
 
 const STORAGE_KEY = 'pyrex-theme';
 
@@ -38,20 +28,19 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     }
   }, [theme]);
 
-  const toggleTheme = () => {
+  const toggleTheme = useCallback(() => {
     setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
-  };
+  }, []);
 
-  return (
-    <ThemeContext.Provider
-      value={{
-        theme,
-        isLight: theme === 'light',
-        toggleTheme,
-        setTheme,
-      }}
-    >
-      {children}
-    </ThemeContext.Provider>
+  const value = useMemo(
+    () => ({
+      theme,
+      isLight: theme === 'light',
+      toggleTheme,
+      setTheme,
+    }),
+    [theme, toggleTheme]
   );
+
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }

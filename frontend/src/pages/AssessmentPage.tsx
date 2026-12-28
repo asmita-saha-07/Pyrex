@@ -14,13 +14,14 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { formatQuestionTypeLabel } from '../components/LessonModal';
+import { formatQuestionTypeLabel } from '../utils/questionLabels';
 import { PixelHourglassLoader, RetroCoinAnimation } from '../components/LottieWidgets';
 import { MascotGuideCard } from '../components/MascotStages';
 import { FloatingCloudPair } from '../components/PixelCloudDecor';
 import { StudyMaterialReader } from '../components/StudyMaterialReader';
 import { useAuth } from '../context/useAuth';
 import { useMascot } from '../context/useMascot';
+import { useTheme } from '../context/useTheme';
 import {
   fetchCurriculum,
   fetchModuleStudyMaterial,
@@ -41,6 +42,7 @@ const SKILL_TIERS = [
     description:
       'Study Module 1 from the curriculum PDF step-by-step first, then answer beginner questions strictly from what you just learned.',
     color: '#58CC02',
+    lightColor: '#156800',
     icon: Compass,
   },
   {
@@ -50,6 +52,7 @@ const SKILL_TIERS = [
     description:
       'Balanced timed trial drawing fresh questions from the uploaded curriculum modules to calibrate your level.',
     color: '#1CB0F6',
+    lightColor: '#064E80',
     icon: Swords,
   },
   {
@@ -59,6 +62,7 @@ const SKILL_TIERS = [
     description:
       'Higher-difficulty trial from the active syllabus modules—prove your mastery to unlock levels right away!',
     color: '#A855F7',
+    lightColor: '#5B21B6',
     icon: Flame,
   },
 ];
@@ -73,6 +77,9 @@ function formatTimer(seconds: number): string {
 export function AssessmentPage() {
   const { user, isAuthenticated, isLoading, setUserProfile } = useAuth();
   const { triggerCelebrate } = useMascot();
+  const { isLight } = useTheme();
+  const deadlineMsRef = useRef<number>(0);
+  const [timeAnnounce, setTimeAnnounce] = useState('');
   const navigate = useNavigate();
 
   const [studyMaterial, setStudyMaterial] = useState<ModuleStudyMaterial | null>(null);
@@ -123,29 +130,42 @@ export function AssessmentPage() {
     [setUserProfile, triggerCelebrate]
   );
 
-  // Live countdown timer during active assessment
+  // Wall-clock deadline countdown so background tab throttling never drifts behind server UTC timer
   useEffect(() => {
     if (!session || result) return;
-    const id = window.setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          window.clearInterval(id);
-          void handleSubmitTrial(session);
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [session, result, handleSubmitTrial]);
+
+    const syncClock = () => {
+      const rem = Math.max(0, Math.ceil((deadlineMsRef.current - Date.now()) / 1000));
+      setSecondsLeft(rem);
+      if (rem === 60 || rem === 30 || rem === 10) {
+        setTimeAnnounce(`${rem} seconds remaining`);
+      }
+    };
+    syncClock();
+    const id = window.setInterval(syncClock, 250);
+    document.addEventListener('visibilitychange', syncClock);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', syncClock);
+    };
+  }, [session, result]);
+
+  // Auto-submit cleanly from an effect (never inside a setState updater) when deadline expires
+  useEffect(() => {
+    if (session && !result && secondsLeft === 0 && !submittedRef.current) {
+      void handleSubmitTrial(session);
+    }
+  }, [session, result, secondsLeft, handleSubmitTrial]);
 
   const launchTimedQuiz = async (tier: 'new' | 'skilled' | 'master') => {
     setStarting(true);
     setError(null);
+    setTimeAnnounce('');
     submittedRef.current = false;
     try {
       const data = await startAssessment(tier);
       setStudyMaterial(null);
+      deadlineMsRef.current = Date.now() + data.time_limit_seconds * 1000;
       setSession(data);
       setCurrentIdx(0);
       setAnswers({});
@@ -360,11 +380,14 @@ export function AssessmentPage() {
     ).length;
     const progressPct = Math.round(((currentIdx + 1) / session.questions.length) * 100);
     const lowTime = secondsLeft <= 30;
-    const canSubmit = answeredCount >= session.min_answers_required;
+    const canSubmit = answeredCount >= session.min_answers_required || secondsLeft === 0;
     const usesChoices = q.choices.length > 0;
 
     return (
       <div className="bg-pixel-grid min-h-screen bg-[#0B101E] px-4 py-8 text-slate-100 sm:px-6">
+        <span role="status" aria-live="polite" className="sr-only">
+          {timeAnnounce}
+        </span>
         <div className="mx-auto max-w-4xl">
           {/* Top Timer & Progress Bar */}
           <div className="mb-6 rounded-3xl border-2 border-[#263640] bg-[#131F24] p-5 shadow-xl">
@@ -387,7 +410,6 @@ export function AssessmentPage() {
                 </div>
 
                 <div
-                  aria-live="polite"
                   className={`flex items-center gap-2 rounded-xl border-2 px-3.5 py-2 font-pixel text-xs ${
                     lowTime
                       ? 'animate-pulse border-rose-500 bg-rose-500/15 text-rose-300'
@@ -512,20 +534,29 @@ export function AssessmentPage() {
                       ? 'Type Exact Predicted Output'
                       : 'Fill in the Blank Answer'}
                   </label>
-                  <input
-                    id={`assessment-input-${q.id}`}
-                    type="text"
-                    value={typeof answers[q.id] === 'string' ? String(answers[q.id]) : ''}
-                    onChange={(e) =>
-                      setAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))
-                    }
-                    placeholder={
-                      q.question_type === 'output_prediction'
-                        ? 'Enter exact stdout...'
-                        : 'Enter the missing keyword/value...'
-                    }
-                    className="font-code w-full rounded-2xl border-2 border-[#37464F] bg-[#0B101E] px-4 py-3 text-base text-white placeholder:text-slate-500 focus:border-[#1CB0F6] focus:outline-none"
-                  />
+                  {q.question_type === 'output_prediction' ? (
+                    <textarea
+                      id={`assessment-input-${q.id}`}
+                      rows={3}
+                      value={typeof answers[q.id] === 'string' ? String(answers[q.id]) : ''}
+                      onChange={(e) =>
+                        setAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))
+                      }
+                      placeholder="Enter exact stdout (multiple lines supported)..."
+                      className="font-code w-full rounded-2xl border-2 border-[#37464F] bg-[#0B101E] px-4 py-3 text-base text-white placeholder:text-slate-500 focus:border-[#1CB0F6] focus:outline-none"
+                    />
+                  ) : (
+                    <input
+                      id={`assessment-input-${q.id}`}
+                      type="text"
+                      value={typeof answers[q.id] === 'string' ? String(answers[q.id]) : ''}
+                      onChange={(e) =>
+                        setAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))
+                      }
+                      placeholder="Enter the missing keyword/value..."
+                      className="font-code w-full rounded-2xl border-2 border-[#37464F] bg-[#0B101E] px-4 py-3 text-base text-white placeholder:text-slate-500 focus:border-[#1CB0F6] focus:outline-none"
+                    />
+                  )}
                 </div>
               )}
 
@@ -634,6 +665,7 @@ export function AssessmentPage() {
         <div className="grid gap-5 md:grid-cols-3">
           {SKILL_TIERS.map((tier) => {
             const Icon = tier.icon;
+            const accent = isLight ? tier.lightColor : tier.color;
             return (
               <motion.button
                 key={tier.id}
@@ -646,12 +678,12 @@ export function AssessmentPage() {
                 <div>
                   <div
                     className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border-2 bg-[#0B101E]"
-                    style={{ borderColor: `${tier.color}66`, color: tier.color }}
+                    style={{ borderColor: `${accent}66`, color: accent }}
                   >
                     <Icon className="h-7 w-7" />
                   </div>
                   <h2 className="font-silkscreen text-2xl font-bold text-white">{tier.label}</h2>
-                  <p className="mt-1 text-xs font-extrabold uppercase tracking-wider" style={{ color: tier.color }}>
+                  <p className="mt-1 text-xs font-extrabold uppercase tracking-wider" style={{ color: accent }}>
                     {tier.subtitle}
                   </p>
                   <p className="mt-3 text-sm leading-relaxed text-slate-300">{tier.description}</p>
@@ -659,7 +691,7 @@ export function AssessmentPage() {
 
                 <div
                   className="mt-6 inline-flex items-center gap-1.5 font-silkscreen text-xs font-bold uppercase tracking-wider"
-                  style={{ color: tier.color }}
+                  style={{ color: accent }}
                 >
                   Start {tier.label} Trial
                   <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />

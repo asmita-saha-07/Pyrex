@@ -48,6 +48,7 @@ export interface User {
   unlocked_cosmetics: string[];
   equipped_cosmetics: string[];
   achievements: string[];
+  is_admin?: boolean;
 }
 
 export interface AuthResponse {
@@ -406,7 +407,7 @@ export interface EventSummary {
 }
 
 export interface EventDetail extends EventSummary {
-  session_id: number;
+  session_id: number | null;
   generation_source: string;
   questions: EventQuestion[];
   leaderboard: EventRanking[];
@@ -418,6 +419,7 @@ export interface EventSubmitResponse {
   correct_count: number;
   total_questions: number;
   time_taken_seconds: number;
+  timed_out?: boolean;
   xp_awarded: number;
   unlocked_cosmetic: CosmeticItem | null;
   rank: number;

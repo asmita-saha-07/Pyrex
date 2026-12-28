@@ -233,20 +233,50 @@ ACHIEVEMENTS_CATALOG: dict[str, dict[str, str]] = {
     },
     "chapter_2_master": {
         "id": "chapter_2_master",
-        "title": "Flow Sovereign",
-        "description": "Conquered the Level 2 Milestone Star: Control Flow.",
+        "title": "Fundamentals Master",
+        "description": "Conquered the World 2 Milestone Star: Python Fundamentals.",
         "icon": "star",
     },
     "chapter_3_master": {
         "id": "chapter_3_master",
-        "title": "Vault Architect",
-        "description": "Conquered the Level 3 Milestone Star: Data Structures.",
+        "title": "List Forger",
+        "description": "Conquered the World 3 Milestone Star: Python Lists.",
         "icon": "star",
     },
     "chapter_4_master": {
         "id": "chapter_4_master",
+        "title": "Loop Sovereign",
+        "description": "Conquered the World 4 Milestone Star: Python Loops.",
+        "icon": "star",
+    },
+    "chapter_5_master": {
+        "id": "chapter_5_master",
+        "title": "Set Alchemist",
+        "description": "Conquered the World 5 Milestone Star: Python Sets.",
+        "icon": "star",
+    },
+    "chapter_6_master": {
+        "id": "chapter_6_master",
+        "title": "Tuple Guardian",
+        "description": "Conquered the World 6 Milestone Star: Python Tuples.",
+        "icon": "star",
+    },
+    "chapter_7_master": {
+        "id": "chapter_7_master",
+        "title": "String Weaver",
+        "description": "Conquered the World 7 Milestone Star: Python Strings.",
+        "icon": "star",
+    },
+    "chapter_8_master": {
+        "id": "chapter_8_master",
+        "title": "Vault Architect",
+        "description": "Conquered the World 8 Milestone Star: Python Dictionaries.",
+        "icon": "star",
+    },
+    "chapter_9_master": {
+        "id": "chapter_9_master",
         "title": "Grand Interpreter",
-        "description": "Conquered the Level 4 Milestone Star: Functions & OOP.",
+        "description": "Conquered the World 9 Milestone Star: Python Functions.",
         "icon": "trophy",
     },
     "evolution_2": {
@@ -258,7 +288,7 @@ ACHIEVEMENTS_CATALOG: dict[str, dict[str, str]] = {
     "mascot_awakened": {
         "id": "mascot_awakened",
         "title": "Spirit Rekindled",
-        "description": "Restored Pip the spiritual owl to Stage 2+ power.",
+        "description": "Restored Pip the penguin companion to Stage 2+ power.",
         "icon": "zap",
     },
     "arena_challenger": {
@@ -389,7 +419,10 @@ def evaluate_dynamic_assessment(
                 or bool((code_ans or "").strip())
             )
         elif isinstance(raw_ans, int) and not isinstance(raw_ans, bool):
-            selected_idx = raw_ans
+            if q.choices:
+                selected_idx = raw_ans
+            else:
+                text_ans = str(raw_ans)
             has_val = True
         else:
             sval = str(raw_ans).strip()

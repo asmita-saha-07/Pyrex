@@ -13,14 +13,20 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { formatQuestionTypeLabel } from '../components/LessonModal';
+import { formatQuestionTypeLabel } from '../utils/questionLabels';
 import { PixelHourglassLoader, RetroCoinAnimation } from '../components/LottieWidgets';
 import { MascotGuideCard } from '../components/MascotStages';
 import { FloatingCloudPair } from '../components/PixelCloudDecor';
 import { PythonCodeEditor } from '../components/PythonCodeEditor';
 import { useAuth } from '../context/useAuth';
 import { useMascot } from '../context/useMascot';
-import { fetchEventDetail, fetchEvents, runPythonCode, submitEventEntry } from '../services/api';
+import {
+  fetchEventDetail,
+  fetchEvents,
+  runPythonCode,
+  startEventSession,
+  submitEventEntry,
+} from '../services/api';
 import type { EventDetail, EventSubmitResponse, EventSummary } from '../types/pyrex';
 
 function formatClock(sec: number): string {
@@ -48,17 +54,34 @@ export function EventsPage() {
     Record<string, { stdout: string; error: string | null; running: boolean }>
   >({});
   const [secondsLeft, setSecondsLeft] = useState(0);
+  const [timeAnnounce, setTimeAnnounce] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitResult, setSubmitResult] = useState<EventSubmitResponse | null>(null);
   const [arenaError, setArenaError] = useState<string | null>(null);
 
   const answersRef = useRef(answers);
   const startTimeRef = useRef<number>(0);
+  const deadlineMsRef = useRef<number>(0);
+  const openReqIdRef = useRef(0);
   const submittedRef = useRef(false);
 
   useEffect(() => {
     answersRef.current = answers;
   }, [answers]);
+
+  // Sync native <dialog> close (Escape key or button) so background countdown never auto-submits silently
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    const handleClose = () => {
+      dialog.returnValue = '';
+      openReqIdRef.current += 1;
+      setCompeting(false);
+      setTimeAnnounce('');
+    };
+    dialog.addEventListener('close', handleClose);
+    return () => dialog.removeEventListener('close', handleClose);
+  }, []);
 
   const reloadEvents = useCallback(async () => {
     try {
@@ -93,23 +116,32 @@ export function EventsPage() {
   }, [isAuthenticated]);
 
   const openEventArena = async (eventId: number) => {
+    const reqId = ++openReqIdRef.current;
     setLoadingDetail(true);
     setCompeting(false);
     setAnswers({});
     setOpenHints({});
     setSubmitResult(null);
     setArenaError(null);
+    setTimeAnnounce('');
     submittedRef.current = false;
-    dialogRef.current?.showModal();
+    if (dialogRef.current && !dialogRef.current.open) {
+      dialogRef.current.showModal();
+    }
 
     try {
+      // Read-only briefing & leaderboard (does not generate a timed session until Start is clicked)
       const detail = await fetchEventDetail(eventId);
+      if (openReqIdRef.current !== reqId) return;
       setActiveEvent(detail);
       setSecondsLeft(detail.time_limit_seconds);
     } catch (err) {
+      if (openReqIdRef.current !== reqId) return;
       setArenaError(err instanceof Error ? err.message : 'Could not load event.');
     } finally {
-      setLoadingDetail(false);
+      if (openReqIdRef.current === reqId) {
+        setLoadingDetail(false);
+      }
     }
   };
 
@@ -120,7 +152,7 @@ export function EventsPage() {
 
   const handleFinishEvent = useCallback(
     async (ev: EventDetail) => {
-      if (submittedRef.current) return;
+      if (submittedRef.current || ev.session_id == null) return;
       submittedRef.current = true;
       setSubmitting(true);
       setArenaError(null);
@@ -151,38 +183,49 @@ export function EventsPage() {
     [reloadEvents, setUserProfile, triggerCelebrate]
   );
 
-  // Countdown while actively competing
+  // Wall-clock deadline countdown so background tab throttling never drifts behind server UTC timer
   useEffect(() => {
     if (!competing || !activeEvent || submitResult) return;
-    const id = window.setInterval(() => {
-      setSecondsLeft((prev) => {
-        if (prev <= 1) {
-          window.clearInterval(id);
-          void handleFinishEvent(activeEvent);
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => window.clearInterval(id);
-  }, [competing, activeEvent, submitResult, handleFinishEvent]);
 
-  const handleBeginCompetition = async (refreshQuestions = false) => {
-    if (!activeEvent) return;
-    let targetEvent = activeEvent;
-    if (refreshQuestions) {
-      setLoadingDetail(true);
-      try {
-        targetEvent = await fetchEventDetail(activeEvent.id);
-        setActiveEvent(targetEvent);
-      } catch (err) {
-        setArenaError(err instanceof Error ? err.message : 'Could not refresh event questions.');
-        setLoadingDetail(false);
-        return;
-      } finally {
-        setLoadingDetail(false);
+    const syncClock = () => {
+      const rem = Math.max(0, Math.ceil((deadlineMsRef.current - Date.now()) / 1000));
+      setSecondsLeft(rem);
+      if (rem === 60 || rem === 30 || rem === 10) {
+        setTimeAnnounce(`${rem} seconds remaining`);
       }
+    };
+    syncClock();
+    const id = window.setInterval(syncClock, 250);
+    document.addEventListener('visibilitychange', syncClock);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener('visibilitychange', syncClock);
+    };
+  }, [competing, activeEvent, submitResult]);
+
+  // Auto-submit cleanly from an effect (never inside a setState updater) when deadline expires
+  useEffect(() => {
+    if (competing && activeEvent && !submitResult && secondsLeft === 0 && !submittedRef.current) {
+      void handleFinishEvent(activeEvent);
     }
+  }, [competing, activeEvent, submitResult, secondsLeft, handleFinishEvent]);
+
+  const handleBeginCompetition = async () => {
+    if (!activeEvent) return;
+    setLoadingDetail(true);
+    setArenaError(null);
+    let targetEvent: EventDetail;
+    try {
+      targetEvent = await startEventSession(activeEvent.id);
+      setActiveEvent(targetEvent);
+    } catch (err) {
+      setArenaError(err instanceof Error ? err.message : 'Could not start event challenge.');
+      setLoadingDetail(false);
+      return;
+    } finally {
+      setLoadingDetail(false);
+    }
+
     const initAnswers: Record<string, number | string> = {};
     for (const q of targetEvent.questions) {
       if ((q.question_type === 'code' || q.question_type === 'debugging') && q.starter_code) {
@@ -194,8 +237,11 @@ export function EventsPage() {
     setSandboxOutputs({});
     setSubmitResult(null);
     setArenaError(null);
+    setTimeAnnounce('');
     submittedRef.current = false;
-    startTimeRef.current = Date.now();
+    const nowMs = Date.now();
+    startTimeRef.current = nowMs;
+    deadlineMsRef.current = nowMs + targetEvent.time_limit_seconds * 1000;
     setSecondsLeft(targetEvent.time_limit_seconds);
     setCompeting(true);
   };
@@ -455,7 +501,7 @@ export function EventsPage() {
                   <div className="flex justify-end gap-3">
                     <button
                       type="button"
-                      onClick={() => void handleBeginCompetition(true)}
+                      onClick={() => void handleBeginCompetition()}
                       className="btn-3d rounded-xl border-2 border-[#37464F] border-b-4 bg-[#202F36] px-4 py-2.5 text-xs font-extrabold uppercase text-slate-200"
                     >
                       Try Again (Fresh Questions)
@@ -472,12 +518,32 @@ export function EventsPage() {
               ) : competing ? (
                 /* Live Timed Quiz View */
                 <div className="space-y-5">
+                  <span role="status" aria-live="polite" className="sr-only">
+                    {timeAnnounce}
+                  </span>
                   <div className="sticky top-0 z-10 flex items-center justify-between rounded-2xl border-2 border-[#334155] bg-[#131F24] px-4 py-3">
                     <span className="text-xs font-extrabold text-slate-300">
-                      Answered {Object.keys(answers).length} / {activeEvent.questions.length}
+                      Answered{' '}
+                      {
+                        activeEvent.questions.filter((q) => {
+                          const v = answers[q.id];
+                          if (typeof v === 'number') return true;
+                          if (typeof v !== 'string') return false;
+                          const trimmed = v.trim();
+                          if (!trimmed) return false;
+                          if (
+                            (q.question_type === 'code' || q.question_type === 'debugging') &&
+                            q.starter_code &&
+                            trimmed === q.starter_code.trim()
+                          ) {
+                            return false;
+                          }
+                          return true;
+                        }).length
+                      }{' '}
+                      / {activeEvent.questions.length}
                     </span>
                     <span
-                      aria-live="polite"
                       className={`inline-flex items-center gap-1.5 font-pixel text-xs ${
                         secondsLeft <= 20 ? 'animate-pulse text-rose-400' : 'text-[#FF9600]'
                       }`}
@@ -590,6 +656,16 @@ export function EventsPage() {
                                 </div>
                               )}
                             </div>
+                          ) : q.question_type === 'output_prediction' ? (
+                            <textarea
+                              rows={3}
+                              value={typeof answers[q.id] === 'string' ? String(answers[q.id]) : ''}
+                              onChange={(e) =>
+                                setAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))
+                              }
+                              placeholder="Type exact console output (multiple lines supported)..."
+                              className="font-code mt-3 w-full rounded-xl border-2 border-[#37464F] bg-[#0B101E] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-[#1CB0F6] focus:outline-none"
+                            />
                           ) : (
                             <input
                               type="text"
@@ -597,11 +673,7 @@ export function EventsPage() {
                               onChange={(e) =>
                                 setAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))
                               }
-                              placeholder={
-                                q.question_type === 'output_prediction'
-                                  ? 'Type exact output...'
-                                  : 'Fill in the blank...'
-                              }
+                              placeholder="Fill in the blank..."
                               className="font-code mt-3 w-full rounded-xl border-2 border-[#37464F] bg-[#0B101E] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-[#1CB0F6] focus:outline-none"
                             />
                           )}
@@ -632,7 +704,16 @@ export function EventsPage() {
                     })}
                   </div>
 
-                  <div className="flex justify-end gap-3 pt-2">
+                  <div className="flex flex-wrap justify-end gap-3 pt-2">
+                    {secondsLeft === 0 && arenaError && (
+                      <button
+                        type="button"
+                        onClick={() => void handleBeginCompetition()}
+                        className="btn-3d rounded-2xl border-2 border-[#37464F] border-b-4 bg-[#202F36] px-5 py-3 text-xs font-extrabold uppercase text-slate-200"
+                      >
+                        Start Fresh Run
+                      </button>
+                    )}
                     <button
                       type="button"
                       disabled={submitting}
@@ -660,7 +741,7 @@ export function EventsPage() {
                     {isAuthenticated ? (
                       <button
                         type="button"
-                        onClick={() => void handleBeginCompetition(true)}
+                        onClick={() => void handleBeginCompetition()}
                         className="btn-3d flex w-full items-center justify-center gap-2 rounded-2xl border-b-4 border-[#46A302] bg-[#58CC02] px-6 py-3.5 font-silkscreen text-xs font-bold uppercase text-[#0B101E] active:border-b-0"
                       >
                         <Swords className="h-4 w-4" />

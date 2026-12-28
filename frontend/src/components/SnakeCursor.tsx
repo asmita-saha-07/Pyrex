@@ -63,9 +63,9 @@ export function SnakeCursor() {
     };
   }, []);
 
-  // Periodic blinking + tongue flicker
+  // Periodic blinking + tongue flicker (only active when cursor is visible)
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || !visible) return;
     let blinkTimeout: number | null = null;
     const blinkInterval = window.setInterval(() => {
       setIsBlinking(true);
@@ -79,35 +79,64 @@ export function SnakeCursor() {
       window.clearInterval(tongueInterval);
       if (blinkTimeout !== null) window.clearTimeout(blinkTimeout);
     };
-  }, [enabled]);
+  }, [enabled, visible]);
 
-  // 60fps pointer tracking + spring-trail RAF loop
+  // On-demand pointer tracking + spring-trail RAF loop (auto-pauses when stationary)
   useEffect(() => {
     if (!enabled) return;
 
     let rafId = 0;
     const sparkleTimers = new Set<number>();
 
+    const startLoop = () => {
+      if (rafId === 0) {
+        rafId = window.requestAnimationFrame(tick);
+      }
+    };
+
     const onMouseMove = (e: MouseEvent) => {
       mousePos.current.x = e.clientX;
       mousePos.current.y = e.clientY;
-      setVisible((prev) => (prev ? prev : true));
 
       const target = e.target as HTMLElement | null;
+      const inTextOrDialog = Boolean(
+        target?.closest('input, textarea, [contenteditable="true"], .cm-editor, dialog[open]')
+      );
+      setVisible((prev) => {
+        const next = !inTextOrDialog;
+        return prev === next ? prev : next;
+      });
+
       const interactive = Boolean(
-        target?.closest('a, button, input, textarea, select, [role="button"], [data-interactive]')
+        !inTextOrDialog &&
+          target?.closest('a, button, select, [role="button"], [data-interactive]')
       );
       if (isHoveringRef.current !== interactive) {
         isHoveringRef.current = interactive;
         setIsHovering(interactive);
       }
+
+      if (!inTextOrDialog) {
+        startLoop();
+      }
     };
 
-    const onMouseLeave = () => setVisible(false);
+    const onMouseLeave = () => {
+      setVisible(false);
+      if (rafId !== 0) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
 
     const onMouseDown = (e: MouseEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('input, textarea, [contenteditable="true"], .cm-editor, dialog[open]')) {
+        return;
+      }
       isChompingRef.current = true;
       setIsChomping(true);
+      startLoop();
       if (chompTimerRef.current) window.clearTimeout(chompTimerRef.current);
       chompTimerRef.current = window.setTimeout(() => {
         isChompingRef.current = false;
@@ -137,6 +166,7 @@ export function SnakeCursor() {
     };
 
     const tick = () => {
+      rafId = 0;
       const pts = trail.current;
       pts[0].x += (mousePos.current.x - pts[0].x) * 0.55;
       pts[0].y += (mousePos.current.y - pts[0].y) * 0.55;
@@ -167,16 +197,20 @@ export function SnakeCursor() {
         seg3Ref.current.style.transform = `translate3d(${pts[3].x - 4}px, ${pts[3].y - 4 + wag}px, 0)`;
       }
 
-      rafId = window.requestAnimationFrame(tick);
+      // Stop looping once tail settles near cursor to avoid continuous idle GPU/CPU work
+      const dist =
+        Math.abs(mousePos.current.x - pts[3].x) + Math.abs(mousePos.current.y - pts[3].y);
+      if (dist > 0.8 || chomping) {
+        rafId = window.requestAnimationFrame(tick);
+      }
     };
 
     window.addEventListener('mousemove', onMouseMove, { passive: true });
     document.addEventListener('mouseleave', onMouseLeave);
     window.addEventListener('mousedown', onMouseDown);
-    rafId = window.requestAnimationFrame(tick);
 
     return () => {
-      window.cancelAnimationFrame(rafId);
+      if (rafId !== 0) window.cancelAnimationFrame(rafId);
       window.removeEventListener('mousemove', onMouseMove);
       document.removeEventListener('mouseleave', onMouseLeave);
       window.removeEventListener('mousedown', onMouseDown);

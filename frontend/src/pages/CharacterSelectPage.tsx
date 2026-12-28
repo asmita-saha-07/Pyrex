@@ -8,12 +8,15 @@ import { MascotGuideCard } from '../components/MascotStages';
 import { FloatingCloudPair } from '../components/PixelCloudDecor';
 import { useAuth } from '../context/useAuth';
 import { useMascot } from '../context/useMascot';
+import { useTheme } from '../context/useTheme';
+import { resolveReadableAccent } from '../utils/themeColors';
 import { fetchCharacters, selectCharacterClass } from '../services/api';
 import type { CharacterClassInfo } from '../types/pyrex';
 
 export function CharacterSelectPage() {
   const { user, isAuthenticated, isLoading, setUserProfile } = useAuth();
   const { triggerCelebrate } = useMascot();
+  const { isLight } = useTheme();
   const navigate = useNavigate();
 
   const [characters, setCharacters] = useState<CharacterClassInfo[]>([]);
@@ -207,7 +210,7 @@ export function CharacterSelectPage() {
                   <div className="text-center sm:text-left">
                     <span
                       className="font-pixel text-[10px] uppercase tracking-wider"
-                      style={{ color: activeChar.theme_color }}
+                      style={{ color: resolveReadableAccent(activeChar.theme_color, isLight) }}
                     >
                       {activeChar.is_common ? 'Universal Hero (Char for All)' : activeChar.title}
                     </span>
@@ -239,7 +242,7 @@ export function CharacterSelectPage() {
                         <p className="mt-1 text-xs font-extrabold text-white">{st.name}</p>
                         <p
                           className="mt-0.5 text-[10px] font-bold"
-                          style={{ color: activeChar.accent_color }}
+                          style={{ color: resolveReadableAccent(activeChar.accent_color, isLight) }}
                         >
                           {st.min_xp} XP
                         </p>

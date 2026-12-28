@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 
 class UserDoc(BaseModel):
@@ -12,6 +12,7 @@ class UserDoc(BaseModel):
     id: int
     email: str
     username: str
+    username_lower: str = ""
     hashed_password: str
     xp: int = 0
     streak: int = 1
@@ -24,6 +25,12 @@ class UserDoc(BaseModel):
     unlocked_cosmetics: list[str] = Field(default_factory=list)
     equipped_cosmetics: list[str] = Field(default_factory=list)
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
+    @model_validator(mode="after")
+    def _populate_username_lower(self) -> "UserDoc":
+        if not self.username_lower and self.username:
+            self.username_lower = self.username.strip().lower()
+        return self
 
 
 class StudySectionDoc(BaseModel):

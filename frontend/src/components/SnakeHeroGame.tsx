@@ -141,6 +141,7 @@ export function SnakeHeroGame() {
   const prefersReduced = useReducedMotion();
   const { triggerCelebrate } = useMascot();
 
+  const containerRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const snakeRef = useRef<Point[]>(createInitialSnake());
   const dirRef = useRef<Point>(DIRS.RIGHT);
@@ -212,7 +213,8 @@ export function SnakeHeroGame() {
     }
   }, []);
 
-  // Seamless keyboard takeover (WASD + Arrow Keys) without reloading
+  // Seamless keyboard takeover (WASD + Arrow Keys) ONLY while actively playing
+  // or when keyboard focus is inside the Snake arcade widget (never hijack landing page scroll!)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -222,6 +224,16 @@ export function SnakeHeroGame() {
           target.tagName === 'TEXTAREA' ||
           target.isContentEditable)
       ) {
+        return;
+      }
+
+      const isFocusedInside = Boolean(
+        containerRef.current &&
+          document.activeElement &&
+          containerRef.current.contains(document.activeElement)
+      );
+      const isPlaying = modeRef.current === 'player';
+      if (!isPlaying && !isFocusedInside) {
         return;
       }
 
@@ -364,7 +376,7 @@ export function SnakeHeroGame() {
           // 2. Collectible Glowing Pixel Gem
           const food = foodRef.current;
           const gemColor = GEM_COLORS[gemColorIdxRef.current % GEM_COLORS.length];
-          const pulse = Math.sin(now * 0.008) * 1.6;
+          const pulse = prefersReduced ? 0 : Math.sin(now * 0.008) * 1.6;
           const fx = food.x * CELL + CELL / 2;
           const fy = food.y * CELL + CELL / 2;
 
@@ -444,17 +456,24 @@ export function SnakeHeroGame() {
         }
       }
 
+      // Pause continuous RAF when game is paused/over and popups finished fading
+      if ((pausedRef.current || gameOverRef.current) && popupsRef.current.length === 0) {
+        return;
+      }
       rafId = window.requestAnimationFrame(draw);
     };
 
     rafId = window.requestAnimationFrame(draw);
     return () => window.cancelAnimationFrame(rafId);
-  }, [triggerCelebrate]);
+  }, [triggerCelebrate, prefersReduced, paused, gameOver, mode]);
 
   return (
     <div
+      ref={containerRef}
+      tabIndex={0}
+      aria-label="Playable Pyrex Snake Arcade — focus or click Play to steer with Arrow keys or WASD"
       data-surface="dark-code"
-      className="relative overflow-hidden rounded-3xl border-4 border-[#334155] bg-[#0D152B] p-3 shadow-[0_20px_60px_rgba(0,0,0,0.45)] sm:p-4"
+      className="relative overflow-hidden rounded-3xl border-4 border-[#334155] bg-[#0D152B] p-3 shadow-[0_20px_60px_rgba(0,0,0,0.45)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[#1CB0F6] sm:p-4"
     >
       {/* Arcade Bezel Top HUD */}
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border-2 border-[#1E293B] bg-[#090E1E] px-3.5 py-2.5">

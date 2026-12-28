@@ -74,6 +74,7 @@ class UserOut(BaseModel):
     unlocked_cosmetics: list[str] = []
     equipped_cosmetics: list[str] = []
     achievements: list[str] = []
+    is_admin: bool = False
 
 
 class TokenResponse(BaseModel):
@@ -504,9 +505,9 @@ class EventSummaryOut(BaseModel):
 
 
 class EventDetailOut(EventSummaryOut):
-    session_id: int
+    session_id: int | None = None
     generation_source: str = "curriculum_engine"
-    questions: list[EventQuestionOut]
+    questions: list[EventQuestionOut] = []
     leaderboard: list[EventRankingOut]
 
 
@@ -522,6 +523,7 @@ class EventSubmitResponse(BaseModel):
     correct_count: int
     total_questions: int
     time_taken_seconds: int
+    timed_out: bool = False
     xp_awarded: int
     unlocked_cosmetic: CosmeticOut | None = None
     rank: int

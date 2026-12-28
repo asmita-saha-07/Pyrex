@@ -100,13 +100,38 @@ def _solve_question_from_db(q: DynamicQuestionDoc) -> dict:
         if q.choices and q.correct_choice_index is not None:
             return {"selected_choice_index": q.correct_choice_index}
         return {"text_answer": q.expected_output}
-    # code or debugging: construct valid Python that outputs expected_output and satisfies keywords
-    kw_comments = ""
+    # code or debugging: construct valid executable Python that outputs expected_output and satisfies keywords
     code_lines: list[str] = []
-    for kw in q.expected_keywords:
-        if kw not in ("print(",):
-            kw_comments += f"# {kw}\n"
-    code_lines.append(kw_comments)
+    kws = [kw for kw in q.expected_keywords if kw not in ("print(",)]
+    if kws:
+        # Emit real (non-comment) Python constructs inside an unreachable branch so
+        # keyword verification passes genuinely without relying on comment bypasses.
+        helper_stmts: list[str] = []
+        for kw in kws:
+            k = kw.strip()
+            if k in ("for", "for "):
+                helper_stmts.append("for _i in range(0): pass")
+            elif k in ("while", "while "):
+                helper_stmts.append("while False: pass")
+            elif k in ("def", "def "):
+                helper_stmts.append("def _fn(): return None")
+            elif k in ("return", "return "):
+                helper_stmts.append("def _fn2(): return 0")
+            elif k in ("class", "class "):
+                helper_stmts.append("class _Cls:\n            def __init__(self): pass")
+            elif k in ("if", "if "):
+                helper_stmts.append("if False: pass")
+            elif k == "range(":
+                helper_stmts.append("list(range(0))")
+            elif k == "len(":
+                helper_stmts.append("len([])")
+            elif k.endswith("("):
+                helper_stmts.append(f"_x = {k})")
+            else:
+                helper_stmts.append(f"_k = {k!r}")
+        code_lines.append("if False:")
+        for stmt in helper_stmts:
+            code_lines.append(f"    {stmt}")
     code_lines.append(f"print({q.expected_output!r})")
     return {"code": "\n".join(code_lines)}
 
@@ -379,7 +404,8 @@ def test_dynamic_quizzes_sandbox_progression_and_events(client: TestClient):
     assert res_auth.json()["correct"] is True
     assert res_auth.json()["total_xp"] == xp_before + 25
 
-    res_repeat = client.post(
+    # Replaying the exact same completed lesson session is rejected with 409
+    res_replay = client.post(
         "/api/lessons/submit",
         headers=headers,
         json={
@@ -388,6 +414,30 @@ def test_dynamic_quizzes_sandbox_progression_and_events(client: TestClient):
             "session_id": auth_l1.json()["session_id"],
             "question_id": l1_q.id,
             **l1_ans,
+        },
+    )
+    assert res_replay.status_code == 409
+
+    # Starting a fresh session for an already-completed lesson succeeds without awarding duplicate XP
+    auth_l1_fresh = client.post(
+        "/api/quiz/start",
+        headers=headers,
+        json={"module_id": 1, "lesson_id": 1, "count": 1},
+    )
+    assert auth_l1_fresh.status_code == 200
+    raw_l1_fresh = db["quiz_sessions"].find_one({"id": auth_l1_fresh.json()["session_id"]})
+    l1_q_fresh = DynamicQuestionDoc.model_validate(raw_l1_fresh["questions"][0])
+    l1_ans_fresh = _solve_question_from_db(l1_q_fresh)
+
+    res_repeat = client.post(
+        "/api/lessons/submit",
+        headers=headers,
+        json={
+            "module_id": 1,
+            "lesson_id": 1,
+            "session_id": auth_l1_fresh.json()["session_id"],
+            "question_id": l1_q_fresh.id,
+            **l1_ans_fresh,
         },
     )
     assert res_repeat.status_code == 200
@@ -439,12 +489,17 @@ def test_dynamic_quizzes_sandbox_progression_and_events(client: TestClient):
     assert lb_week.status_code == 200
     assert lb_week.json()["entries"][0]["username"] == "pip_owl"
 
-    # Dynamic Competitive Events: list, detail (dynamic session), submit, unlock cosmetic & equip
+    # Dynamic Competitive Events: list, read-only detail, authenticated start, submit, unlock cosmetic & equip
     evs = client.get("/api/events", headers=headers)
     assert evs.status_code == 200
     assert len(evs.json()) == 4
 
-    ev1 = client.get("/api/events/1", headers=headers)
+    ev1_brief = client.get("/api/events/1", headers=headers)
+    assert ev1_brief.status_code == 200
+    assert ev1_brief.json()["session_id"] is None
+    assert ev1_brief.json()["questions"] == []
+
+    ev1 = client.post("/api/events/1/start", headers=headers)
     assert ev1.status_code == 200
     ev1_data = ev1.json()
     assert ev1_data["session_id"] > 0
@@ -789,13 +844,71 @@ def test_sandbox_security_hardening(client: TestClient):
     assert r7.json()["success"] is False
     assert "Output limit exceeded" in (r7.json()["error"] or "")
 
-    # 5. Legitimate Python formatting & pow() continue working
+    # 5. Legitimate Python formatting, OOP classes, type(), global, and exceptions work
     r8 = client.post(
         "/api/lessons/run",
         json={"code": 'print("Hello {}".format("Pyrex"), pow(2, 10))'},
     )
     assert r8.json()["success"] is True
     assert r8.json()["stdout"].strip() == "Hello Pyrex 1024"
+
+    r_oop = client.post(
+        "/api/lessons/run",
+        json={
+            "code": (
+                "class Unit:\n"
+                "    def __init__(self, hp):\n"
+                "        self.hp = hp\n"
+                "    def hit(self, dmg):\n"
+                "        self.hp -= dmg\n"
+                "u = Unit(47)\n"
+                "u.hit(20)\n"
+                "print(u.hp)\n"
+            )
+        },
+    )
+    assert r_oop.json()["success"] is True
+    assert r_oop.json()["stdout"].strip() == "27"
+
+    r_type = client.post("/api/lessons/run", json={"code": "print(type(42))"})
+    assert r_type.json()["success"] is True
+    assert "int" in r_type.json()["stdout"]
+
+    r_type_3arg = client.post("/api/lessons/run", json={"code": 'type("Evil", (), {})'})
+    assert r_type_3arg.json()["success"] is False
+
+    r_global = client.post(
+        "/api/lessons/run",
+        json={"code": "x = 1\ndef f():\n    global x\n    x = 9\nf()\nprint(x)"},
+    )
+    assert r_global.json()["success"] is True
+    assert r_global.json()["stdout"].strip() == "9"
+
+    r_exc = client.post(
+        "/api/lessons/run",
+        json={"code": 'try:\n    1 / 0\nexcept ZeroDivisionError:\n    print("safe")'},
+    )
+    assert r_exc.json()["success"] is True
+    assert r_exc.json()["stdout"].strip() == "safe"
+
+    # 6. MatchClass, GeneratorExp, variable exponent/sequence bombs blocked
+    r_match = client.post(
+        "/api/lessons/run",
+        json={"code": "match ():\n    case list(append=a):\n        print(a)"},
+    )
+    assert r_match.json()["success"] is False
+
+    r_gen = client.post(
+        "/api/lessons/run",
+        json={"code": "g = (x for x in [1, 2])\nprint(g)"},
+    )
+    assert r_gen.json()["success"] is False
+
+    r_vpow = client.post("/api/lessons/run", json={"code": "e = 1000000\nprint(2 ** e)"})
+    assert r_vpow.json()["success"] is False
+
+    r_vmul = client.post("/api/lessons/run", json={"code": 's = "a" * 100000\nprint(len(s * 100000))'})
+    assert r_vmul.json()["success"] is False
 
 
 def test_security_auth_headers_idor_replay_and_uploads(client: TestClient, monkeypatch):
@@ -843,9 +956,21 @@ def test_security_auth_headers_idor_replay_and_uploads(client: TestClient, monke
     h_u1 = {"Authorization": f"Bearer {login_u1.json()['access_token']}"}
 
     # Cross-user event session submission returns 403; replay by owner returns 409
-    ev1 = client.get("/api/events/1", headers=h_u1)
+    ev1_brief = client.get("/api/events/1", headers=h_u1)
+    assert ev1_brief.status_code == 200
+    assert ev1_brief.json()["session_id"] is None
+
+    ev1 = client.post("/api/events/1/start", headers=h_u1)
     assert ev1.status_code == 200
     ev1_sid = ev1.json()["session_id"]
+
+    # Event session cannot be invalidated via /api/quiz/submit
+    wrong_ep = client.post(
+        "/api/quiz/submit",
+        headers=h_u1,
+        json={"session_id": ev1_sid, "answers": []},
+    )
+    assert wrong_ep.status_code == 403
 
     idor_ev = client.post(
         "/api/events/1/submit",
@@ -868,12 +993,80 @@ def test_security_auth_headers_idor_replay_and_uploads(client: TestClient, monke
     )
     assert replay_ev.status_code == 409
 
-    # Cross-module lesson session spoofing returns 403
+    # Cross-module & reusable module_quiz -> lesson milestone bypass returns 403
     curr_mods = client.get("/api/curriculum", headers=h_u1).json()["modules"]
     mod1_id = curr_mods[0]["id"]
     mod1_lesson_id = curr_mods[0]["lessons"][0]["id"]
+    mod1_milestone_id = curr_mods[0]["lessons"][-1]["id"]
     mod2_id = curr_mods[1]["id"]
     mod2_lesson_id = curr_mods[1]["lessons"][0]["id"]
+
+    # A module_quiz session (lesson_id=None) must NOT be accepted by /api/lessons/submit
+    mq = client.post(
+        "/api/quiz/start",
+        headers=h_u1,
+        json={"module_id": mod1_id, "count": 1, "difficulty": "easy", "question_types": ["mcq"]},
+    )
+    assert mq.status_code == 200
+    mq_bypass = client.post(
+        "/api/lessons/submit",
+        headers=h_u1,
+        json={
+            "module_id": mod1_id,
+            "lesson_id": mod1_milestone_id,
+            "session_id": mq.json()["session_id"],
+            "question_id": mq.json()["questions"][0]["id"],
+            "selected_choice_index": 0,
+        },
+    )
+    assert mq_bypass.status_code == 403
+
+    # Grading checks: code fill_blank is case-sensitive, output_prediction preserves quotes, comment keyword bypass fails
+    from question_generator import grade_dynamic_question
+
+    q_fb = DynamicQuestionDoc(
+        id="t_fb",
+        question_type="fill_blank",
+        difficulty="easy",
+        topic="Syntax",
+        module_id=mod1_id,
+        title="Case Check",
+        prompt="Fill blank",
+        code_snippet="____('hi')",
+        accepted_answers=["print"],
+        expected_output="print",
+    )
+    assert grade_dynamic_question(q_fb, text_answer="Print")["correct"] is False
+    assert grade_dynamic_question(q_fb, text_answer="print")["correct"] is True
+
+    q_out = DynamicQuestionDoc(
+        id="t_out",
+        question_type="output_prediction",
+        difficulty="easy",
+        topic="Strings",
+        module_id=mod1_id,
+        title="Quote Check",
+        prompt="Output?",
+        code_snippet='print("Hello")',
+        expected_output="Hello",
+        accepted_answers=["Hello"],
+    )
+    assert grade_dynamic_question(q_out, text_answer='"Hello"')["correct"] is False
+    assert grade_dynamic_question(q_out, text_answer="Hello")["correct"] is True
+
+    q_code = DynamicQuestionDoc(
+        id="t_code",
+        question_type="code",
+        difficulty="medium",
+        topic="Loops",
+        module_id=mod1_id,
+        title="Loop Check",
+        prompt="Use for loop",
+        expected_output="1",
+        expected_keywords=["for "],
+    )
+    assert grade_dynamic_question(q_code, code="# for \nprint(1)")["correct"] is False
+    assert grade_dynamic_question(q_code, code="for i in range(1):\n    print(1)")["correct"] is True
 
     mod1_q = client.post(
         "/api/quiz/start",

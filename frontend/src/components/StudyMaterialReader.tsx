@@ -11,7 +11,7 @@ import {
   Sparkles,
   Terminal,
 } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { runPythonCode } from '../services/api';
 import type { ModuleStudyMaterial } from '../types/pyrex';
 import { getModulePdfProgress, markModuleTheoryExplored } from '../utils/theoryProgress';
@@ -33,7 +33,11 @@ interface StudyMaterialReaderProps {
  * 2. Interactive Theory — section-by-section notes with live editable Python sandbox examples.
  * Includes a prominent Skip Theory button in both modes so learners can jump straight to challenges anytime.
  */
-export function StudyMaterialReader({
+export function StudyMaterialReader(props: StudyMaterialReaderProps) {
+  return <StudyMaterialReaderInner key={props.material.module_id} {...props} />;
+}
+
+function StudyMaterialReaderInner({
   material,
   primaryActionLabel = 'Start Module Challenges',
   onPrimaryAction,
@@ -58,22 +62,25 @@ export function StudyMaterialReader({
     Record<string, { running: boolean; stdout: string; error: string | null }>
   >({});
 
-  // Reset state when switching modules
+  // Stabilize onExplored callback in a ref so parent re-renders never trigger an effect loop
+  const onExploredRef = useRef(onExplored);
   useEffect(() => {
-    setViewMode(material.pdf_available ? 'pdf' : 'interactive');
-    setPdfReadPct(getModulePdfProgress(material.module_id));
-    setSlideIdx(0);
-    setEditableCode({});
-    setRunState({});
-  }, [material.module_id, material.pdf_available]);
+    onExploredRef.current = onExplored;
+  }, [onExplored]);
+  const notifiedExploredRef = useRef(false);
 
   // Mark module theory as explored once the learner steps past overview in interactive mode
   useEffect(() => {
-    if (viewMode === 'interactive' && (slideIdx > 0 || totalSlides <= 1)) {
+    if (
+      !notifiedExploredRef.current &&
+      viewMode === 'interactive' &&
+      (slideIdx > 0 || totalSlides <= 1)
+    ) {
+      notifiedExploredRef.current = true;
       markModuleTheoryExplored(material.module_id);
-      onExplored?.(material.module_id);
+      onExploredRef.current?.(material.module_id);
     }
-  }, [viewMode, slideIdx, totalSlides, material.module_id, onExplored]);
+  }, [viewMode, slideIdx, totalSlides, material.module_id]);
 
   const isOverview = slideIdx === 0;
   const isKeyTerms = hasKeyTerms && slideIdx === totalSlides - 1;

@@ -26,8 +26,9 @@ import type {
   ModuleItem,
   ModuleStudyMaterial,
 } from '../types/pyrex';
+import { attachDialogLightDismissFallback } from '../utils/dialogHelpers';
 import { hasExploredModuleTheory, markModuleTheoryExplored } from '../utils/theoryProgress';
-import { formatQuestionTypeLabel } from './LessonModal';
+import { formatQuestionTypeLabel } from '../utils/questionLabels';
 import { PythonCodeEditor } from './PythonCodeEditor';
 import { StudyMaterialReader } from './StudyMaterialReader';
 import { playFeedbackTone } from '../utils/soundEffects';
@@ -48,9 +49,7 @@ export function DynamicChapterQuizModal({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const onCloseRef = useRef(onClose);
   const titleId = useId();
-  const { refreshUser, triggerCourseComplete } = useAuth();
   const { setLessonActive } = useMascot();
-  const moduleId = module?.id ?? null;
 
   useEffect(() => {
     onCloseRef.current = onClose;
@@ -63,12 +62,74 @@ export function DynamicChapterQuizModal({
     return () => setLessonActive(false);
   }, [open, setLessonActive]);
 
-  const [activeTab, setActiveTab] = useState<'theory' | 'quiz'>('theory');
+  // Keep dialog close event + light-dismiss fallback synced
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    const cleanupFallback = attachDialogLightDismissFallback(dialog);
+    const handleClose = () => {
+      dialog.returnValue = '';
+      onCloseRef.current();
+    };
+    dialog.addEventListener('close', handleClose);
+    return () => {
+      cleanupFallback();
+      dialog.removeEventListener('close', handleClose);
+    };
+  }, []);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (open && module && !dialog.open) {
+      dialog.showModal();
+    } else if ((!open || !module) && dialog.open) {
+      dialog.close();
+    }
+  }, [open, module]);
+
+  return (
+    <dialog
+      ref={dialogRef}
+      {...({ closedby: 'any' } as Record<string, string>)}
+      aria-labelledby={titleId}
+      className="m-auto max-h-[92vh] w-[min(96vw,900px)] overflow-y-auto rounded-3xl border-2 border-[#334155] bg-[#0B101E] p-0 text-slate-100 shadow-2xl"
+    >
+      {open && module && (
+        <DynamicChapterQuizModalInner
+          key={module.id}
+          module={module}
+          titleId={titleId}
+          onClose={() => dialogRef.current?.close()}
+          onTheoryExplored={onTheoryExplored}
+        />
+      )}
+    </dialog>
+  );
+}
+
+function DynamicChapterQuizModalInner({
+  module,
+  titleId,
+  onClose,
+  onTheoryExplored,
+}: {
+  module: ModuleItem;
+  titleId: string;
+  onClose: () => void;
+  onTheoryExplored?: (moduleId: number) => void;
+}) {
+  const { refreshUser, triggerCourseComplete } = useAuth();
+  const initialExplored = hasExploredModuleTheory(module.id);
+
+  const [activeTab, setActiveTab] = useState<'theory' | 'quiz'>(() =>
+    initialExplored ? 'quiz' : 'theory'
+  );
   const [studyMaterial, setStudyMaterial] = useState<ModuleStudyMaterial | null>(null);
-  const [loadingTheory, setLoadingTheory] = useState(false);
+  const [loadingTheory, setLoadingTheory] = useState(true);
 
   const [session, setSession] = useState<DynamicQuizStartResponse | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(initialExplored);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -80,89 +141,92 @@ export function DynamicChapterQuizModal({
     Record<string, { stdout: string; error: string | null; running: boolean }>
   >({});
   const [result, setResult] = useState<DynamicQuizSubmitResponse | null>(null);
+  const quizReqIdRef = useRef(0);
 
   const loadQuiz = useCallback(async (modId: number) => {
-      setLoading(true);
-      setError(null);
-      setResult(null);
-      setChoiceAnswers({});
-      setTextAnswers({});
-      setOpenHints({});
-      setSandboxOutputs({});
+    const reqId = ++quizReqIdRef.current;
+    setLoading(true);
+    setError(null);
+    setResult(null);
+    setChoiceAnswers({});
+    setTextAnswers({});
+    setOpenHints({});
+    setSandboxOutputs({});
 
-      try {
-        const res = await startDynamicQuiz({
-          module_id: modId,
-          difficulty: 'auto',
-          count: 5,
-        });
-        setSession(res);
-        const initialCode: Record<string, string> = {};
-        for (const q of res.questions) {
-          if (q.question_type === 'code' || q.question_type === 'debugging') {
-            initialCode[q.id] = q.starter_code || '';
-          }
+    try {
+      const res = await startDynamicQuiz({
+        module_id: modId,
+        difficulty: 'auto',
+        count: 5,
+      });
+      if (quizReqIdRef.current !== reqId) return;
+      setSession(res);
+      const initialCode: Record<string, string> = {};
+      for (const q of res.questions) {
+        if (q.question_type === 'code' || q.question_type === 'debugging') {
+          initialCode[q.id] = q.starter_code || '';
         }
-        setCodeAnswers(initialCode);
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Unable to generate chapter quiz.');
-      } finally {
+      }
+      setCodeAnswers(initialCode);
+    } catch (err) {
+      if (quizReqIdRef.current !== reqId) return;
+      setError(err instanceof Error ? err.message : 'Unable to generate chapter quiz.');
+    } finally {
+      if (quizReqIdRef.current === reqId) {
         setLoading(false);
       }
-    }, []);
-
-  // Keep dialog close event synced without re-triggering data fetches when onClose identity changes
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    const handleClose = () => {
-      dialog.returnValue = '';
-      onCloseRef.current();
-    };
-    dialog.addEventListener('close', handleClose);
-    return () => dialog.removeEventListener('close', handleClose);
+    }
   }, []);
 
-  // Open dialog, load module theory, and default to Theory tab first if user hasn't explored it yet
+  // Fetch module theory & (if already explored) initial quiz on mount of keyed inner component
   useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
     let active = true;
+    fetchModuleStudyMaterial(module.id)
+      .then((mat) => {
+        if (active) setStudyMaterial(mat);
+      })
+      .catch(() => {
+        if (active) setStudyMaterial(null);
+      })
+      .finally(() => {
+        if (active) setLoadingTheory(false);
+      });
 
-    if (open && moduleId !== null) {
-      if (!dialog.open) dialog.showModal();
-      const alreadyExplored = hasExploredModuleTheory(moduleId);
-      setActiveTab(alreadyExplored ? 'quiz' : 'theory');
-      setSession(null);
-      setResult(null);
-      setError(null);
-
-      setLoadingTheory(true);
-      fetchModuleStudyMaterial(moduleId)
-        .then((mat) => {
-          if (active) setStudyMaterial(mat);
+    if (initialExplored) {
+      const reqId = ++quizReqIdRef.current;
+      startDynamicQuiz({
+        module_id: module.id,
+        difficulty: 'auto',
+        count: 5,
+      })
+        .then((res) => {
+          if (!active || quizReqIdRef.current !== reqId) return;
+          setSession(res);
+          const initialCode: Record<string, string> = {};
+          for (const q of res.questions) {
+            if (q.question_type === 'code' || q.question_type === 'debugging') {
+              initialCode[q.id] = q.starter_code || '';
+            }
+          }
+          setCodeAnswers(initialCode);
         })
-        .catch(() => {
-          if (active) setStudyMaterial(null);
+        .catch((err) => {
+          if (!active || quizReqIdRef.current !== reqId) return;
+          setError(err instanceof Error ? err.message : 'Unable to generate chapter quiz.');
         })
         .finally(() => {
-          if (active) setLoadingTheory(false);
+          if (active && quizReqIdRef.current === reqId) {
+            setLoading(false);
+          }
         });
-
-      if (alreadyExplored) {
-        void loadQuiz(moduleId);
-      }
-    } else if (!open && dialog.open) {
-      dialog.close();
     }
 
     return () => {
       active = false;
     };
-  }, [open, moduleId, loadQuiz]);
+  }, [module.id, initialExplored]);
 
   const handleEnterQuizTab = () => {
-    if (!module) return;
     markModuleTheoryExplored(module.id);
     onTheoryExplored?.(module.id);
     setActiveTab('quiz');
@@ -227,11 +291,6 @@ export function DynamicChapterQuizModal({
   };
 
   return (
-    <dialog
-      ref={dialogRef}
-      aria-labelledby={titleId}
-      className="m-auto max-h-[92vh] w-[min(96vw,920px)] overflow-y-auto rounded-3xl border-2 border-[#334155] bg-[#0B101E] p-0 text-slate-100 shadow-2xl"
-    >
       <div className="p-6 sm:p-8">
         {/* Header */}
         <div className="mb-5 flex flex-wrap items-start justify-between gap-4 border-b border-[#1E293B] pb-4">
@@ -282,7 +341,7 @@ export function DynamicChapterQuizModal({
 
             <button
               type="button"
-              onClick={() => dialogRef.current?.close()}
+              onClick={onClose}
               aria-label="Close quiz modal"
               className="rounded-xl border border-slate-700 bg-[#131F24] p-2 text-slate-400 hover:text-white"
             >
@@ -411,9 +470,9 @@ export function DynamicChapterQuizModal({
                 type="button"
                 onClick={() => {
                   const passed = result.passed;
-                  dialogRef.current?.close();
+                  onClose();
                   if (passed) {
-                    triggerCourseComplete(module?.title);
+                    triggerCourseComplete(module.title);
                   }
                 }}
                 className="btn-3d rounded-xl border-b-4 border-[#46A302] bg-[#58CC02] px-5 py-2.5 text-xs font-black uppercase text-[#0B101E]"
@@ -570,20 +629,30 @@ export function DynamicChapterQuizModal({
               );
             })}
 
-            <div className="flex justify-end gap-3 pt-2">
-              <button
-                type="button"
-                disabled={submitting}
-                onClick={() => void handleSubmit()}
-                className="btn-3d inline-flex items-center gap-2 rounded-2xl border-b-4 border-[#46A302] bg-[#58CC02] px-6 py-3 font-silkscreen text-xs font-bold uppercase text-[#0B101E] disabled:opacity-60 active:border-b-0"
-              >
-                <CheckCircle2 className="h-4 w-4" />
-                {submitting ? 'Grading Quiz...' : 'Submit Dynamic Quiz'}
-              </button>
+            <div className="flex items-center justify-end gap-3 pt-2">
+              {(() => {
+                const answeredCount = session.questions.filter((q) => {
+                  if (choiceAnswers[q.id] !== undefined) return true;
+                  if ((textAnswers[q.id] ?? '').trim().length > 0) return true;
+                  const c = (codeAnswers[q.id] ?? '').trim();
+                  return c.length > 0 && c !== (q.starter_code ?? '').trim();
+                }).length;
+                return (
+                  <button
+                    type="button"
+                    disabled={submitting || answeredCount === 0}
+                    onClick={() => void handleSubmit()}
+                    title={answeredCount === 0 ? 'Answer at least one question before submitting' : undefined}
+                    className="btn-3d inline-flex items-center gap-2 rounded-2xl border-b-4 border-[#46A302] bg-[#58CC02] px-6 py-3 font-silkscreen text-xs font-bold uppercase text-[#0B101E] disabled:cursor-not-allowed disabled:border-[#263640] disabled:bg-[#202F36] disabled:text-slate-500 active:border-b-0"
+                  >
+                    <CheckCircle2 className="h-4 w-4" />
+                    {submitting ? 'Grading Quiz...' : 'Submit Dynamic Quiz'}
+                  </button>
+                );
+              })()}
             </div>
           </div>
         ) : null}
       </div>
-    </dialog>
   );
 }

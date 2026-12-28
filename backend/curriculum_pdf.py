@@ -18,6 +18,7 @@ import io
 import os
 import re
 import sys
+import threading
 from pathlib import Path
 from typing import Any
 
@@ -277,8 +278,16 @@ def _extract_code_examples(text: str) -> list[str]:
     snippets: list[str] = []
     current: list[str] = []
     code_line_re = re.compile(
-        r"^\s*(print\(|def |class |for |while |if |elif |else:|return\b|[a-zA-Z_]\w*\s*=|>>>|\.\.\.)"
+        r"^\s*(?:"
+        r"print\(|def |class |for |while |if |elif |else:|try:|except\b|finally:|"
+        r"return\b|break\b|continue\b|pass\b|global |nonlocal |del |raise |assert |"
+        r"[a-zA-Z_]\w*(?:\s*,\s*[a-zA-Z_]\w*)*\s*=|"
+        r"[a-zA-Z_]\w*(?:\[[^\]]+\]|\.[a-zA-Z_]\w*)*\s*(?:[+\-*/%&|^]|//|\*\*)?=|"
+        r"[a-zA-Z_]\w*(?:\.[a-zA-Z_]\w*)+\(|"
+        r">>>|\.\.\."
+        r")"
     )
+    comment_line_re = re.compile(r"^\s*#\s*\S")
 
     def flush() -> None:
         if current:
@@ -295,7 +304,10 @@ def _extract_code_examples(text: str) -> list[str]:
         if not stripped or stripped == ">>>":
             flush()
             continue
-        if code_line_re.match(line) or (current and (line.startswith("    ") or line.startswith("\t"))):
+        if (
+            code_line_re.match(line)
+            or (current and (line.startswith("    ") or line.startswith("\t") or comment_line_re.match(line)))
+        ):
             current.append(line)
         else:
             flush()
@@ -992,9 +1004,11 @@ def parse_pdf_bytes(pdf_bytes: bytes, source_filename: str = "curriculum.pdf") -
 
     # Check if this PDF is a single standalone Module guide (e.g., MODULE 01: Introduction to Python)
     single_mod = _detect_single_module_header(pages[0][1], source_filename)
-    # Only treat as single-module if it doesn't contain multiple distinct MODULE/CHAPTER numbers
+    # Only treat as single-module if body text (excluding completion teasers/answer keys)
+    # doesn't contain multiple distinct MODULE/CHAPTER numbers
+    cleaned_for_detection = _strip_footer_and_quiz_keys("\n".join(t for _, t in pages))
     distinct_modules = set(
-        re.findall(r"(?:^|\n)\s*(?:MODULE|CHAPTER)\s+0?(\d+)\b", "\n".join(t for _, t in pages), re.IGNORECASE)
+        re.findall(r"(?:^|\n)\s*(?:MODULE|CHAPTER)\s+0?(\d+)\b", cleaned_for_detection, re.IGNORECASE)
     )
     if single_mod is not None and len(distinct_modules) <= 1:
         mod_num, full_title, diff = single_mod
@@ -1227,6 +1241,9 @@ def _build_lesson_slots_for_chapter(
     return lessons
 
 
+_SYNC_LOCK = threading.Lock()
+
+
 def sync_curriculum_document(
     db: Database[dict[str, Any]],
     doc: CurriculumDocumentDoc,
@@ -1234,62 +1251,76 @@ def sync_curriculum_document(
     force: bool = False,
 ) -> CurriculumDocumentDoc:
     """Persist a CurriculumDocumentDoc as active and upsert `modules` while preserving IDs."""
-    active_raw = db["curriculum_documents"].find_one({"is_active": True})
-    existing_orders = {
-        int(m["order_index"]) for m in db["modules"].find({}, {"_id": 0, "order_index": 1})
-    }
-    expected_orders = {ch.order_index for ch in doc.chapters}
-    if (
-        not force
-        and active_raw is not None
-        and active_raw.get("content_hash") == doc.content_hash
-        and existing_orders == expected_orders
-    ):
-        return CurriculumDocumentDoc.model_validate(active_raw)
+    with _SYNC_LOCK:
+        active_raw = db["curriculum_documents"].find_one({"is_active": True})
+        existing_orders = {
+            int(m["order_index"]) for m in db["modules"].find({}, {"_id": 0, "order_index": 1})
+        }
+        expected_orders = {ch.order_index for ch in doc.chapters}
+        if (
+            not force
+            and active_raw is not None
+            and active_raw.get("content_hash") == doc.content_hash
+            and existing_orders == expected_orders
+        ):
+            return CurriculumDocumentDoc.model_validate(active_raw)
 
-    db["curriculum_documents"].update_many({"is_active": True}, {"$set": {"is_active": False}})
-    doc.id = get_next_sequence(db, "curriculum_documents")
-    doc.is_active = True
-    db["curriculum_documents"].insert_one(doc.model_dump())
-
-    existing_modules = {int(m["order_index"]): m for m in db["modules"].find({})}
-    new_order_indices: set[int] = set()
-
-    for ch in doc.chapters:
-        new_order_indices.add(ch.order_index)
-        existing = existing_modules.get(ch.order_index)
-        module_id = int(existing["id"]) if existing else get_next_sequence(db, "modules")
-        existing_lessons = existing.get("lessons", []) if existing else []
-
-        lessons = _build_lesson_slots_for_chapter(module_id, ch, existing_lessons, db)
-        total_xp = sum(l.xp_reward for l in lessons)
-
-        slug = ch.slug
-        collision = db["modules"].find_one({"slug": slug, "order_index": {"$ne": ch.order_index}})
-        if collision:
-            slug = f"{slug}-{ch.order_index}"
-
-        mod = ModuleDoc(
-            id=module_id,
-            order_index=ch.order_index,
-            title=ch.title,
-            slug=slug,
-            subtitle=ch.subtitle,
-            description=ch.description,
-            difficulty=ch.difficulty,
-            xp_reward=total_xp,
-            badge_title=ch.badge_title,
-            theme_color=ch.theme_color,
-            topics=ch.topics,
-            source_document_hash=doc.content_hash,
-            lessons=lessons,
+        # Insert new active curriculum document BEFORE deactivating older docs so concurrent
+        # readers never observe 0 active documents.
+        doc.id = get_next_sequence(db, "curriculum_documents")
+        doc.is_active = True
+        db["curriculum_documents"].insert_one(doc.model_dump())
+        db["curriculum_documents"].update_many(
+            {"id": {"$ne": doc.id}, "is_active": True},
+            {"$set": {"is_active": False}},
         )
-        db["modules"].replace_one({"id": module_id}, mod.model_dump(), upsert=True)
 
-    if new_order_indices:
-        db["modules"].delete_many({"order_index": {"$nin": list(new_order_indices)}})
+        existing_modules = {int(m["order_index"]): m for m in db["modules"].find({})}
+        new_order_indices: set[int] = {ch.order_index for ch in doc.chapters}
 
-    return doc
+        if new_order_indices:
+            db["modules"].delete_many({"order_index": {"$nin": list(new_order_indices)}})
+
+        for ch in doc.chapters:
+            existing = existing_modules.get(ch.order_index)
+            module_id = int(existing["id"]) if existing else get_next_sequence(db, "modules")
+            existing_lessons = existing.get("lessons", []) if existing else []
+
+            lessons = _build_lesson_slots_for_chapter(module_id, ch, existing_lessons, db)
+            total_xp = sum(l.xp_reward for l in lessons)
+
+            base_slug = ch.slug
+            slug = base_slug
+            suffix = 2
+            while db["modules"].find_one({"slug": slug, "id": {"$ne": module_id}}):
+                slug = f"{base_slug}-{ch.order_index}" if suffix == 2 else f"{base_slug}-{ch.order_index}-{suffix}"
+                suffix += 1
+
+            mod = ModuleDoc(
+                id=module_id,
+                order_index=ch.order_index,
+                title=ch.title,
+                slug=slug,
+                subtitle=ch.subtitle,
+                description=ch.description,
+                difficulty=ch.difficulty,
+                xp_reward=total_xp,
+                badge_title=ch.badge_title,
+                theme_color=ch.theme_color,
+                topics=ch.topics,
+                source_document_hash=doc.content_hash,
+                lessons=lessons,
+            )
+            db["modules"].replace_one({"id": module_id}, mod.model_dump(), upsert=True)
+
+        return doc
+
+
+def _canonical_module_pdf_name(order_index: int, title: str) -> str:
+    """Build a clean, non-redundant module PDF filename like `module_01_introduction_to_python.pdf`."""
+    stripped_title = re.sub(r"^(?:module|chapter|level|unit)\s*\d+\s*[:\-–—.]?\s*", "", title, flags=re.IGNORECASE)
+    slug = _slugify(stripped_title or title, f"mod-{order_index}").replace("-", "_")
+    return f"module_{order_index:02d}_{slug}.pdf"
 
 
 def ingest_pdf_bytes(
@@ -1305,12 +1336,26 @@ def ingest_pdf_bytes(
 
     if save_to_disk:
         if len(parsed.chapters) == 1:
-            # Save per-module PDF into backend/content/modules/ so multiple module PDFs coexist!
+            # Save per-module PDF into backend/content/modules/, replacing any prior file for
+            # the same module slot so re-uploads never duplicate files or shift order_index.
             mod_dir = get_modules_pdf_dir()
             mod_dir.mkdir(parents=True, exist_ok=True)
             ch = parsed.chapters[0]
-            safe_name = f"module_{ch.order_index:02d}_{_slugify(ch.title, f'mod-{ch.order_index}')}.pdf"
+            prefix = f"module_{ch.order_index:02d}_"
+            for old_pdf in mod_dir.iterdir():
+                if old_pdf.is_file() and old_pdf.suffix.lower() == ".pdf" and old_pdf.name.lower().startswith(prefix):
+                    old_pdf.unlink(missing_ok=True)
+            safe_name = _canonical_module_pdf_name(ch.order_index, ch.title)
             (mod_dir / safe_name).write_bytes(pdf_bytes)
+
+            # Keep source_pdfs/ aligned so uploaded revisions aren't shadowed by stale originals
+            src_dir = get_source_pdfs_dir()
+            if src_dir.exists() and src_dir.is_dir():
+                for old_src in src_dir.iterdir():
+                    if old_src.is_file() and old_src.suffix.lower() == ".pdf" and old_src.name.lower().startswith(prefix):
+                        old_src.unlink(missing_ok=True)
+                (src_dir / safe_name).write_bytes(pdf_bytes)
+
             all_pdfs = list_module_pdf_files()
             combined = parse_modules_directory(all_pdfs)
             return sync_curriculum_document(db, combined, force=force)
@@ -1318,6 +1363,12 @@ def ingest_pdf_bytes(
             target_pdf = get_configured_pdf_path()
             target_pdf.parent.mkdir(parents=True, exist_ok=True)
             target_pdf.write_bytes(pdf_bytes)
+            # Clear superseded per-module PDFs so restart/reload doesn't revert to old modules
+            mod_dir = get_modules_pdf_dir()
+            if mod_dir.exists() and mod_dir.is_dir():
+                for old_pdf in mod_dir.iterdir():
+                    if old_pdf.is_file() and old_pdf.suffix.lower() == ".pdf":
+                        old_pdf.unlink(missing_ok=True)
 
     return sync_curriculum_document(db, parsed, force=force)
 
@@ -1355,6 +1406,20 @@ def resolve_chapter_pdf_path(
     """
     prefix = f"module_{chapter.order_index:02d}_"
 
+    # 0. If active curriculum is a single combined multi-chapter PDF (not per-module PDFs),
+    # serve that configured PDF directly instead of shadowing with stale source_pdfs/.
+    cfg_pdf = get_configured_pdf_path()
+    if (
+        curr_doc
+        and curr_doc.source_type == "pdf"
+        and len(curr_doc.chapters) > 1
+        and chapter.source_pdf_filename
+        and chapter.source_pdf_filename == curr_doc.source_filename
+        and cfg_pdf.exists()
+        and cfg_pdf.is_file()
+    ):
+        return cfg_pdf
+
     # 1. Original designed source PDFs (backend/content/source_pdfs/)
     src_dir = get_source_pdfs_dir()
     if src_dir.exists() and src_dir.is_dir():
@@ -1369,8 +1434,6 @@ def resolve_chapter_pdf_path(
         for p in src_pdfs:
             if p.name.lower().startswith(prefix):
                 return p
-        if 1 <= chapter.order_index <= len(src_pdfs):
-            return src_pdfs[chapter.order_index - 1]
 
     # 2. Parsed per-module PDFs (backend/content/modules/)
     mod_dir = get_modules_pdf_dir()
@@ -1391,7 +1454,6 @@ def resolve_chapter_pdf_path(
             return module_pdfs[chapter.order_index - 1]
 
     # 3. Single combined curriculum PDF fallback
-    cfg_pdf = get_configured_pdf_path()
     if cfg_pdf.exists() and cfg_pdf.is_file():
         return cfg_pdf
     if curr_doc and curr_doc.source_type == "pdf" and DEFAULT_PDF_PATH.exists():

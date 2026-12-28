@@ -1,8 +1,10 @@
 import { createContext, useContext } from 'react';
 
+export type LookListener = (lookX: number, lookY: number) => void;
+
 export interface MascotContextValue {
-  lookX: number; // -100 to 100
-  lookY: number; // -100 to 100
+  getLook: () => { x: number; y: number };
+  subscribeLook: (listener: LookListener) => () => void;
   isCurious: boolean;
   isSleepy: boolean;
   celebrateSignal: number;

@@ -221,82 +221,95 @@ def seed_demo_ecosystem(db: Database[dict[str, Any]]) -> None:
     now = datetime.now(timezone.utc)
     username_to_id: dict[str, int] = {}
 
-    if db["users"].find_one({"email": DEMO_LEARNERS[0]["email"]}) is None:
-        for idx, learner in enumerate(DEMO_LEARNERS):
-            # Generate unique unguessable password per NPC demo account
-            demo_pw_hash = hash_password(secrets.token_urlsafe(32))
-            user_id = get_next_sequence(db, "users")
-            username_to_id[learner["username"]] = user_id
+    for idx, learner in enumerate(DEMO_LEARNERS):
+        existing_u = db["users"].find_one({"email": learner["email"]}, {"id": 1})
+        if existing_u is not None:
+            username_to_id[learner["username"]] = int(existing_u["id"])
+            continue
 
-            user_doc = UserDoc(
-                id=user_id,
-                email=learner["email"],
-                username=learner["username"],
-                hashed_password=demo_pw_hash,
-                xp=learner["xp"],
-                streak=learner["streak"],
-                avatar_color=learner["avatar_color"],
-                character_class=learner["character_class"],
-                skill_self_rating="skilled",
-                assessed_level=learner["assessed_level"],
-                assessment_completed=True,
-                assessment_score=6,
-                unlocked_cosmetics=["emerald_scarf", "starlight_cloak"],
-                equipped_cosmetics=["starlight_cloak"] if idx < 2 else ["emerald_scarf"],
-                created_at=now - timedelta(days=14 - idx),
-            )
+        # Generate unique unguessable password per NPC demo account
+        demo_pw_hash = hash_password(secrets.token_urlsafe(32))
+        user_id = get_next_sequence(db, "users")
+
+        user_doc = UserDoc(
+            id=user_id,
+            email=learner["email"],
+            username=learner["username"],
+            hashed_password=demo_pw_hash,
+            xp=learner["xp"],
+            streak=learner["streak"],
+            avatar_color=learner["avatar_color"],
+            character_class=learner["character_class"],
+            skill_self_rating="skilled",
+            assessed_level=learner["assessed_level"],
+            assessment_completed=True,
+            assessment_score=6,
+            unlocked_cosmetics=["emerald_scarf", "starlight_cloak"],
+            equipped_cosmetics=["starlight_cloak"] if idx < 2 else ["emerald_scarf"],
+            created_at=now - timedelta(days=14 - idx),
+        )
+        try:
             db["users"].insert_one(user_doc.model_dump())
+        except Exception:
+            refetched = db["users"].find_one({"email": learner["email"]}, {"id": 1})
+            if refetched is not None:
+                username_to_id[learner["username"]] = int(refetched["id"])
+            continue
+        username_to_id[learner["username"]] = user_id
 
-            older_xp = max(0, learner["xp"] - learner["weekly_xp"])
-            if older_xp > 0:
-                tx_old = XPTransactionDoc(
-                    id=get_next_sequence(db, "xp_transactions"),
-                    user_id=user_id,
-                    amount=older_xp,
-                    source="lesson",
-                    reference_id="historical",
-                    description="Completed Python quests",
-                    created_at=now - timedelta(days=12),
-                )
-                db["xp_transactions"].insert_one(tx_old.model_dump())
-
-            tx_week = XPTransactionDoc(
+        older_xp = max(0, learner["xp"] - learner["weekly_xp"])
+        if older_xp > 0:
+            tx_old = XPTransactionDoc(
                 id=get_next_sequence(db, "xp_transactions"),
                 user_id=user_id,
-                amount=learner["weekly_xp"],
-                source="event",
-                reference_id="weekly_quests",
-                description="Weekly arena & quest XP",
-                created_at=now - timedelta(days=1, hours=idx * 2),
+                amount=older_xp,
+                source="lesson",
+                reference_id="historical",
+                description="Completed Python quests",
+                created_at=now - timedelta(days=12),
             )
-            db["xp_transactions"].insert_one(tx_week.model_dump())
+            db["xp_transactions"].insert_one(tx_old.model_dump())
 
-            for event_id, score, correct_cnt, time_sec in learner["event_scores"]:
-                ev = next((e for e in EVENTS_METADATA_SEED if e["id"] == event_id), None)
-                total_q = int(ev["question_count"]) if ev else 4
-                entry = EventEntryDoc(
-                    event_id=event_id,
-                    user_id=user_id,
-                    score=score,
-                    correct_count=correct_cnt,
-                    total_questions=total_q,
-                    time_taken_seconds=time_sec,
-                    xp_awarded=ev["xp_reward"] if ev else 80,
-                    reward_cosmetic_id=ev["reward_cosmetic_id"] if ev else None,
-                    submitted_at=now - timedelta(hours=6 + idx * 3),
-                )
-                db["event_entries"].replace_one(
-                    {"event_id": event_id, "user_id": user_id},
-                    entry.model_dump(),
-                    upsert=True,
-                )
+        tx_week = XPTransactionDoc(
+            id=get_next_sequence(db, "xp_transactions"),
+            user_id=user_id,
+            amount=learner["weekly_xp"],
+            source="event",
+            reference_id="weekly_quests",
+            description="Weekly arena & quest XP",
+            created_at=now - timedelta(days=1, hours=idx * 2),
+        )
+        db["xp_transactions"].insert_one(tx_week.model_dump())
+
+        for event_id, score, correct_cnt, time_sec in learner["event_scores"]:
+            ev = next((e for e in EVENTS_METADATA_SEED if e["id"] == event_id), None)
+            total_q = int(ev["question_count"]) if ev else 4
+            entry = EventEntryDoc(
+                event_id=event_id,
+                user_id=user_id,
+                score=score,
+                correct_count=correct_cnt,
+                total_questions=total_q,
+                time_taken_seconds=time_sec,
+                xp_awarded=ev["xp_reward"] if ev else 80,
+                reward_cosmetic_id=ev["reward_cosmetic_id"] if ev else None,
+                submitted_at=now - timedelta(hours=6 + idx * 3),
+            )
+            db["event_entries"].replace_one(
+                {"event_id": event_id, "user_id": user_id},
+                entry.model_dump(),
+                upsert=True,
+            )
 
     if db["community_posts"].count_documents({}) == 0:
+        demo_ids = list(username_to_id.values())
         for idx, post_data in enumerate(DEMO_COMMUNITY_POSTS):
             author_id = username_to_id.get(post_data["username"], 0)
             if author_id == 0:
                 u = db["users"].find_one({"username": post_data["username"]}, {"id": 1})
                 author_id = int(u["id"]) if u else 0
+            # Use actual demo learner IDs (never fake 1001+ IDs that collide with real signups)
+            likers = [uid for uid in demo_ids if uid != author_id][: max(1, 4 - idx)]
             post = CommunityPostDoc(
                 id=get_next_sequence(db, "community_posts"),
                 user_id=author_id,
@@ -305,7 +318,7 @@ def seed_demo_ecosystem(db: Database[dict[str, Any]]) -> None:
                 title=post_data["title"],
                 body=post_data["body"],
                 tag=post_data["tag"],
-                liked_by=[1001 + i for i in range(4 - idx)],
+                liked_by=likers,
                 created_at=now - timedelta(hours=(idx + 1) * 7),
             )
             db["community_posts"].insert_one(post.model_dump())

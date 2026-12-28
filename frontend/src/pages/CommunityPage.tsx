@@ -6,6 +6,8 @@ import { PixelHourglassLoader } from '../components/LottieWidgets';
 import { MascotGuideCard } from '../components/MascotStages';
 import { FloatingCloudPair } from '../components/PixelCloudDecor';
 import { useAuth } from '../context/useAuth';
+import { useTheme } from '../context/useTheme';
+import { resolveReadableAccent } from '../utils/themeColors';
 import {
   createCommunityPost,
   fetchCommunityPosts,
@@ -44,6 +46,7 @@ const DEVLOG_NOTES = [
 
 export function CommunityPage() {
   const { isAuthenticated, user } = useAuth();
+  const { isLight } = useTheme();
   const [activeTab, setActiveTab] = useState<'guild' | 'devlog'>('guild');
   const [selectedTag, setSelectedTag] = useState<string>('All');
   const [posts, setPosts] = useState<CommunityPost[]>([]);
@@ -89,7 +92,11 @@ export function CommunityPage() {
         body: body.trim(),
         tag: postTag,
       });
-      setPosts((prev) => [created, ...prev]);
+      if (selectedTag === 'All' || selectedTag === created.tag) {
+        setPosts((prev) => [created, ...prev]);
+      } else {
+        setSelectedTag(created.tag);
+      }
       setTitle('');
       setBody('');
     } catch (err) {
@@ -160,7 +167,9 @@ export function CommunityPage() {
               >
                 <div>
                   <div className="flex items-center justify-between text-xs font-extrabold">
-                    <span style={{ color: post.color }}>{post.tag}</span>
+                    <span style={{ color: resolveReadableAccent(post.color, isLight) }}>
+                      {post.tag}
+                    </span>
                     <span className="text-slate-500">{post.date}</span>
                   </div>
                   <h2 className="font-silkscreen mt-3 text-lg font-bold text-white">{post.title}</h2>

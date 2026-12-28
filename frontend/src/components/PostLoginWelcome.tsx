@@ -14,7 +14,7 @@ interface PostLoginWelcomeProps {
 }
 
 const VARIANT_TOKENS: Record<WelcomeAnimationVariant, string[]> = {
-  login: ['Hi', '!', 'I', 'Welcome', '!'],
+  login: ['Hi', '!', 'Welcome', '!'],
   register: ['Welcome', 'Aboard', '!'],
   course_complete: ['Course', 'Complete', '!'],
 };
@@ -177,6 +177,8 @@ function WelcomeOverlayContent({
     typeof window !== 'undefined' && window.innerWidth < 640 ? 128 : 164
   );
   const completedRef = useRef(false);
+  const skipTimerRef = useRef<number | null>(null);
+  const skipButtonRef = useRef<HTMLButtonElement>(null);
   const isFestive = variant === 'register' || variant === 'course_complete';
   const tokens = VARIANT_TOKENS[variant];
 
@@ -236,21 +238,44 @@ function WelcomeOverlayContent({
     };
   }, [prefersReduced, isFestive, variant, triggerWave, triggerCelebrate, finishNow]);
 
+  const triggerSkip = useCallback(() => {
+    setPhase('parting');
+    if (skipTimerRef.current !== null) {
+      window.clearTimeout(skipTimerRef.current);
+    }
+    skipTimerRef.current = window.setTimeout(() => {
+      skipTimerRef.current = null;
+      finishNow();
+    }, prefersReduced ? 50 : 450);
+  }, [prefersReduced, finishNow]);
+
+  // Move focus into the overlay and restore prior focus on unmount
+  useEffect(() => {
+    const previouslyFocused = document.activeElement as HTMLElement | null;
+    skipButtonRef.current?.focus();
+    return () => {
+      if (skipTimerRef.current !== null) {
+        window.clearTimeout(skipTimerRef.current);
+      }
+      if (previouslyFocused && typeof previouslyFocused.focus === 'function') {
+        previouslyFocused.focus();
+      }
+    };
+  }, []);
+
   // Allow Escape key to skip
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
-        setPhase('parting');
-        window.setTimeout(() => finishNow(), prefersReduced ? 50 : 450);
+        triggerSkip();
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [prefersReduced, finishNow]);
+  }, [triggerSkip]);
 
   const handleSkip = () => {
-    setPhase('parting');
-    window.setTimeout(() => finishNow(), prefersReduced ? 50 : 450);
+    triggerSkip();
   };
 
   return (
@@ -396,6 +421,7 @@ function WelcomeOverlayContent({
 
           {/* Skip button for accessibility & convenience */}
           <button
+            ref={skipButtonRef}
             type="button"
             onClick={handleSkip}
             className="absolute top-5 right-5 z-40 rounded-full border-2 border-[#7CC4FA]/70 bg-white/75 px-4 py-1.5 text-xs font-extrabold tracking-wide text-[#0B3B66] backdrop-blur-sm transition hover:bg-white focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0284C7]"
@@ -461,7 +487,7 @@ function WelcomeOverlayContent({
                   ease: 'easeInOut',
                 }}
               >
-                <RiveMascot size={mascotSize} />
+                <RiveMascot size={mascotSize} interactive={false} />
               </motion.div>
             </motion.div>
 

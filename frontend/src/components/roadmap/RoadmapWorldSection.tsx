@@ -296,11 +296,13 @@ export function RoadmapWorldSection({
                   />
                 </div>
 
-                {/* Snake Guide beside active node */}
+                {/* Snake Guide beside active node (flip sides if Pip bubble also renders here) */}
                 {showSnakeHere && (
                   <div
                     className={`hidden sm:block absolute top-3 ${
-                      companionOnLeft ? 'left-3 md:left-6' : 'right-3 md:right-6'
+                      (showMascotHere ? !companionOnLeft : companionOnLeft)
+                        ? 'left-3 md:left-6'
+                        : 'right-3 md:right-6'
                     }`}
                   >
                     <RoadmapSnakeGuide

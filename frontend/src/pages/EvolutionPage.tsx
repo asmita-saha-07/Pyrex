@@ -17,12 +17,15 @@ import { PixelHourglassLoader, RetroCoinAnimation } from '../components/LottieWi
 import { SpiritualMascot } from '../components/MascotStages';
 import { useAuth } from '../context/useAuth';
 import { useMascot } from '../context/useMascot';
+import { useTheme } from '../context/useTheme';
+import { resolveReadableAccent } from '../utils/themeColors';
 import { fetchProgression, toggleCosmeticEquip } from '../services/api';
 import type { ProgressionResponse } from '../types/pyrex';
 
 export function EvolutionPage() {
   const { isAuthenticated, isLoading, setUserProfile } = useAuth();
   const { triggerCelebrate } = useMascot();
+  const { isLight } = useTheme();
   const navigate = useNavigate();
 
   const [data, setData] = useState<ProgressionResponse | null>(null);
@@ -116,8 +119,8 @@ export function EvolutionPage() {
               Evolution Chamber
             </h1>
             <p className="mt-1 text-sm font-semibold text-slate-300">
-              Your XP evolves both your RPG hero and Pip the spiritual owl—and unlocks outfits &amp;
-              gadgets from Arena Events.
+              Your XP evolves both your RPG hero and Pip the penguin companion—and unlocks outfits
+              &amp; gadgets from Arena Events.
             </p>
           </div>
           <Link
@@ -163,7 +166,7 @@ export function EvolutionPage() {
 
               <p
                 className="mt-4 font-pixel text-[10px] uppercase tracking-wider"
-                style={{ color: charInfo.accent_color }}
+                style={{ color: resolveReadableAccent(charInfo.accent_color, isLight) }}
               >
                 Stage {displayedStageMeta.stage} • {displayedStageMeta.aura}
               </p>
@@ -300,7 +303,7 @@ export function EvolutionPage() {
                   {item.unlocked ? (
                     <button
                       type="button"
-                      disabled={equippingId === item.id}
+                      disabled={equippingId !== null}
                       onClick={() => void handleToggleCosmetic(item.id, item.equipped)}
                       className={`btn-3d w-full rounded-xl border-b-4 px-3 py-2 text-xs font-black uppercase active:border-b-0 ${
                         item.equipped

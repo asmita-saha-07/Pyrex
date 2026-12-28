@@ -51,7 +51,7 @@ export function AuthPage() {
       const loggedInUser = isSignUp
         ? await register(email.trim(), username.trim(), password)
         : await login(email.trim(), password);
-      navigate(resolvePostAuthRoute(loggedInUser));
+      navigate(resolvePostAuthRoute(loggedInUser), { replace: true });
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.message);
@@ -79,8 +79,8 @@ export function AuthPage() {
           <button
             type="button"
             onClick={toggleTheme}
-            title={isLight ? 'Switch to Dark Mode (#000018)' : 'Switch to White Mode'}
-            aria-label={isLight ? 'Switch to Dark Mode' : 'Switch to White Mode'}
+            title={isLight ? 'Switch to Dark Mode' : 'Switch to Light Mode'}
+            aria-label={isLight ? 'Switch to Dark Mode' : 'Switch to Light Mode'}
             className="btn-3d rounded-xl border-2 border-[#37464F] border-b-4 bg-[#202F36] p-2.5 text-slate-300 hover:text-white active:border-b-2"
           >
             {isLight ? (
@@ -112,7 +112,7 @@ export function AuthPage() {
           <MascotSpeechBubble mood="happy" owlSize={76}>
             <p className="font-bold text-white">
               {isSignUp
-                ? 'Hoot! Create your profile to unlock Chapters 2–4 and track your XP!'
+                ? 'Welcome! Create your profile to unlock Worlds 2–9 and track your XP!'
                 : 'Welcome back, adventurer! Ready to keep your Python streak alive?'}
             </p>
           </MascotSpeechBubble>
@@ -204,6 +204,7 @@ export function AuthPage() {
                 autoComplete={isSignUp ? 'new-password' : 'current-password'}
                 required
                 minLength={isSignUp ? 6 : 1}
+                maxLength={72}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder={isSignUp ? 'At least 6 characters' : 'Enter your password'}

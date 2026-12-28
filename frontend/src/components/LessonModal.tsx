@@ -32,54 +32,10 @@ import type {
 import { PythonCodeEditor } from './PythonCodeEditor';
 import { OwlMascot } from './OwlMascot';
 import { StudyMaterialReader } from './StudyMaterialReader';
+import { attachDialogLightDismissFallback } from '../utils/dialogHelpers';
+import { formatQuestionTypeLabel } from '../utils/questionLabels';
 import { playFeedbackTone } from '../utils/soundEffects';
 import { hasExploredModuleTheory, markModuleTheoryExplored } from '../utils/theoryProgress';
-
-/**
- * Light-dismiss fallback for browsers lacking native <dialog closedby="any">.
- */
-function attachDialogLightDismissFallback(dialog: HTMLDialogElement, onClose: () => void) {
-  if ('closedBy' in HTMLDialogElement.prototype) {
-    return () => {};
-  }
-  const isOutside = (e: PointerEvent) => {
-    const r = dialog.getBoundingClientRect();
-    return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
-  };
-  let pressedOutside = false;
-  const onDown = (e: PointerEvent) => {
-    pressedOutside = isOutside(e);
-  };
-  const onUp = (e: PointerEvent) => {
-    if (pressedOutside && isOutside(e)) {
-      dialog.close();
-      onClose();
-    }
-  };
-  dialog.addEventListener('pointerdown', onDown);
-  dialog.addEventListener('pointerup', onUp);
-  return () => {
-    dialog.removeEventListener('pointerdown', onDown);
-    dialog.removeEventListener('pointerup', onUp);
-  };
-}
-
-export function formatQuestionTypeLabel(qtype: string): string {
-  switch (qtype) {
-    case 'mcq':
-      return 'Multiple Choice';
-    case 'fill_blank':
-      return 'Fill in the Blank';
-    case 'output_prediction':
-      return 'Output Prediction';
-    case 'debugging':
-      return 'Debugging';
-    case 'code':
-      return 'Code Quest';
-    default:
-      return qtype.toUpperCase();
-  }
-}
 
 interface AuthGateModalProps {
   open: boolean;
@@ -92,30 +48,39 @@ interface AuthGateModalProps {
  */
 export function AuthGateModal({ open, moduleTitle, onClose }: AuthGateModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const onCloseRef = useRef(onClose);
   const titleId = useId();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
     if (!dialog) return;
 
-    if (open && !dialog.open) {
-      dialog.showModal();
-    } else if (!open && dialog.open) {
-      dialog.close();
-    }
-
-    const cleanupFallback = attachDialogLightDismissFallback(dialog, onClose);
+    const cleanupFallback = attachDialogLightDismissFallback(dialog);
     const handleClose = () => {
       dialog.returnValue = '';
-      onClose();
+      onCloseRef.current();
     };
     dialog.addEventListener('close', handleClose);
     return () => {
       cleanupFallback();
       dialog.removeEventListener('close', handleClose);
     };
-  }, [open, onClose]);
+  }, []);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog) return;
+    if (open && !dialog.open) {
+      dialog.showModal();
+    } else if (!open && dialog.open) {
+      dialog.close();
+    }
+  }, [open]);
 
   return (
     <dialog
@@ -240,11 +205,14 @@ export function LessonWorkspace({
   );
   const [showHint, setShowHint] = useState(false);
   const [studyMaterial, setStudyMaterial] = useState<ModuleStudyMaterial | null>(null);
-  const [loadingStudy, setLoadingStudy] = useState(true);
+  const [studyLoadedModuleId, setStudyLoadedModuleId] = useState<number | null>(null);
+  const [questionNonce, setQuestionNonce] = useState(0);
+  const questionReqIdRef = useRef(0);
+
+  const loadingStudy = studyLoadedModuleId !== lesson.module_id;
 
   useEffect(() => {
     let active = true;
-    setLoadingStudy(true);
     fetchModuleStudyMaterial(lesson.module_id)
       .then((mat) => {
         if (active) setStudyMaterial(mat);
@@ -253,49 +221,60 @@ export function LessonWorkspace({
         if (active) setShowStudyPanel(false);
       })
       .finally(() => {
-        if (active) setLoadingStudy(false);
+        if (active) setStudyLoadedModuleId(lesson.module_id);
       });
     return () => {
       active = false;
     };
   }, [lesson.module_id]);
 
-  const loadFreshQuestion = useCallback(async () => {
-      setLoadingQuestion(true);
-      setLoadError(null);
-      setAuthError(false);
-      setSubmitResult(null);
-      setSelectedChoice(null);
-      setTextAnswer('');
-      setShowHint(false);
-      setStdout('');
-      setRunError(null);
+  const loadFreshQuestion = useCallback(() => {
+    setLoadingQuestion(true);
+    setLoadError(null);
+    setAuthError(false);
+    setSubmitResult(null);
+    setSelectedChoice(null);
+    setTextAnswer('');
+    setShowHint(false);
+    setStdout('');
+    setRunError(null);
+    setQuestionNonce((n) => n + 1);
+  }, []);
 
-      try {
-        const res = await startDynamicQuiz({
-          module_id: lesson.module_id,
-          lesson_id: lesson.id,
-          difficulty: 'auto',
-          count: 1,
-        });
+  useEffect(() => {
+    const reqId = ++questionReqIdRef.current;
+    let active = true;
+    startDynamicQuiz({
+      module_id: lesson.module_id,
+      lesson_id: lesson.id,
+      difficulty: 'auto',
+      count: 1,
+    })
+      .then((res) => {
+        if (!active || questionReqIdRef.current !== reqId) return;
         const first = res.questions[0] ?? null;
         setSessionId(res.session_id);
         setQuestion(first);
         setCode(first?.starter_code || '');
-      } catch (err) {
+      })
+      .catch((err) => {
+        if (!active || questionReqIdRef.current !== reqId) return;
         if (err instanceof ApiError && err.status === 401) {
           setAuthError(true);
         } else {
           setLoadError(err instanceof Error ? err.message : 'Unable to generate question.');
         }
-      } finally {
-        setLoadingQuestion(false);
-      }
-    }, [lesson.id, lesson.module_id]);
+      })
+      .finally(() => {
+        if (active && questionReqIdRef.current === reqId) {
+          setLoadingQuestion(false);
+        }
+      });
 
-  useEffect(() => {
-    void loadFreshQuestion();
-  }, [loadFreshQuestion]);
+    return () => {
+      active = false;
+    };
+  }, [lesson.id, lesson.module_id, questionNonce]);
 
   const progressPercent = Math.round(
     ((lessonIndex + (submitResult?.correct ? 1 : 0)) / Math.max(totalLessons, 1)) * 100
@@ -414,61 +393,82 @@ export function LessonWorkspace({
         : code.trim().length > 0);
 
   // Context-aware keyboard shortcuts:
-  // - Enter while editing (<textarea> or CodeMirror): inserts a new line.
-  // - Ctrl + Enter (or Cmd + Enter): checks the answer.
-  // - Enter after answering (correct): advances to Continue / Finish Chapter.
+  // - Inside CodeMirror: Ctrl+Enter runs code (handled by CodeMirror); Ctrl+Shift+Enter submits.
+  // - Outside CodeMirror: Ctrl+Enter (or Cmd+Enter) checks the answer.
+  // - Enter after answering (correct) when not focused on another control: advances to Continue.
+  const keydownStateRef = useRef({
+    submitResult,
+    canCheck,
+    isSubmitting,
+    hasNextLesson,
+    moduleTitle,
+    onNextLesson,
+    triggerCourseComplete,
+    handleCheck,
+  });
+  useEffect(() => {
+    keydownStateRef.current = {
+      submitResult,
+      canCheck,
+      isSubmitting,
+      hasNextLesson,
+      moduleTitle,
+      onNextLesson,
+      triggerCourseComplete,
+      handleCheck,
+    };
+  });
+
   useEffect(() => {
     if (showStudyPanel) return;
 
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key !== 'Enter') return;
+      const target = e.target as HTMLElement | null;
+      const inCodeMirror = Boolean(target?.closest('.cm-editor'));
+      const st = keydownStateRef.current;
 
-      // Ctrl+Enter or Cmd+Enter -> Check Answer (works even while editing)
-      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
-        if (!submitResult?.correct && canCheck && !isSubmitting) {
+      // Inside CodeMirror, Ctrl+Enter runs code (do NOT double-submit and lose a heart!).
+      // Allow Ctrl+Shift+Enter inside CodeMirror, or Ctrl+Enter outside CodeMirror, to submit.
+      if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+        if (inCodeMirror) {
+          if (e.shiftKey && !st.submitResult?.correct && st.canCheck && !st.isSubmitting) {
+            e.preventDefault();
+            void st.handleCheck();
+          }
+          return;
+        }
+        if (!e.shiftKey && !e.defaultPrevented && !st.submitResult?.correct && st.canCheck && !st.isSubmitting) {
           e.preventDefault();
-          void handleCheck();
+          void st.handleCheck();
         }
         return;
       }
 
       if (e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
 
-      const target = e.target as HTMLElement | null;
-      // Enter after answering (correct) -> go to next question
-      if (submitResult?.correct) {
-        if (target && (target.tagName === 'A' || target.tagName === 'SELECT')) {
-          return;
-        }
-        e.preventDefault();
-        const finishedChapter = !hasNextLesson || Boolean(submitResult.unlocked_next_module);
-        onNextLesson();
-        if (finishedChapter) {
-          triggerCourseComplete(moduleTitle);
-        }
+      // Never hijack Enter when the user is explicitly activating a focused button, link, or select
+      if (
+        target &&
+        (target.tagName === 'BUTTON' || target.tagName === 'A' || target.tagName === 'SELECT')
+      ) {
         return;
       }
 
-      const isEditing = Boolean(
-        target &&
-          (target.tagName === 'TEXTAREA' ||
-            target.tagName === 'INPUT' ||
-            target.isContentEditable ||
-            target.closest('.cm-editor'))
-      );
-
-      // Enter while editing = new line
-      if (isEditing) return;
-
-      // Don't hijack explicit button/link/select activations
-      if (target && (target.tagName === 'BUTTON' || target.tagName === 'A' || target.tagName === 'SELECT')) {
-        return;
+      // Enter after answering (correct) -> go to next question
+      if (st.submitResult?.correct) {
+        e.preventDefault();
+        const finishedChapter = !st.hasNextLesson || Boolean(st.submitResult.unlocked_next_module);
+        st.onNextLesson();
+        if (finishedChapter) {
+          st.triggerCourseComplete(st.moduleTitle);
+        }
       }
     };
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  });
+  }, [showStudyPanel]);
 
   return (
     <div className="bg-pixel-grid flex min-h-[82vh] flex-col justify-between bg-[#0B101E] text-slate-100">
@@ -929,83 +929,5 @@ export function LessonWorkspace({
       </div>
       )}
     </div>
-  );
-}
-
-interface LessonModalProps {
-  open: boolean;
-  lesson: Lesson | null;
-  moduleTitle: string;
-  lessonIndex: number;
-  totalLessons: number;
-  hasNextLesson: boolean;
-  onClose: () => void;
-  onCompleteSuccess?: () => void;
-  onNextLesson: () => void;
-}
-
-/**
- * Native <dialog> wrapper for rendering LessonWorkspace as an interactive modal.
- */
-export function LessonModal({
-  open,
-  lesson,
-  moduleTitle,
-  lessonIndex,
-  totalLessons,
-  hasNextLesson,
-  onClose,
-  onCompleteSuccess,
-  onNextLesson,
-}: LessonModalProps) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const titleId = useId();
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-
-    if (open && lesson && !dialog.open) {
-      dialog.showModal();
-    } else if ((!open || !lesson) && dialog.open) {
-      dialog.close();
-    }
-
-    const cleanupFallback = attachDialogLightDismissFallback(dialog, onClose);
-    const handleClose = () => {
-      dialog.returnValue = '';
-      onClose();
-    };
-    dialog.addEventListener('close', handleClose);
-    return () => {
-      cleanupFallback();
-      dialog.removeEventListener('close', handleClose);
-    };
-  }, [open, lesson, onClose]);
-
-  return (
-    <dialog
-      ref={dialogRef}
-      {...({ closedby: 'any' } as Record<string, string>)}
-      aria-labelledby={titleId}
-      className="m-auto w-[min(96vw,960px)] max-h-[92vh] overflow-y-auto rounded-3xl border-2 border-[#334155] bg-[#0B101E] p-0 text-slate-100 shadow-2xl"
-    >
-      <span id={titleId} className="sr-only">
-        {lesson ? `${moduleTitle}: ${lesson.title}` : 'Interactive Lesson'}
-      </span>
-      {lesson && (
-        <LessonWorkspace
-          key={lesson.id}
-          lesson={lesson}
-          moduleTitle={moduleTitle}
-          lessonIndex={lessonIndex}
-          totalLessons={totalLessons}
-          hasNextLesson={hasNextLesson}
-          onCompleteSuccess={onCompleteSuccess}
-          onNextLesson={onNextLesson}
-          onExit={() => dialogRef.current?.close()}
-        />
-      )}
-    </dialog>
   );
 }

@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import Depends, FastAPI, File, HTTPException, Query, Request, UploadFile, status
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pymongo import ASCENDING, DESCENDING, ReturnDocument
@@ -123,6 +124,16 @@ _RATE_LOCK = threading.Lock()
 _RATE_BUCKETS: dict[tuple[str, str], deque[float]] = {}
 
 
+def _client_ip_for_rate_limit(request: Request) -> str:
+    if os.getenv("PYREX_TRUST_PROXY_HEADERS", "").lower() in ("1", "true", "yes"):
+        forwarded = request.headers.get("x-forwarded-for", "").strip()
+        if forwarded:
+            first_ip = forwarded.split(",", 1)[0].strip()
+            if first_ip:
+                return first_ip
+    return request.client.host if request.client else "unknown"
+
+
 def _enforce_rate_limit(
     request: Request,
     bucket: str,
@@ -132,11 +143,19 @@ def _enforce_rate_limit(
     """Thread-safe sliding-window per-IP rate limiter for sensitive endpoints."""
     if os.getenv("PYREX_DISABLE_RATE_LIMIT", "").lower() in ("1", "true", "yes"):
         return
-    client_ip = request.client.host if request.client else "unknown"
+    client_ip = _client_ip_for_rate_limit(request)
     key = (bucket, client_ip)
     now = time.monotonic()
     cutoff = now - window_seconds
     with _RATE_LOCK:
+        # Periodically prune expired buckets to bound memory usage
+        if len(_RATE_BUCKETS) > 1000:
+            stale_keys = [
+                k for k, dq in _RATE_BUCKETS.items() if not dq or dq[-1] <= now - 300
+            ]
+            for sk in stale_keys:
+                _RATE_BUCKETS.pop(sk, None)
+
         hits = _RATE_BUCKETS.get(key)
         if hits is None:
             hits = deque()
@@ -399,7 +418,9 @@ def _build_mascot_stage(stage_num: int) -> MascotStageOut:
 def _build_user_out(db: Database[dict[str, Any]], user: UserDoc) -> UserOut:
     completed_ids = _completed_lesson_ids(db, user)
     modules = _all_modules_sorted(db)
-    unlocked_ids = sorted(_compute_unlocked_module_ids(modules, user, completed_ids))
+    active_lesson_ids = {l.id for m in modules for l in m.lessons}
+    active_completed_ids = completed_ids & active_lesson_ids
+    unlocked_ids = sorted(_compute_unlocked_module_ids(modules, user, active_completed_ids))
     lvl = compute_level_info(user.xp)
     ach_ids = [
         doc["achievement_id"]
@@ -426,10 +447,11 @@ def _build_user_out(db: Database[dict[str, Any]], user: UserDoc) -> UserOut:
         next_level_xp=lvl["next_level_xp"],
         level_progress_pct=lvl["level_progress_pct"],
         unlocked_modules=unlocked_ids,
-        completed_lesson_ids=sorted(completed_ids),
+        completed_lesson_ids=sorted(active_completed_ids),
         unlocked_cosmetics=list(user.unlocked_cosmetics),
         equipped_cosmetics=list(user.equipped_cosmetics),
         achievements=ach_ids,
+        is_admin=_is_curriculum_admin(user),
     )
 
 
@@ -542,27 +564,33 @@ def _serialize_curriculum_source(doc: CurriculumDocumentDoc) -> CurriculumSource
     )
 
 
-def _require_curriculum_admin(current_user: UserDoc) -> None:
-    """Enforce PYREX_ADMIN_EMAILS; fail closed in production when unset."""
+def _is_curriculum_admin(current_user: UserDoc) -> bool:
+    """Check whether a user is allowed to upload/reload curriculum PDFs."""
     raw = os.getenv("PYREX_ADMIN_EMAILS", "").strip()
     env_mode = os.getenv("PYREX_ENV", "development").strip().lower()
     if not raw:
-        if env_mode == "production":
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="Admin email allowlist (PYREX_ADMIN_EMAILS) is not configured.",
-            )
-        return
+        return env_mode != "production"
     allowed = {e.strip().lower() for e in raw.split(",") if e.strip()}
-    if current_user.email.lower() not in allowed:
+    return current_user.email.lower() in allowed
+
+
+def _require_curriculum_admin(current_user: UserDoc) -> None:
+    """Enforce PYREX_ADMIN_EMAILS; fail closed in production when unset."""
+    if not _is_curriculum_admin(current_user):
+        raw = os.getenv("PYREX_ADMIN_EMAILS", "").strip()
+        detail = (
+            "Admin email allowlist (PYREX_ADMIN_EMAILS) is not configured."
+            if not raw
+            else "Admin privileges required to modify the curriculum PDF."
+        )
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="Admin privileges required to modify the curriculum PDF.",
+            detail=detail,
         )
 
 
 def _extract_flexible_answer(
-    raw_ans: Any, question_type: str
+    raw_ans: Any, question_type: str, *, has_choices: bool = False
 ) -> tuple[int | None, str | None, str | None]:
     """Parse flexible answer payloads (int choice index, string answer/code, or structured dict)."""
     if isinstance(raw_ans, dict):
@@ -572,7 +600,9 @@ def _extract_flexible_answer(
             raw_ans.get("code"),
         )
     if isinstance(raw_ans, int) and not isinstance(raw_ans, bool):
-        return raw_ans, None, None
+        if has_choices or question_type == "mcq":
+            return raw_ans, None, None
+        return None, str(raw_ans), None
     if raw_ans is None:
         return None, None, None
     sval = str(raw_ans)
@@ -581,13 +611,39 @@ def _extract_flexible_answer(
     return None, sval, None
 
 
+def _user_event_standing(
+    db: Database[dict[str, Any]], event_id: int, user_id: int
+) -> tuple[int | None, int | None]:
+    """Return `(best_score, exact_rank)` for a user in an event even outside Top 25."""
+    entry = db["event_entries"].find_one({"event_id": event_id, "user_id": user_id})
+    if entry is None:
+        return None, None
+    my_score = int(entry["score"])
+    my_time = int(entry["time_taken_seconds"])
+    better_count = db["event_entries"].count_documents(
+        {
+            "event_id": event_id,
+            "$or": [
+                {"score": {"$gt": my_score}},
+                {"score": my_score, "time_taken_seconds": {"$lt": my_time}},
+                {
+                    "score": my_score,
+                    "time_taken_seconds": my_time,
+                    "user_id": {"$lt": user_id},
+                },
+            ],
+        }
+    )
+    return my_score, better_count + 1
+
+
 def _event_leaderboard(
     db: Database[dict[str, Any]], event_id: int
 ) -> list[EventRankingOut]:
     entries = list(
         db["event_entries"]
         .find({"event_id": event_id})
-        .sort([("score", DESCENDING), ("time_taken_seconds", ASCENDING)])
+        .sort([("score", DESCENDING), ("time_taken_seconds", ASCENDING), ("user_id", ASCENDING)])
         .limit(25)
     )
     if not entries:
@@ -646,8 +702,9 @@ def register(
             status_code=status.HTTP_409_CONFLICT,
             detail="An account with this email already exists.",
         )
+    normalized_username_lower = normalized_username.lower()
     if db["users"].find_one(
-        {"username": {"$regex": f"^{re.escape(normalized_username)}$", "$options": "i"}},
+        {"$or": [{"username_lower": normalized_username_lower}, {"username": normalized_username}]},
         {"_id": 1},
     ):
         raise HTTPException(
@@ -667,6 +724,7 @@ def register(
         id=get_next_sequence(db, "users"),
         email=normalized_email,
         username=normalized_username,
+        username_lower=normalized_username_lower,
         hashed_password=pw_hash,
         xp=50,  # Welcome bonus XP
         streak=1,
@@ -797,9 +855,11 @@ def toggle_cosmetic(
 @app.post("/api/assessment/start", response_model=AssessmentStartResponse)
 def start_assessment(
     payload: AssessmentStartRequest,
+    request: Request,
     current_user: UserDoc = Depends(get_current_user),
     db: Database[dict[str, Any]] = Depends(get_db),
 ):
+    _enforce_rate_limit(request, "assessment_start", max_requests=20, window_seconds=60)
     curr_doc = get_active_curriculum_document(db)
     chapter_orders = [ch.order_index for ch in curr_doc.chapters] or [1]
 
@@ -883,9 +943,11 @@ def start_assessment(
 @app.post("/api/assessment/submit", response_model=AssessmentSubmitResponse)
 def submit_assessment(
     payload: AssessmentSubmitRequest,
+    request: Request,
     current_user: UserDoc = Depends(get_current_user),
     db: Database[dict[str, Any]] = Depends(get_db),
 ):
+    _enforce_rate_limit(request, "assessment_submit", max_requests=25, window_seconds=60)
     now = datetime.now(timezone.utc)
     # Atomically claim the unsubmitted assessment to prevent double-submit race conditions
     raw = db["assessments"].find_one_and_update(
@@ -919,10 +981,16 @@ def submit_assessment(
     valid_answers = {
         qid: ans for qid, ans in payload.answers.items() if qid in valid_qids
     }
+    # Complete beginners are tested strictly on Module 1, so cap placement at Level 2
+    max_placement_level = (
+        min(2, max(1, len(modules)))
+        if assessment.self_rating == "new"
+        else max(1, len(modules))
+    )
     evaluation = evaluate_dynamic_assessment(
         assessment.questions,
         valid_answers,
-        max_level=max(1, len(modules)),
+        max_level=max_placement_level,
     )
 
     passed = evaluation["passed"] and not timed_out
@@ -937,8 +1005,13 @@ def submit_assessment(
     new_achievements: list[AchievementOut] = []
     user = current_user
 
-    # Award assessment XP only on first completed assessment
-    if not current_user.assessment_completed:
+    # Atomically claim first-time assessment completion to eliminate concurrent double-XP races
+    claimed_first = db["users"].find_one_and_update(
+        {"id": current_user.id, "assessment_completed": False},
+        {"$set": {"assessment_completed": True}},
+        return_document=ReturnDocument.BEFORE,
+    )
+    if claimed_first is not None:
         xp_awarded = 40 + (evaluation["score"] * 10) if passed else 20
         user, _, xp_achs = _award_xp(
             db,
@@ -955,10 +1028,12 @@ def submit_assessment(
         {
             "$set": {
                 "skill_self_rating": assessment.self_rating,
-                "assessed_level": max(user.assessed_level, recommended_level),
                 "assessment_completed": True,
                 "assessment_score": evaluation["score"],
-            }
+            },
+            "$max": {
+                "assessed_level": recommended_level,
+            },
         },
         return_document=ReturnDocument.AFTER,
     )
@@ -1061,6 +1136,10 @@ def get_dashboard(
                     title=lesson.title,
                     lesson_type=lesson.lesson_type,
                     is_milestone=lesson.is_milestone,
+                    topic=lesson.topic,
+                    difficulty=lesson.difficulty,
+                    preferred_question_types=list(lesson.preferred_question_types),
+                    is_dynamic=lesson.is_dynamic,
                     concept_intro=lesson.concept_intro,
                     mascot_tip=lesson.mascot_tip,
                     prompt=lesson.prompt,
@@ -1087,8 +1166,15 @@ def get_dashboard(
         .limit(8)
     ]
 
-    # Compute current all-time rank
-    higher_xp_count = db["users"].count_documents({"xp": {"$gt": current_user.xp}})
+    # Compute current all-time rank using the exact same tie-break as /api/leaderboard
+    higher_xp_count = db["users"].count_documents(
+        {
+            "$or": [
+                {"xp": {"$gt": current_user.xp}},
+                {"xp": current_user.xp, "id": {"$lt": current_user.id}},
+            ]
+        }
+    )
     rank_all_time = higher_xp_count + 1
 
     user_out = _build_user_out(db, current_user)
@@ -1207,7 +1293,8 @@ async def upload_curriculum_pdf(
         )
 
     try:
-        synced = ingest_pdf_bytes(
+        synced = await run_in_threadpool(
+            ingest_pdf_bytes,
             db,
             pdf_bytes,
             source_filename=filename,
@@ -1257,10 +1344,12 @@ def reload_curriculum_pdf(
 @app.post("/api/quiz/start", response_model=DynamicQuizStartResponse)
 def start_dynamic_quiz(
     payload: DynamicQuizStartRequest,
+    request: Request,
     user: UserDoc | None = Depends(get_optional_user),
     db: Database[dict[str, Any]] = Depends(get_db),
 ):
     """Generate a fresh, curriculum-grounded dynamic quiz session for a module or specific lesson."""
+    _enforce_rate_limit(request, "quiz_start", max_requests=40, window_seconds=60)
     modules = _all_modules_sorted(db)
     module = next((m for m in modules if m.id == payload.module_id), None)
     if module is None:
@@ -1294,11 +1383,20 @@ def start_dynamic_quiz(
     xp_reward = 25
 
     if lesson is not None:
-        if not preferred_types and lesson.preferred_question_types:
-            preferred_types = list(lesson.preferred_question_types)
+        # Enforce the lesson's server-defined difficulty and question types so callers cannot
+        # downgrade a Hard Coding Star Milestone to an Easy MCQ.
+        count = 1
+        preferred_types = (
+            list(lesson.preferred_question_types)
+            if lesson.preferred_question_types
+            else preferred_types
+        )
         topic_focus = lesson.topic or lesson.title
-        if difficulty == "auto" and lesson.difficulty in ("easy", "medium", "hard"):
-            difficulty = lesson.difficulty
+        difficulty = (
+            lesson.difficulty
+            if lesson.difficulty in ("easy", "medium", "hard")
+            else difficulty
+        )
         xp_reward = lesson.xp_reward
 
     questions, gen_source, curr_doc = generate_dynamic_questions(
@@ -1346,19 +1444,31 @@ def start_dynamic_quiz(
 @app.post("/api/quiz/submit", response_model=DynamicQuizSubmitResponse)
 def submit_dynamic_quiz(
     payload: DynamicQuizSubmitRequest,
+    request: Request,
     user: UserDoc | None = Depends(get_optional_user),
     db: Database[dict[str, Any]] = Depends(get_db),
 ):
     """Grade a dynamically generated quiz session server-side and award XP/progress."""
+    _enforce_rate_limit(request, "quiz_submit", max_requests=60, window_seconds=60)
     raw = db["quiz_sessions"].find_one({"id": payload.session_id})
     if raw is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Quiz session not found.")
 
     session = QuizSessionDoc.model_validate(raw)
+    if session.session_type not in ("lesson", "module_quiz"):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="This session cannot be submitted via the chapter quiz endpoint.",
+        )
     if session.user_id is not None and (user is None or user.id != session.user_id):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="You do not have access to submit this quiz session.",
+        )
+    if session.user_id is None and user is not None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Guest quiz sessions cannot be submitted by an authenticated account.",
         )
 
     now = datetime.now(timezone.utc)
@@ -1687,9 +1797,11 @@ def run_code_snippet(payload: CodeRunRequest, request: Request):
 @app.post("/api/lessons/submit", response_model=LessonSubmitResponse)
 def submit_lesson(
     payload: LessonSubmitRequest,
+    request: Request,
     user: UserDoc | None = Depends(get_optional_user),
     db: Database[dict[str, Any]] = Depends(get_db),
 ):
+    _enforce_rate_limit(request, "lesson_submit", max_requests=60, window_seconds=60)
     modules = _all_modules_sorted(db)
     module = next((m for m in modules if m.id == payload.module_id), None)
     if module is None:
@@ -1740,15 +1852,26 @@ def submit_lesson(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="You do not have access to this quiz session.",
             )
-        # Prevent cross-module / cross-lesson session spoofing
+        if session.user_id is None and user is not None:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Guest quiz sessions cannot be submitted by an authenticated account.",
+            )
+        # Strictly bind lesson submission to a single-lesson session for this exact lesson
+        # so a reusable module_quiz easy MCQ can never unlock milestones or other lessons.
         if (
-            session.session_type not in ("lesson", "module_quiz")
+            session.session_type != "lesson"
             or session.module_id != module.id
-            or (session.lesson_id is not None and session.lesson_id != lesson.id)
+            or session.lesson_id != lesson.id
         ):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="This quiz session does not match the submitted lesson.",
+            )
+        if session.submitted_at is not None:
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="This lesson session has already been completed. Start a fresh question!",
             )
         target_q = (
             next((q for q in session.questions if q.id == payload.question_id), None)
@@ -1771,8 +1894,8 @@ def submit_lesson(
         mascot_feedback = str(graded["feedback"])
         explanation = str(graded.get("explanation", ""))
         if correct:
-            db["quiz_sessions"].update_one(
-                {"id": session.id},
+            claimed_lesson_sess = db["quiz_sessions"].find_one_and_update(
+                {"id": session.id, "submitted_at": None},
                 {
                     "$set": {
                         "submitted_at": datetime.now(timezone.utc),
@@ -1780,7 +1903,13 @@ def submit_lesson(
                         "passed": True,
                     }
                 },
+                return_document=ReturnDocument.BEFORE,
             )
+            if claimed_lesson_sess is None:
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="This lesson session has already been completed.",
+                )
     elif lesson.lesson_type == "quiz" and lesson.choices:
         if payload.selected_choice_index is None:
             return LessonSubmitResponse(
@@ -1943,7 +2072,7 @@ def get_leaderboard(
         pipeline = [
             {"$match": {"created_at": {"$gte": cutoff}}},
             {"$group": {"_id": "$user_id", "weekly_xp": {"$sum": "$amount"}}},
-            {"$sort": {"weekly_xp": -1}},
+            {"$sort": {"weekly_xp": -1, "_id": 1}},
             {"$limit": 30},
         ]
         agg_rows = list(db["xp_transactions"].aggregate(pipeline))
@@ -1952,18 +2081,20 @@ def get_leaderboard(
             int(u["id"]): u for u in db["users"].find({"id": {"$in": user_ids}})
         }
 
-        for idx, row in enumerate(agg_rows, start=1):
+        rank_num = 0
+        for row in agg_rows:
             uid = int(row["_id"])
             u = users_map.get(uid)
             if not u:
                 continue
+            rank_num += 1
             lvl = compute_level_info(int(u.get("xp", 0)))
             is_me = user is not None and uid == user.id
             if is_me:
-                current_rank = idx
+                current_rank = rank_num
             entries.append(
                 LeaderboardEntryOut(
-                    rank=idx,
+                    rank=rank_num,
                     user_id=uid,
                     username=u["username"],
                     character_class=u.get("character_class") or "wanderer",
@@ -1975,6 +2106,35 @@ def get_leaderboard(
                     is_current_user=is_me,
                 )
             )
+        if user is not None and current_rank is None:
+            my_week_rows = list(
+                db["xp_transactions"].aggregate(
+                    [
+                        {"$match": {"created_at": {"$gte": cutoff}, "user_id": user.id}},
+                        {"$group": {"_id": "$user_id", "weekly_xp": {"$sum": "$amount"}}},
+                    ]
+                )
+            )
+            if my_week_rows:
+                my_wxp = int(my_week_rows[0]["weekly_xp"])
+                ahead_rows = list(
+                    db["xp_transactions"].aggregate(
+                        [
+                            {"$match": {"created_at": {"$gte": cutoff}}},
+                            {"$group": {"_id": "$user_id", "weekly_xp": {"$sum": "$amount"}}},
+                            {
+                                "$match": {
+                                    "$or": [
+                                        {"weekly_xp": {"$gt": my_wxp}},
+                                        {"weekly_xp": my_wxp, "_id": {"$lt": user.id}},
+                                    ]
+                                }
+                            },
+                            {"$count": "ahead"},
+                        ]
+                    )
+                )
+                current_rank = (int(ahead_rows[0]["ahead"]) if ahead_rows else 0) + 1
     else:
         cursor = db["users"].find({}).sort([("xp", DESCENDING), ("id", ASCENDING)]).limit(30)
         for idx, u in enumerate(cursor, start=1):
@@ -1998,6 +2158,16 @@ def get_leaderboard(
                     is_current_user=is_me,
                 )
             )
+        if user is not None and current_rank is None:
+            ahead = db["users"].count_documents(
+                {
+                    "$or": [
+                        {"xp": {"$gt": user.xp}},
+                        {"xp": user.xp, "id": {"$lt": user.id}},
+                    ]
+                }
+            )
+            current_rank = ahead + 1
 
     return LeaderboardOut(period=period, entries=entries, current_user_rank=current_rank)
 
@@ -2016,15 +2186,9 @@ def list_events(
     results: list[EventSummaryOut] = []
 
     for ev in events:
-        rankings = _event_leaderboard(db, ev.id)
-        user_best = None
-        user_rank = None
-        if user is not None:
-            for r in rankings:
-                if r.user_id == user.id:
-                    user_best = r.score
-                    user_rank = r.rank
-                    break
+        user_best, user_rank = (
+            _user_event_standing(db, ev.id, user.id) if user is not None else (None, None)
+        )
 
         cosmetic_out = None
         if ev.reward_cosmetic_id and ev.reward_cosmetic_id in COSMETICS_CATALOG:
@@ -2112,27 +2276,68 @@ def get_event_detail(
     user: UserDoc | None = Depends(get_optional_user),
     db: Database[dict[str, Any]] = Depends(get_db),
 ):
+    """Read-only event briefing and leaderboard (does not burn Gemini quota or mutate DB)."""
     raw = db["events"].find_one({"id": event_id})
     if raw is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Event not found.")
     ev = EventDoc.model_validate(raw)
     rankings = _event_leaderboard(db, ev.id)
-    session_doc, gen_source = _create_dynamic_event_session(db, ev, user)
-
-    user_best = None
-    user_rank = None
-    if user is not None:
-        for r in rankings:
-            if r.user_id == user.id:
-                user_best = r.score
-                user_rank = r.rank
-                break
+    user_best, user_rank = (
+        _user_event_standing(db, ev.id, user.id) if user is not None else (None, None)
+    )
 
     cosmetic_out = None
     if ev.reward_cosmetic_id and ev.reward_cosmetic_id in COSMETICS_CATALOG:
         meta = COSMETICS_CATALOG[ev.reward_cosmetic_id]
         unlocked = user is not None and ev.reward_cosmetic_id in user.unlocked_cosmetics
         equipped = user is not None and ev.reward_cosmetic_id in user.equipped_cosmetics
+        cosmetic_out = CosmeticOut(**meta, unlocked=unlocked, equipped=equipped)
+
+    return EventDetailOut(
+        id=ev.id,
+        slug=ev.slug,
+        title=ev.title,
+        category=ev.category,
+        description=ev.description,
+        difficulty=ev.difficulty,
+        time_limit_seconds=ev.time_limit_seconds,
+        question_count=ev.question_count or len(ev.questions) or 4,
+        xp_reward=ev.xp_reward,
+        reward_cosmetic=cosmetic_out,
+        theme_color=ev.theme_color,
+        status=ev.status,
+        participant_count=db["event_entries"].count_documents({"event_id": ev.id}),
+        user_best_score=user_best,
+        user_rank=user_rank,
+        session_id=None,
+        generation_source="curriculum_engine",
+        questions=[],
+        leaderboard=rankings,
+    )
+
+
+@app.post("/api/events/{event_id}/start", response_model=EventDetailOut)
+def start_event_session(
+    event_id: int,
+    request: Request,
+    current_user: UserDoc = Depends(get_current_user),
+    db: Database[dict[str, Any]] = Depends(get_db),
+):
+    """Start a timed arena event run, generating a fresh curriculum-grounded session."""
+    _enforce_rate_limit(request, "event_start", max_requests=25, window_seconds=60)
+    raw = db["events"].find_one({"id": event_id})
+    if raw is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Event not found.")
+    ev = EventDoc.model_validate(raw)
+    rankings = _event_leaderboard(db, ev.id)
+    session_doc, gen_source = _create_dynamic_event_session(db, ev, current_user)
+    user_best, user_rank = _user_event_standing(db, ev.id, current_user.id)
+
+    cosmetic_out = None
+    if ev.reward_cosmetic_id and ev.reward_cosmetic_id in COSMETICS_CATALOG:
+        meta = COSMETICS_CATALOG[ev.reward_cosmetic_id]
+        unlocked = ev.reward_cosmetic_id in current_user.unlocked_cosmetics
+        equipped = ev.reward_cosmetic_id in current_user.equipped_cosmetics
         cosmetic_out = CosmeticOut(**meta, unlocked=unlocked, equipped=equipped)
 
     return EventDetailOut(
@@ -2176,9 +2381,11 @@ def get_event_detail(
 def submit_event_entry(
     event_id: int,
     payload: EventSubmitRequest,
+    request: Request,
     current_user: UserDoc = Depends(get_current_user),
     db: Database[dict[str, Any]] = Depends(get_db),
 ):
+    _enforce_rate_limit(request, "event_submit", max_requests=30, window_seconds=60)
     raw = db["events"].find_one({"id": event_id})
     if raw is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Event not found.")
@@ -2192,9 +2399,14 @@ def submit_event_entry(
         if raw_sess is not None:
             session = QuizSessionDoc.model_validate(raw_sess)
     else:
-        # Fallback: locate the user's most recent event session for this event
+        # Fallback: locate the user's most recent unsubmitted event session for this event
         raw_sess = db["quiz_sessions"].find_one(
-            {"session_type": "event", "event_id": ev.id, "user_id": current_user.id},
+            {
+                "session_type": "event",
+                "event_id": ev.id,
+                "user_id": current_user.id,
+                "submitted_at": None,
+            },
             sort=[("started_at", DESCENDING)],
         )
         if raw_sess is not None:
@@ -2203,11 +2415,11 @@ def submit_event_entry(
     if session is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Active event session not found. Open the event arena first.",
+            detail="Active event session not found. Start the timed event challenge first.",
         )
 
-    # Prevent cross-user session IDOR
-    if session.user_id is not None and session.user_id != current_user.id:
+    # Prevent cross-user or guest session hijacking
+    if session.user_id != current_user.id:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="You do not have access to submit this event session.",
@@ -2217,7 +2429,7 @@ def submit_event_entry(
     # Atomically claim event session so it cannot be replayed or raced
     claimed = db["quiz_sessions"].find_one_and_update(
         {"id": session.id, "submitted_at": None},
-        {"$set": {"submitted_at": now, "user_id": current_user.id}},
+        {"$set": {"submitted_at": now}},
         return_document=ReturnDocument.BEFORE,
     )
     if claimed is None:
@@ -2231,29 +2443,26 @@ def submit_event_entry(
     if started.tzinfo is None:
         started = started.replace(tzinfo=timezone.utc)
     server_elapsed = max(1, int(round((now - started).total_seconds())))
-    if server_elapsed > ev.time_limit_seconds + 20:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Event time limit exceeded. Start a fresh arena run to submit.",
-        )
+    timed_out = server_elapsed > ev.time_limit_seconds + 20
 
     correct_count = 0
     score = 0
-    for q in session.questions:
-        if q.id not in payload.answers or payload.answers[q.id] is None:
-            continue
-        sel_idx, txt_ans, code_ans = _extract_flexible_answer(
-            payload.answers[q.id], q.question_type
-        )
-        graded = grade_dynamic_question(
-            q,
-            selected_choice_index=sel_idx,
-            text_answer=txt_ans,
-            code=code_ans,
-        )
-        if graded["correct"]:
-            correct_count += 1
-            score += q.points
+    if not timed_out:
+        for q in session.questions:
+            if q.id not in payload.answers or payload.answers[q.id] is None:
+                continue
+            sel_idx, txt_ans, code_ans = _extract_flexible_answer(
+                payload.answers[q.id], q.question_type, has_choices=bool(q.choices)
+            )
+            graded = grade_dynamic_question(
+                q,
+                selected_choice_index=sel_idx,
+                text_answer=txt_ans,
+                code=code_ans,
+            )
+            if graded["correct"]:
+                correct_count += 1
+                score += q.points
 
     total_questions = len(session.questions)
     db["quiz_sessions"].update_one(
@@ -2262,25 +2471,38 @@ def submit_event_entry(
             "$set": {
                 "score": score,
                 "correct_count": correct_count,
-                "passed": correct_count >= max(1, total_questions // 2),
+                "passed": (not timed_out) and correct_count >= max(1, total_questions // 2),
             }
         },
     )
     accuracy = correct_count / max(1, total_questions)
     clamped_time = min(ev.time_limit_seconds, max(server_elapsed, payload.time_taken_seconds))
 
-    existing_entry = db["event_entries"].find_one(
-        {"event_id": ev.id, "user_id": current_user.id}
-    )
-
     xp_awarded = 0
     unlocked_cosmetic: CosmeticOut | None = None
     new_achievements: list[AchievementOut] = []
     user = current_user
 
-    # Award XP proportionally on first attempt (or if improving score significantly on replay)
-    if existing_entry is None:
-        xp_awarded = max(25, int(round(ev.xp_reward * max(0.3, accuracy))))
+    # Atomically insert initial entry to prevent concurrent double-XP farming and lost high scores
+    initial_xp = max(25, int(round(ev.xp_reward * max(0.3, accuracy)))) if not timed_out else 15
+    entry_doc = EventEntryDoc(
+        event_id=ev.id,
+        user_id=user.id,
+        score=score,
+        correct_count=correct_count,
+        total_questions=total_questions,
+        time_taken_seconds=clamped_time,
+        xp_awarded=initial_xp,
+        reward_cosmetic_id=ev.reward_cosmetic_id if (not timed_out and accuracy >= 0.5) else None,
+    )
+    try:
+        db["event_entries"].insert_one(entry_doc.model_dump())
+        is_first_entry = True
+    except DuplicateKeyError:
+        is_first_entry = False
+
+    if is_first_entry:
+        xp_awarded = initial_xp
         user, _, xp_achs = _award_xp(
             db,
             user,
@@ -2290,53 +2512,56 @@ def submit_event_entry(
             description=f"Competed in {ev.title} ({correct_count}/{total_questions})",
         )
         new_achievements.extend(xp_achs)
+    elif not timed_out:
+        # Atomically update only when strictly beating existing score or tying with faster time
+        db["event_entries"].update_one(
+            {
+                "event_id": ev.id,
+                "user_id": user.id,
+                "$or": [
+                    {"score": {"$lt": score}},
+                    {"score": score, "time_taken_seconds": {"$gt": clamped_time}},
+                ],
+            },
+            {
+                "$set": {
+                    "score": score,
+                    "correct_count": correct_count,
+                    "total_questions": total_questions,
+                    "time_taken_seconds": clamped_time,
+                    "submitted_at": now,
+                    **(
+                        {"reward_cosmetic_id": ev.reward_cosmetic_id}
+                        if accuracy >= 0.5 and ev.reward_cosmetic_id
+                        else {}
+                    ),
+                }
+            },
+        )
 
-    # Grant cosmetic reward if participant scored at least 50%
-    if accuracy >= 0.5 and ev.reward_cosmetic_id:
+    # Grant cosmetic reward if participant scored at least 50% within time limit
+    if not timed_out and accuracy >= 0.5 and ev.reward_cosmetic_id:
         unlocked_cosmetic = _grant_cosmetic(db, user.id, ev.reward_cosmetic_id)
-
-    # Store best attempt in event_entries
-    should_save = (
-        existing_entry is None
-        or score > int(existing_entry["score"])
-        or (
-            score == int(existing_entry["score"])
-            and clamped_time < int(existing_entry["time_taken_seconds"])
-        )
-    )
-    if should_save:
-        entry_doc = EventEntryDoc(
-            event_id=ev.id,
-            user_id=user.id,
-            score=score,
-            correct_count=correct_count,
-            total_questions=total_questions,
-            time_taken_seconds=clamped_time,
-            xp_awarded=xp_awarded or int(existing_entry.get("xp_awarded", 0) if existing_entry else 0),
-            reward_cosmetic_id=ev.reward_cosmetic_id if accuracy >= 0.5 else None,
-        )
-        db["event_entries"].replace_one(
-            {"event_id": ev.id, "user_id": user.id},
-            entry_doc.model_dump(),
-            upsert=True,
-        )
 
     ach_c = _grant_achievement(db, user.id, "arena_challenger")
     if ach_c:
         new_achievements.append(ach_c)
-    if accuracy >= 0.8:
+    if not timed_out and accuracy >= 0.8:
         ach_champ = _grant_achievement(db, user.id, "arena_champion")
         if ach_champ:
             new_achievements.append(ach_champ)
 
     rankings = _event_leaderboard(db, ev.id)
-    my_rank = next((r.rank for r in rankings if r.user_id == user.id), len(rankings))
+    _, exact_rank = _user_event_standing(db, ev.id, user.id)
+    my_rank = exact_rank or max(1, len(rankings))
 
     refreshed = db["users"].find_one({"id": user.id})
     if refreshed:
         user = UserDoc.model_validate(refreshed)
 
-    if accuracy >= 0.8:
+    if timed_out:
+        feedback = "Time expired before your submission arrived! Start a fresh arena run to set a timed score."
+    elif accuracy >= 0.8:
         feedback = f"Legendary run! {correct_count}/{total_questions} solved in {clamped_time}s — you claimed Rank #{my_rank}!"
     elif accuracy >= 0.5:
         feedback = f"Great battle! {correct_count}/{total_questions} solved — you unlocked the event reward!"
@@ -2349,6 +2574,7 @@ def submit_event_entry(
         correct_count=correct_count,
         total_questions=total_questions,
         time_taken_seconds=clamped_time,
+        timed_out=timed_out,
         xp_awarded=xp_awarded,
         unlocked_cosmetic=unlocked_cosmetic,
         rank=my_rank,

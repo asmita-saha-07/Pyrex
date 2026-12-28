@@ -43,6 +43,20 @@ def ensure_indexes(db: Database[dict[str, Any]]) -> None:
     db["users"].create_index([("id", ASCENDING)], unique=True, name="uq_users_id")
     db["users"].create_index([("email", ASCENDING)], unique=True, name="uq_users_email")
     db["users"].create_index([("username", ASCENDING)], unique=True, name="uq_users_username")
+    # Backfill username_lower for existing user records so case-insensitive uniqueness is index-enforced
+    for raw_u in db["users"].find(
+        {"$or": [{"username_lower": {"$exists": False}}, {"username_lower": ""}]},
+        {"_id": 1, "username": 1},
+    ):
+        uname = str(raw_u.get("username", "")).strip().lower()
+        if uname:
+            db["users"].update_one({"_id": raw_u["_id"]}, {"$set": {"username_lower": uname}})
+    db["users"].create_index(
+        [("username_lower", ASCENDING)],
+        unique=True,
+        partialFilterExpression={"username_lower": {"$type": "string", "$gt": ""}},
+        name="uq_users_username_lower",
+    )
 
     db["modules"].create_index([("id", ASCENDING)], unique=True, name="uq_modules_id")
     db["modules"].create_index(
@@ -90,6 +104,11 @@ def ensure_indexes(db: Database[dict[str, Any]]) -> None:
     db["quiz_sessions"].create_index(
         [("user_id", ASCENDING), ("started_at", ASCENDING)], name="idx_quiz_sessions_user"
     )
+    db["quiz_sessions"].create_index(
+        [("started_at", ASCENDING)],
+        expireAfterSeconds=30 * 24 * 3600,
+        name="ttl_quiz_sessions_30d",
+    )
 
     db["question_history"].create_index(
         [("user_id", ASCENDING), ("scope", ASCENDING), ("seen_at", ASCENDING)],
@@ -98,6 +117,11 @@ def ensure_indexes(db: Database[dict[str, Any]]) -> None:
     db["question_history"].create_index(
         [("user_id", ASCENDING), ("question_hash", ASCENDING)],
         name="idx_qhistory_user_hash",
+    )
+    db["question_history"].create_index(
+        [("seen_at", ASCENDING)],
+        expireAfterSeconds=30 * 24 * 3600,
+        name="ttl_qhistory_30d",
     )
 
 

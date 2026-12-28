@@ -1,5 +1,5 @@
 import { useReducedMotion } from 'framer-motion';
-import { Lottie } from 'lottie-react';
+import { LottieLight as Lottie } from 'lottie-react';
 import {
   pixelHourglassLottie,
   retroCoinLottie,

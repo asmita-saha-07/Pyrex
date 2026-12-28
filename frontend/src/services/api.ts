@@ -200,7 +200,10 @@ export function fetchModuleStudyMaterial(moduleId: number): Promise<ModuleStudyM
   return request<ModuleStudyMaterial>(`/api/curriculum/modules/${moduleId}/study`);
 }
 
-export async function fetchModulePdfBytes(moduleId: number): Promise<ArrayBuffer> {
+export async function fetchModulePdfBytes(
+  moduleId: number,
+  signal?: AbortSignal
+): Promise<ArrayBuffer> {
   const token = getStoredToken();
   const headers = new Headers();
   if (token) {
@@ -208,6 +211,7 @@ export async function fetchModulePdfBytes(moduleId: number): Promise<ArrayBuffer
   }
   const response = await fetch(`${API_BASE}/api/curriculum/modules/${moduleId}/pdf`, {
     headers,
+    signal,
   });
   if (!response.ok) {
     if (response.status === 401 && token) {
@@ -285,6 +289,12 @@ export function fetchEvents(): Promise<EventSummary[]> {
 
 export function fetchEventDetail(eventId: number): Promise<EventDetail> {
   return request<EventDetail>(`/api/events/${eventId}`);
+}
+
+export function startEventSession(eventId: number): Promise<EventDetail> {
+  return request<EventDetail>(`/api/events/${eventId}/start`, {
+    method: 'POST',
+  });
 }
 
 export function submitEventEntry(
