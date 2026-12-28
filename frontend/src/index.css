@@ -510,6 +510,11 @@ html[data-theme="light"] pre.bg-\[\#090D16\] {
   html.has-snake-cursor * {
     cursor: none !important;
   }
+
+  html.has-snake-cursor:has(dialog[open]),
+  html.has-snake-cursor:has(dialog[open]) * {
+    cursor: auto !important;
+  }
 }
 
 /* Native <dialog> modal scroll containment (Modern Web Guidance) */

@@ -28,10 +28,9 @@ import type {
 } from '../types/pyrex';
 import { hasExploredModuleTheory, markModuleTheoryExplored } from '../utils/theoryProgress';
 import { formatQuestionTypeLabel } from './LessonModal';
-import { PixelHourglassLoader, RetroCoinAnimation } from './LottieWidgets';
-import { MascotGuideCard } from './MascotStages';
 import { PythonCodeEditor } from './PythonCodeEditor';
 import { StudyMaterialReader } from './StudyMaterialReader';
+import { playFeedbackTone } from '../utils/soundEffects';
 
 interface DynamicChapterQuizModalProps {
   open: boolean;
@@ -48,14 +47,20 @@ export function DynamicChapterQuizModal({
 }: DynamicChapterQuizModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
-  const { user, refreshUser } = useAuth();
-  const { triggerCelebrate } = useMascot();
+  const { refreshUser, triggerCourseComplete } = useAuth();
+  const { setLessonActive } = useMascot();
+
+  // Hide the floating corner mascot while the chapter quiz modal is open
+  useEffect(() => {
+    if (!open) return;
+    setLessonActive(true);
+    return () => setLessonActive(false);
+  }, [open, setLessonActive]);
 
   const [activeTab, setActiveTab] = useState<'theory' | 'quiz'>('theory');
   const [studyMaterial, setStudyMaterial] = useState<ModuleStudyMaterial | null>(null);
   const [loadingTheory, setLoadingTheory] = useState(false);
 
-  const [difficulty, setDifficulty] = useState<'auto' | 'easy' | 'medium' | 'hard'>('auto');
   const [session, setSession] = useState<DynamicQuizStartResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -70,8 +75,7 @@ export function DynamicChapterQuizModal({
   >({});
   const [result, setResult] = useState<DynamicQuizSubmitResponse | null>(null);
 
-  const loadQuiz = useCallback(
-    async (modId: number, diff: 'auto' | 'easy' | 'medium' | 'hard') => {
+  const loadQuiz = useCallback(async (modId: number) => {
       setLoading(true);
       setError(null);
       setResult(null);
@@ -83,7 +87,7 @@ export function DynamicChapterQuizModal({
       try {
         const res = await startDynamicQuiz({
           module_id: modId,
-          difficulty: diff,
+          difficulty: 'auto',
           count: 5,
         });
         setSession(res);
@@ -99,9 +103,7 @@ export function DynamicChapterQuizModal({
       } finally {
         setLoading(false);
       }
-    },
-    []
-  );
+    }, []);
 
   // Open dialog, load module theory, and default to Theory tab first if user hasn't explored it yet
   useEffect(() => {
@@ -123,7 +125,7 @@ export function DynamicChapterQuizModal({
         .finally(() => setLoadingTheory(false));
 
       if (alreadyExplored) {
-        void loadQuiz(module.id, difficulty);
+        void loadQuiz(module.id);
       }
     } else if (!open && dialog.open) {
       dialog.close();
@@ -137,21 +139,13 @@ export function DynamicChapterQuizModal({
     return () => dialog.removeEventListener('close', handleClose);
   }, [open, module, onClose]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Reload quiz when difficulty changes while on quiz tab
-  const handleDifficultyChange = (nextDiff: 'auto' | 'easy' | 'medium' | 'hard') => {
-    setDifficulty(nextDiff);
-    if (module && activeTab === 'quiz') {
-      void loadQuiz(module.id, nextDiff);
-    }
-  };
-
   const handleEnterQuizTab = () => {
     if (!module) return;
     markModuleTheoryExplored(module.id);
     onTheoryExplored?.(module.id);
     setActiveTab('quiz');
     if (!session || session.module_id !== module.id) {
-      void loadQuiz(module.id, difficulty);
+      void loadQuiz(module.id);
     }
   };
 
@@ -198,8 +192,10 @@ export function DynamicChapterQuizModal({
       });
       setResult(res);
       if (res.passed) {
-        triggerCelebrate();
+        playFeedbackTone('success');
         void refreshUser();
+      } else {
+        playFeedbackTone('error');
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to grade quiz.');
@@ -262,34 +258,6 @@ export function DynamicChapterQuizModal({
               </button>
             </div>
 
-            {activeTab === 'quiz' && (
-              <>
-                <select
-                  aria-label="Quiz difficulty"
-                  value={difficulty}
-                  onChange={(e) =>
-                    handleDifficultyChange(e.target.value as 'auto' | 'easy' | 'medium' | 'hard')
-                  }
-                  className="rounded-xl border border-[#37464F] bg-[#131F24] px-3 py-2 text-xs font-bold text-slate-200"
-                >
-                  <option value="auto">Auto Difficulty</option>
-                  <option value="easy">Easy</option>
-                  <option value="medium">Medium</option>
-                  <option value="hard">Hard</option>
-                </select>
-                {module && (
-                  <button
-                    type="button"
-                    onClick={() => void loadQuiz(module.id, difficulty)}
-                    className="inline-flex items-center gap-1 rounded-xl border border-[#37464F] bg-[#131F24] px-3 py-2 text-xs font-extrabold text-[#1CB0F6] hover:border-[#1CB0F6]"
-                  >
-                    <RefreshCw className="h-3.5 w-3.5" />
-                    Fresh Set
-                  </button>
-                )}
-              </>
-            )}
-
             <button
               type="button"
               onClick={() => dialogRef.current?.close()}
@@ -305,7 +273,7 @@ export function DynamicChapterQuizModal({
         {activeTab === 'theory' ? (
           loadingTheory ? (
             <div className="flex min-h-[280px] items-center justify-center">
-              <PixelHourglassLoader size={52} label="Loading Module Theory from PDF..." />
+              <p className="text-sm font-bold text-slate-300">Loading Module Theory...</p>
             </div>
           ) : studyMaterial ? (
             <StudyMaterialReader
@@ -332,7 +300,7 @@ export function DynamicChapterQuizModal({
           )
         ) : loading ? (
           <div className="flex min-h-[280px] items-center justify-center">
-            <PixelHourglassLoader size={52} label="Forging 5 Fresh PDF-Grounded Challenges..." />
+            <p className="text-sm font-bold text-slate-300">Loading Quiz...</p>
           </div>
         ) : error ? (
           <div className="rounded-2xl border-2 border-rose-500/40 bg-[#2C1418] p-6 text-center">
@@ -347,14 +315,19 @@ export function DynamicChapterQuizModal({
               </h2>
               {result.xp_earned > 0 && (
                 <p className="mt-2 inline-flex items-center gap-1 rounded-xl border border-[#FF9600]/40 bg-[#FF9600]/15 px-3 py-1 font-silkscreen text-xs font-bold text-[#FF9600]">
-                  <RetroCoinAnimation size={16} />+{result.xp_earned} XP Earned
+                  +{result.xp_earned} XP Earned
                 </p>
               )}
             </div>
 
-            <MascotGuideCard stage={user?.mascot_stage ?? 1} title="Pip — Syllabus Verdict">
-              {result.mascot_feedback}
-            </MascotGuideCard>
+            <div className="rounded-2xl border-2 border-[#263640] bg-[#131F24] p-4 text-center">
+              <p className="font-silkscreen text-xs font-bold uppercase tracking-wider text-[#38BDF8]">
+                Syllabus Verdict
+              </p>
+              <p className="mt-1.5 text-sm font-semibold leading-relaxed text-slate-200">
+                {result.mascot_feedback}
+              </p>
+            </div>
 
             <div className="space-y-3">
               {session.questions.map((q, idx) => {
@@ -377,7 +350,7 @@ export function DynamicChapterQuizModal({
                       )}
                       <div className="min-w-0 flex-1">
                         <p className="text-xs font-extrabold uppercase text-slate-400">
-                          Q{idx + 1} • {formatQuestionTypeLabel(q.question_type)} • {q.difficulty}
+                          Q{idx + 1} • {formatQuestionTypeLabel(q.question_type)}
                         </p>
                         <p className="mt-1 text-sm font-bold text-white">{q.prompt}</p>
                         <p className="mt-1.5 text-xs font-semibold text-slate-200">
@@ -405,7 +378,7 @@ export function DynamicChapterQuizModal({
               {module && (
                 <button
                   type="button"
-                  onClick={() => void loadQuiz(module.id, difficulty)}
+                  onClick={() => void loadQuiz(module.id)}
                   className="btn-3d inline-flex items-center gap-1.5 rounded-xl border-2 border-[#37464F] border-b-4 bg-[#202F36] px-4 py-2.5 text-xs font-extrabold uppercase text-[#1CB0F6]"
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
@@ -414,7 +387,13 @@ export function DynamicChapterQuizModal({
               )}
               <button
                 type="button"
-                onClick={() => dialogRef.current?.close()}
+                onClick={() => {
+                  const passed = result.passed;
+                  dialogRef.current?.close();
+                  if (passed) {
+                    triggerCourseComplete(module?.title);
+                  }
+                }}
                 className="btn-3d rounded-xl border-b-4 border-[#46A302] bg-[#58CC02] px-5 py-2.5 text-xs font-black uppercase text-[#0B101E]"
               >
                 Done
@@ -444,9 +423,6 @@ export function DynamicChapterQuizModal({
                       <span className="text-slate-400">Q{qIdx + 1}</span>
                       <span className="rounded-md bg-[#1CB0F6]/15 px-2 py-0.5 uppercase text-[#1CB0F6]">
                         {formatQuestionTypeLabel(q.question_type)}
-                      </span>
-                      <span className="rounded-md bg-[#0B101E] px-2 py-0.5 uppercase text-slate-300">
-                        {q.difficulty}
                       </span>
                     </div>
                     <span className="text-slate-400">{q.topic}</span>
@@ -485,8 +461,8 @@ export function DynamicChapterQuizModal({
                   )}
 
                   {usesText && (
-                    <input
-                      type="text"
+                    <textarea
+                      rows={3}
                       value={textAnswers[q.id] ?? ''}
                       onChange={(e) =>
                         setTextAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))
@@ -496,7 +472,7 @@ export function DynamicChapterQuizModal({
                           ? 'Type exact printed output...'
                           : 'Fill in the blank...'
                       }
-                      className="font-code mt-3 w-full rounded-xl border-2 border-[#37464F] bg-[#0B101E] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-[#1CB0F6] focus:outline-none"
+                      className="font-code mt-3 w-full resize-y rounded-xl border-2 border-[#37464F] bg-[#0B101E] px-3.5 py-2.5 text-sm text-white placeholder:text-slate-500 focus:border-[#1CB0F6] focus:outline-none"
                     />
                   )}
 
@@ -559,7 +535,7 @@ export function DynamicChapterQuizModal({
                         className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#FF9600] hover:underline"
                       >
                         <Lightbulb className="h-3.5 w-3.5" />
-                        {hintVisible ? 'Hide Module PDF Hint' : 'Show Hint (from Module PDF)'}
+                        {hintVisible ? 'HIDE HINT' : 'SHOW HINT'}
                       </button>
                       {hintVisible && (
                         <p className="mt-2 rounded-xl border border-[#FF9600]/30 bg-[#0B101E] px-3.5 py-2.5 text-xs font-semibold leading-relaxed text-amber-100">

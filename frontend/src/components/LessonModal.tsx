@@ -5,9 +5,7 @@ import {
   Lightbulb,
   Lock,
   Play,
-  RefreshCw,
   RotateCcw,
-  Sparkles,
   Terminal,
   Volume2,
   VolumeX,
@@ -31,10 +29,10 @@ import type {
   LessonSubmitResponse,
   ModuleStudyMaterial,
 } from '../types/pyrex';
-import { PixelHourglassLoader, RetroCoinAnimation, SlitheringLoaderBar } from './LottieWidgets';
-import { MascotSpeechBubble, OwlMascot } from './OwlMascot';
 import { PythonCodeEditor } from './PythonCodeEditor';
+import { OwlMascot } from './OwlMascot';
 import { StudyMaterialReader } from './StudyMaterialReader';
+import { playFeedbackTone } from '../utils/soundEffects';
 import { hasExploredModuleTheory, markModuleTheoryExplored } from '../utils/theoryProgress';
 
 /**
@@ -64,48 +62,6 @@ function attachDialogLightDismissFallback(dialog: HTMLDialogElement, onClose: ()
     dialog.removeEventListener('pointerdown', onDown);
     dialog.removeEventListener('pointerup', onUp);
   };
-}
-
-let sharedAudioCtx: AudioContext | null = null;
-
-function playFeedbackTone(kind: 'success' | 'error') {
-  try {
-    const AudioCtx =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return;
-    if (!sharedAudioCtx || sharedAudioCtx.state === 'closed') {
-      sharedAudioCtx = new AudioCtx();
-    }
-    if (sharedAudioCtx.state === 'suspended') {
-      void sharedAudioCtx.resume();
-    }
-    const ctx = sharedAudioCtx;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    if (kind === 'success') {
-      osc.type = 'triangle';
-      osc.frequency.setValueAtTime(523.25, ctx.currentTime);
-      osc.frequency.setValueAtTime(659.25, ctx.currentTime + 0.08);
-      osc.frequency.setValueAtTime(783.99, ctx.currentTime + 0.16);
-      gain.gain.setValueAtTime(0.08, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
-      osc.start();
-      osc.stop(ctx.currentTime + 0.36);
-    } else {
-      osc.type = 'sawtooth';
-      osc.frequency.setValueAtTime(220, ctx.currentTime);
-      osc.frequency.setValueAtTime(170, ctx.currentTime + 0.12);
-      gain.gain.setValueAtTime(0.06, ctx.currentTime);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.28);
-      osc.start();
-      osc.stop(ctx.currentTime + 0.3);
-    }
-  } catch {
-    // Ignore audio context restrictions
-  }
 }
 
 export function formatQuestionTypeLabel(qtype: string): string {
@@ -187,11 +143,11 @@ export function AuthGateModal({ open, moduleTitle, onClose }: AuthGateModalProps
           </h1>
         </div>
 
-        <MascotSpeechBubble mood="wink" owlSize={74} className="mb-6">
+        <div className="mb-6 rounded-2xl border-2 border-[#334155] bg-[#131F24] px-4 py-3 text-center text-sm leading-relaxed text-slate-100 shadow-lg">
           <p className="font-bold text-white">
             &ldquo;Create a free account to save your XP and unlock the rest of the adventure!&rdquo;
           </p>
-        </MascotSpeechBubble>
+        </div>
 
         <div className="flex flex-col gap-3">
           <button
@@ -254,13 +210,17 @@ export function LessonWorkspace({
   onNextLesson,
   onExit,
 }: LessonWorkspaceProps) {
-  const { applyXpUpdate, refreshUser } = useAuth();
-  const { triggerCelebrate } = useMascot();
+  const { applyXpUpdate, refreshUser, triggerCourseComplete } = useAuth();
+  const { setLessonActive } = useMascot();
+
+  // Hide the floating corner mascot while a lesson is active
+  useEffect(() => {
+    setLessonActive(true);
+    return () => setLessonActive(false);
+  }, [setLessonActive]);
 
   const [sessionId, setSessionId] = useState<number | null>(null);
   const [question, setQuestion] = useState<DynamicQuestion | null>(null);
-  const [generationSource, setGenerationSource] = useState<string>('curriculum_engine');
-  const [difficultyPref, setDifficultyPref] = useState<'auto' | 'easy' | 'medium' | 'hard'>('auto');
   const [loadingQuestion, setLoadingQuestion] = useState<boolean>(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -300,8 +260,7 @@ export function LessonWorkspace({
     };
   }, [lesson.module_id]);
 
-  const loadFreshQuestion = useCallback(
-    async (diff: 'auto' | 'easy' | 'medium' | 'hard') => {
+  const loadFreshQuestion = useCallback(async () => {
       setLoadingQuestion(true);
       setLoadError(null);
       setAuthError(false);
@@ -316,13 +275,12 @@ export function LessonWorkspace({
         const res = await startDynamicQuiz({
           module_id: lesson.module_id,
           lesson_id: lesson.id,
-          difficulty: diff,
+          difficulty: 'auto',
           count: 1,
         });
         const first = res.questions[0] ?? null;
         setSessionId(res.session_id);
         setQuestion(first);
-        setGenerationSource(res.generation_source);
         setCode(first?.starter_code || '');
       } catch (err) {
         if (err instanceof ApiError && err.status === 401) {
@@ -333,13 +291,11 @@ export function LessonWorkspace({
       } finally {
         setLoadingQuestion(false);
       }
-    },
-    [lesson.id, lesson.module_id]
-  );
+    }, [lesson.id, lesson.module_id]);
 
   useEffect(() => {
-    void loadFreshQuestion(difficultyPref);
-  }, [loadFreshQuestion, difficultyPref]);
+    void loadFreshQuestion();
+  }, [loadFreshQuestion]);
 
   const progressPercent = Math.round(
     ((lessonIndex + (submitResult?.correct ? 1 : 0)) / Math.max(totalLessons, 1)) * 100
@@ -387,7 +343,6 @@ export function LessonWorkspace({
         setRunError(res.error);
       }
       if (res.correct) {
-        triggerCelebrate();
         if (soundEnabled) playFeedbackTone('success');
         if (typeof res.total_xp === 'number') {
           applyXpUpdate(res.total_xp, lesson.id);
@@ -458,6 +413,63 @@ export function LessonWorkspace({
         ? textAnswer.trim().length > 0
         : code.trim().length > 0);
 
+  // Context-aware keyboard shortcuts:
+  // - Enter while editing (<textarea> or CodeMirror): inserts a new line.
+  // - Ctrl + Enter (or Cmd + Enter): checks the answer.
+  // - Enter after answering (correct): advances to Continue / Finish Chapter.
+  useEffect(() => {
+    if (showStudyPanel) return;
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter') return;
+
+      // Ctrl+Enter or Cmd+Enter -> Check Answer (works even while editing)
+      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey) {
+        if (!submitResult?.correct && canCheck && !isSubmitting) {
+          e.preventDefault();
+          void handleCheck();
+        }
+        return;
+      }
+
+      if (e.shiftKey || e.ctrlKey || e.metaKey || e.altKey) return;
+
+      const target = e.target as HTMLElement | null;
+      // Enter after answering (correct) -> go to next question
+      if (submitResult?.correct) {
+        if (target && (target.tagName === 'A' || target.tagName === 'SELECT')) {
+          return;
+        }
+        e.preventDefault();
+        const finishedChapter = !hasNextLesson || Boolean(submitResult.unlocked_next_module);
+        onNextLesson();
+        if (finishedChapter) {
+          triggerCourseComplete(moduleTitle);
+        }
+        return;
+      }
+
+      const isEditing = Boolean(
+        target &&
+          (target.tagName === 'TEXTAREA' ||
+            target.tagName === 'INPUT' ||
+            target.isContentEditable ||
+            target.closest('.cm-editor'))
+      );
+
+      // Enter while editing = new line
+      if (isEditing) return;
+
+      // Don't hijack explicit button/link/select activations
+      if (target && (target.tagName === 'BUTTON' || target.tagName === 'A' || target.tagName === 'SELECT')) {
+        return;
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  });
+
   return (
     <div className="bg-pixel-grid flex min-h-[82vh] flex-col justify-between bg-[#0B101E] text-slate-100">
       {/* Top Progress + Hearts Bar */}
@@ -512,7 +524,7 @@ export function LessonWorkspace({
         {showStudyPanel ? (
           loadingStudy ? (
             <div className="flex min-h-[340px] items-center justify-center">
-              <PixelHourglassLoader size={56} label="Loading Module Theory from PDF..." />
+              <p className="text-sm font-bold text-slate-300">Loading Module Theory...</p>
             </div>
           ) : studyMaterial ? (
             <StudyMaterialReader
@@ -531,11 +543,10 @@ export function LessonWorkspace({
           ) : null
         ) : loadingQuestion ? (
           <div className="flex min-h-[340px] items-center justify-center">
-            <PixelHourglassLoader size={56} label="Generating Fresh Syllabus Question..." />
+            <p className="text-sm font-bold text-slate-300">Loading Question...</p>
           </div>
         ) : authError ? (
           <div className="mx-auto max-w-lg rounded-3xl border-2 border-[#FF9600]/40 bg-[#131F24] p-8 text-center">
-            <OwlMascot size={78} mood="wink" className="mx-auto mb-3" />
             <h2 className="font-silkscreen text-lg font-bold text-white">
               Sign in to access this chapter
             </h2>
@@ -549,59 +560,26 @@ export function LessonWorkspace({
             <p className="mt-2 text-sm text-slate-300">{loadError ?? 'No question returned.'}</p>
             <button
               type="button"
-              onClick={() => void loadFreshQuestion(difficultyPref)}
+              onClick={() => void loadFreshQuestion()}
               className="btn-3d mt-5 rounded-2xl border-b-4 border-[#1899D6] bg-[#1CB0F6] px-5 py-2.5 text-xs font-black uppercase text-[#0B101E]"
             >
               Try Again
             </button>
           </div>
         ) : (
-          <div className="grid gap-6 lg:grid-cols-12">
-            {/* Left Column: Mascot, Syllabus Context & Controls */}
-            <div className="space-y-5 lg:col-span-5">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-lg border border-[#FF9600]/40 bg-[#FF9600]/15 px-2.5 py-1 font-pixel text-[10px] text-[#FF9600]">
-                  +{lesson.xp_reward} XP
-                </span>
-                <span className="rounded-lg border border-[#1CB0F6]/40 bg-[#1CB0F6]/15 px-2.5 py-1 text-xs font-extrabold uppercase text-[#1CB0F6]">
-                  {formatQuestionTypeLabel(question.question_type)}
-                </span>
-                <span className="rounded-lg border border-slate-700 bg-[#131F24] px-2.5 py-1 text-[11px] font-extrabold uppercase text-slate-300">
-                  {question.difficulty}
-                </span>
-                <span className="inline-flex items-center gap-1 rounded-lg border border-purple-500/40 bg-purple-500/15 px-2 py-1 text-[10px] font-bold uppercase text-purple-200">
-                  <Sparkles className="h-3 w-3" />
-                  {generationSource.includes('gemini') ? 'Gemini AI' : 'Dynamic Syllabus'}
-                </span>
-              </div>
+          <div className="mx-auto max-w-3xl space-y-5">
+            {/* Top: Badges, Title & Theory Button */}
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded-lg border border-[#FF9600]/40 bg-[#FF9600]/15 px-2.5 py-1 font-pixel text-[10px] text-[#FF9600]">
+                    +{lesson.xp_reward} XP
+                  </span>
+                  <span className="rounded-lg border border-[#1CB0F6]/40 bg-[#1CB0F6]/15 px-2.5 py-1 text-xs font-extrabold uppercase text-[#1CB0F6]">
+                    {formatQuestionTypeLabel(question.question_type)}
+                  </span>
+                </div>
 
-              <h1 className="font-silkscreen text-2xl font-bold text-white">
-                {question.title || lesson.title}
-              </h1>
-
-              {/* Difficulty Selector + Fresh Question Regenerate */}
-              <div className="flex flex-wrap items-center gap-2">
-                <select
-                  aria-label="Question difficulty"
-                  value={difficultyPref}
-                  onChange={(e) =>
-                    setDifficultyPref(e.target.value as 'auto' | 'easy' | 'medium' | 'hard')
-                  }
-                  className="rounded-xl border border-[#37464F] bg-[#131F24] px-3 py-1.5 text-xs font-bold text-slate-200 focus:border-[#1CB0F6] focus:outline-none"
-                >
-                  <option value="auto">Difficulty: Auto</option>
-                  <option value="easy">Easy</option>
-                  <option value="medium">Medium</option>
-                  <option value="hard">Hard</option>
-                </select>
-                <button
-                  type="button"
-                  onClick={() => void loadFreshQuestion(difficultyPref)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#37464F] bg-[#131F24] px-3 py-1.5 text-xs font-extrabold text-[#1CB0F6] hover:border-[#1CB0F6]"
-                >
-                  <RefreshCw className="h-3.5 w-3.5" />
-                  Fresh Question
-                </button>
                 {studyMaterial && (
                   <button
                     type="button"
@@ -614,51 +592,28 @@ export function LessonWorkspace({
                 )}
               </div>
 
-              <MascotSpeechBubble
-                mood={
-                  submitResult?.correct
-                    ? 'celebrating'
-                    : submitResult && !submitResult.correct
-                      ? 'thinking'
-                      : 'happy'
-                }
-                owlSize={70}
-              >
-                <p className="text-xs font-extrabold uppercase tracking-wider text-[#FF9600]">
-                  Curriculum Concept • {question.topic}
-                </p>
-                <p className="mt-1 text-sm text-slate-200">
-                  {question.concept_intro || lesson.concept_intro}
-                </p>
-              </MascotSpeechBubble>
-
-              <div className="rounded-2xl border-2 border-[#263640] bg-[#131F24] p-4">
-                <p className="text-xs font-extrabold uppercase tracking-wider text-[#1CB0F6]">
-                  Your Mission
-                </p>
-                <p className="mt-1.5 whitespace-pre-line text-base font-bold text-white">
-                  {question.prompt}
-                </p>
-                <div className="mt-3 border-t border-[#263640] pt-3">
-                  <button
-                    type="button"
-                    onClick={() => setShowHint((h) => !h)}
-                    className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#FF9600] hover:underline"
-                  >
-                    <Lightbulb className="h-3.5 w-3.5" />
-                    {showHint ? 'Hide Module PDF Hint' : 'Show Hint (from Module PDF)'}
-                  </button>
-                  {showHint && (
-                    <p className="mt-2 rounded-xl border border-[#FF9600]/30 bg-[#0B101E] px-3 py-2 text-xs font-semibold leading-relaxed text-amber-100">
-                      {question.hint || lesson.mascot_tip}
-                    </p>
-                  )}
-                </div>
-              </div>
+              <h1 className="font-silkscreen text-2xl font-bold text-white">
+                {question.title || lesson.title}
+              </h1>
             </div>
 
-            {/* Right Column: Dynamic Question Interactive Workspace */}
-            <div className="lg:col-span-7">
+            {/* Question Card directly on top of the Answer Box */}
+            <div className="rounded-2xl border-2 border-[#263640] bg-[#131F24] p-5">
+              <p className="text-xs font-extrabold uppercase tracking-wider text-[#1CB0F6]">
+                Question
+              </p>
+              <p className="mt-1.5 whitespace-pre-line text-base font-bold text-white">
+                {question.prompt}
+              </p>
+              {showHint && (
+                <p className="mt-3 rounded-xl border border-[#FF9600]/30 bg-[#0B101E] px-3 py-2 text-xs font-semibold leading-relaxed text-amber-100">
+                  {question.hint || lesson.mascot_tip}
+                </p>
+              )}
+            </div>
+
+            {/* Answer Box */}
+            <div>
               {usesChoiceCards ? (
                 <div className="space-y-4">
                   {question.code_snippet && (
@@ -722,25 +677,20 @@ export function LessonWorkspace({
                         ? 'Predicted Console Output'
                         : 'Your Fill-in-the-Blank Answer'}
                     </label>
-                    <input
+                    <textarea
                       id="pyrex-text-answer"
-                      type="text"
+                      rows={3}
                       value={textAnswer}
                       onChange={(e) => {
                         setTextAnswer(e.target.value);
                         if (submitResult) setSubmitResult(null);
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' && canCheck && !isSubmitting) {
-                          void handleCheck();
-                        }
                       }}
                       placeholder={
                         qType === 'output_prediction'
                           ? 'Type exact printed output...'
                           : 'Type the missing token/term...'
                       }
-                      className="font-code w-full rounded-xl border-2 border-[#37464F] bg-[#0B101E] px-4 py-3 text-base text-white placeholder:text-slate-500 focus:border-[#1CB0F6] focus:outline-none"
+                      className="font-code w-full resize-y rounded-xl border-2 border-[#37464F] bg-[#0B101E] px-4 py-3 text-base text-white placeholder:text-slate-500 focus:border-[#1CB0F6] focus:outline-none"
                     />
                   </div>
                 </div>
@@ -807,7 +757,9 @@ export function LessonWorkspace({
                         <Terminal className="h-3.5 w-3.5 text-[#FF9600]" />
                         Console Output
                       </span>
-                      {(isRunning || isSubmitting) && <SlitheringLoaderBar width={110} />}
+                      {(isRunning || isSubmitting) && (
+                        <span className="text-[11px] font-bold text-[#1CB0F6]">Running...</span>
+                      )}
                     </div>
                     {runError ? (
                       <pre className="font-code whitespace-pre-wrap text-xs text-rose-400">
@@ -831,6 +783,36 @@ export function LessonWorkspace({
         )}
       </div>
 
+      {/* Corner Penguin Mascot with Message Cloud */}
+      {!showStudyPanel && !loadingQuestion && !loadError && !authError && question && (
+        <div className="pointer-events-none fixed right-4 bottom-24 z-30 hidden flex-col items-end gap-2 sm:flex">
+          <div className="relative max-w-[230px] rounded-2xl border-2 border-[#7CC4FA]/70 bg-white px-3.5 py-2.5 text-xs font-extrabold leading-relaxed text-[#0C3559] shadow-xl">
+            <p>
+              {submitResult?.correct
+                ? 'Woot! Awesome job! Press Enter to continue!'
+                : submitResult && !submitResult.correct
+                  ? "Don't worry! Check the hint — you've got this!"
+                  : "You've got this! Press Ctrl+Enter to check."}
+            </p>
+            <span
+              aria-hidden="true"
+              className="absolute right-6 -bottom-2 h-3.5 w-3.5 rotate-45 border-r-2 border-b-2 border-[#7CC4FA]/70 bg-white"
+            />
+          </div>
+          <OwlMascot
+            size={68}
+            mood={
+              submitResult?.correct
+                ? 'celebrating'
+                : submitResult && !submitResult.correct
+                  ? 'wink'
+                  : 'happy'
+            }
+            className="drop-shadow-xl"
+          />
+        </div>
+      )}
+
       {/* Bottom Sticky Check / Feedback Bar (hidden while exploring theory) */}
       {!showStudyPanel && (
       <div
@@ -853,7 +835,7 @@ export function LessonWorkspace({
                       Quest Complete!
                       {submitResult.xp_earned > 0 && (
                         <span className="inline-flex items-center gap-1 rounded-lg bg-[#58CC02]/20 px-2 py-0.5 text-xs">
-                          <RetroCoinAnimation size={18} />+{submitResult.xp_earned} XP
+                          +{submitResult.xp_earned} XP
                         </span>
                       )}
                     </p>
@@ -910,10 +892,24 @@ export function LessonWorkspace({
           </div>
 
           <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setShowHint((h) => !h)}
+              className="btn-3d inline-flex items-center gap-1.5 rounded-2xl border-2 border-[#37464F] border-b-4 bg-[#202F36] px-4 py-3 text-xs font-black uppercase tracking-wider text-[#FF9600] hover:border-[#FF9600]/60 active:border-b-2"
+            >
+              <Lightbulb className="h-3.5 w-3.5" />
+              {showHint ? 'HIDE HINT' : 'SHOW HINT'}
+            </button>
             {submitResult?.correct ? (
               <button
                 type="button"
-                onClick={onNextLesson}
+                onClick={() => {
+                  const finishedChapter = !hasNextLesson || Boolean(submitResult.unlocked_next_module);
+                  onNextLesson();
+                  if (finishedChapter) {
+                    triggerCourseComplete(moduleTitle);
+                  }
+                }}
                 className="btn-3d w-full rounded-2xl border-b-4 border-[#46A302] bg-[#58CC02] px-7 py-3 text-sm font-black uppercase tracking-wider text-[#0B101E] hover:brightness-105 sm:w-auto active:border-b-0"
               >
                 {hasNextLesson ? 'Continue' : 'Finish Chapter'}

@@ -8,6 +8,7 @@ export function MascotProvider({ children }: { children: ReactNode }) {
   const [isSleepy, setIsSleepy] = useState(false);
   const [celebrateSignal, setCelebrateSignal] = useState(0);
   const [waveSignal, setWaveSignal] = useState(1); // Wave on initial page load
+  const [lessonActiveCount, setLessonActiveCount] = useState(0);
   const idleTimerRef = useRef<number | null>(null);
 
   const scheduleIdle = useCallback(() => {
@@ -50,6 +51,9 @@ export function MascotProvider({ children }: { children: ReactNode }) {
   }, [resetIdle, scheduleIdle]);
 
   const setCurious = useCallback((val: boolean) => setIsCurious(val), []);
+  const setLessonActive = useCallback((val: boolean) => {
+    setLessonActiveCount((c) => Math.max(0, c + (val ? 1 : -1)));
+  }, []);
   const triggerCelebrate = useCallback(() => {
     resetIdle();
     setCelebrateSignal((c) => c + 1);
@@ -68,7 +72,9 @@ export function MascotProvider({ children }: { children: ReactNode }) {
         isSleepy,
         celebrateSignal,
         waveSignal,
+        isLessonActive: lessonActiveCount > 0,
         setCurious,
+        setLessonActive,
         triggerCelebrate,
         triggerWave,
       }}

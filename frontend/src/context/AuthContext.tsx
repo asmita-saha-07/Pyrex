@@ -7,12 +7,26 @@ import {
   setStoredToken,
 } from '../services/api';
 import type { User } from '../types/pyrex';
-import { AuthContext } from './useAuth';
+import { AuthContext, type WelcomeAnimationVariant } from './useAuth';
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(() => getStoredToken());
   const [isLoading, setIsLoading] = useState<boolean>(() => Boolean(getStoredToken()));
+  const [showPostLoginWelcome, setShowPostLoginWelcome] = useState<boolean>(false);
+  const [welcomeVariant, setWelcomeVariant] = useState<WelcomeAnimationVariant>('login');
+  const [welcomeCourseTitle, setWelcomeCourseTitle] = useState<string | null>(null);
+
+  const dismissPostLoginWelcome = useCallback(() => {
+    setShowPostLoginWelcome(false);
+    setWelcomeCourseTitle(null);
+  }, []);
+
+  const triggerCourseComplete = useCallback((courseTitle?: string) => {
+    setWelcomeVariant('course_complete');
+    setWelcomeCourseTitle(courseTitle ?? null);
+    setShowPostLoginWelcome(true);
+  }, []);
 
   const refreshUser = useCallback(async () => {
     const activeToken = getStoredToken();
@@ -66,6 +80,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setStoredToken(null);
       setToken(null);
       setUser(null);
+      setShowPostLoginWelcome(false);
     };
     window.addEventListener('pyrex:auth-expired', onAuthExpired);
     return () => window.removeEventListener('pyrex:auth-expired', onAuthExpired);
@@ -76,6 +91,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStoredToken(res.access_token);
     setToken(res.access_token);
     setUser(res.user);
+    setWelcomeVariant('login');
+    setWelcomeCourseTitle(null);
+    setShowPostLoginWelcome(true);
     return res.user;
   }, []);
 
@@ -84,6 +102,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStoredToken(res.access_token);
     setToken(res.access_token);
     setUser(res.user);
+    setWelcomeVariant('register');
+    setWelcomeCourseTitle(null);
+    setShowPostLoginWelcome(true);
     return res.user;
   }, []);
 
@@ -91,6 +112,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStoredToken(null);
     setToken(null);
     setUser(null);
+    setShowPostLoginWelcome(false);
   }, []);
 
   const setUserProfile = useCallback((updated: User) => {
@@ -119,6 +141,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         token,
         isAuthenticated: Boolean(user && token),
         isLoading,
+        showPostLoginWelcome,
+        welcomeVariant,
+        welcomeCourseTitle,
+        dismissPostLoginWelcome,
+        triggerCourseComplete,
         login,
         register,
         logout,

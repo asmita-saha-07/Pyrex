@@ -7,7 +7,9 @@ export interface MascotContextValue {
   isSleepy: boolean;
   celebrateSignal: number;
   waveSignal: number;
+  isLessonActive: boolean;
   setCurious: (val: boolean) => void;
+  setLessonActive: (val: boolean) => void;
   triggerCelebrate: () => void;
   triggerWave: () => void;
 }

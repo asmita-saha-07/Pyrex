@@ -1,11 +1,18 @@
 import { createContext, useContext } from 'react';
 import type { User } from '../types/pyrex';
 
+export type WelcomeAnimationVariant = 'login' | 'register' | 'course_complete';
+
 export interface AuthContextValue {
   user: User | null;
   token: string | null;
   isAuthenticated: boolean;
   isLoading: boolean;
+  showPostLoginWelcome: boolean;
+  welcomeVariant: WelcomeAnimationVariant;
+  welcomeCourseTitle: string | null;
+  dismissPostLoginWelcome: () => void;
+  triggerCourseComplete: (courseTitle?: string) => void;
   login: (email: string, password: string) => Promise<User>;
   register: (email: string, username: string, password: string) => Promise<User>;
   logout: () => void;

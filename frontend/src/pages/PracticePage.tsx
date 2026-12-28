@@ -15,7 +15,7 @@ const PRESETS = [
     code: 'scores = [10, 20, 30, 40]\ndoubled = [s * 2 for s in scores]\nprint("Doubled:", doubled)\n',
   },
   {
-    name: 'Mini RPG Battle',
+    name: 'Code Challenge',
     code: 'def attack(hp, dmg):\n    return max(0, hp - dmg)\n\nprint("Dragon HP:", attack(100, 35))\n',
   },
 ];

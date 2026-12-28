@@ -46,9 +46,6 @@ export function Navbar() {
             <span className="font-silkscreen text-xl font-bold tracking-wider text-white">
               Pyrex
             </span>
-            <span className="hidden rounded-md border border-[#FF9600]/40 bg-[#FF9600]/15 px-1.5 py-0.5 font-pixel text-[9px] text-[#FF9600] sm:inline-block">
-              RPG
-            </span>
           </div>
         </Link>
 

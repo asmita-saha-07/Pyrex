@@ -333,7 +333,7 @@ export function LandingPage() {
                 Hero Archetypes
               </span>
               <h2 className="font-silkscreen mt-2 text-2xl font-bold text-white sm:text-3xl">
-                4 RPG Classes + Universal Wanderer
+                4 Learning Tracks + Universal Wanderer
               </h2>
             </div>
             <Link

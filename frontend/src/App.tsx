@@ -2,11 +2,14 @@ import { MotionConfig } from 'framer-motion';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AnimatedPixelBackdrop } from './components/AnimatedPixelBackdrop';
 import { Navbar } from './components/Navbar';
+import { PostLoginWelcome } from './components/PostLoginWelcome';
 import { RiveMascot } from './components/RiveMascot';
 import { SnakeCursor } from './components/SnakeCursor';
 import { AuthProvider } from './context/AuthContext';
 import { MascotProvider } from './context/MascotContext';
 import { ThemeProvider } from './context/ThemeContext';
+import { useAuth } from './context/useAuth';
+import { useMascot } from './context/useMascot';
 import { AssessmentPage } from './pages/AssessmentPage';
 import { AuthPage } from './pages/AuthPage';
 import { CharacterSelectPage } from './pages/CharacterSelectPage';
@@ -21,9 +24,17 @@ import { PracticePage } from './pages/PracticePage';
 
 function AppShell() {
   const location = useLocation();
+  const {
+    showPostLoginWelcome,
+    welcomeVariant,
+    welcomeCourseTitle,
+    dismissPostLoginWelcome,
+    user,
+  } = useAuth();
+  const { isLessonActive } = useMascot();
   const hideNavbar =
     location.pathname === '/login' || location.pathname.startsWith('/lesson/');
-  const showCornerMascot = !hideNavbar;
+  const showCornerMascot = !hideNavbar && !showPostLoginWelcome && !isLessonActive;
 
   return (
     <div className="relative min-h-screen">
@@ -54,6 +65,14 @@ function AppShell() {
           <RiveMascot size={74} showSpeechStatus />
         </div>
       )}
+
+      <PostLoginWelcome
+        visible={showPostLoginWelcome}
+        username={user?.username}
+        variant={welcomeVariant}
+        courseTitle={welcomeCourseTitle}
+        onComplete={dismissPostLoginWelcome}
+      />
     </div>
   );
 }
