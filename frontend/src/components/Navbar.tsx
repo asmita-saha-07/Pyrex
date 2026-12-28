@@ -86,7 +86,7 @@ export function Navbar() {
               <Link
                 to="/evolution"
                 title="Total Experience Points & Evolution"
-                className="flex items-center gap-1 rounded-xl border-2 border-[#37464F] bg-[#131F24] px-2.5 py-1 font-silkscreen text-xs font-bold text-[#1CB0F6] hover:border-[#1CB0F6]"
+                className="flex items-center gap-1 rounded-xl border-2 border-[#37464F] bg-[#131F24] px-2.5 py-1 font-sans text-xs font-extrabold tabular-nums text-[#1CB0F6] hover:border-[#1CB0F6]"
               >
                 <RetroCoinAnimation size={20} />
                 <span>{user.xp} XP</span>
@@ -103,7 +103,7 @@ export function Navbar() {
                   size={26}
                 />
                 <span className="max-w-[84px] truncate">{user.username}</span>
-                <span className="rounded bg-[#FF9600]/20 px-1.5 py-0.5 font-pixel text-[8px] text-[#FF9600]">
+                <span className="rounded bg-[#FF9600]/20 px-1.5 py-0.5 font-sans text-[10px] font-extrabold tabular-nums text-[#FF9600]">
                   L{user.character_level}
                 </span>
               </Link>

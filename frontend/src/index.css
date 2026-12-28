@@ -2,9 +2,9 @@
 
 :root {
   color-scheme: light dark;
-  --font-pixel: "Pixelify Sans", "Silkscreen", sans-serif;
-  --font-display: "Pixelify Sans", "Silkscreen", sans-serif;
-  --font-vt: "Pixelify Sans", "Silkscreen", sans-serif;
+  --font-pixel: "VT323", "Pixelify Sans", monospace;
+  --font-display: "VT323", "Pixelify Sans", monospace;
+  --font-vt: "VT323", "Silkscreen", monospace;
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 

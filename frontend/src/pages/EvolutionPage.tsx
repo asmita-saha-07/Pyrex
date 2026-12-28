@@ -358,7 +358,7 @@ export function EvolutionPage() {
                   }`}
                 >
                   <SpiritualMascot stage={ms.stage} size={92} />
-                  <span className="mt-3 font-pixel text-[9px] uppercase text-[#1CB0F6]">
+                  <span className="mt-3 font-vt text-lg leading-none tracking-wide uppercase text-[#1CB0F6]">
                     Stage {ms.stage} • {ms.power_pct}% Power
                   </span>
                   <h3 className="font-silkscreen mt-1 text-base font-bold text-white">{ms.name}</h3>
@@ -377,8 +377,10 @@ export function EvolutionPage() {
           <section className="rounded-3xl border-2 border-[#263640] bg-[#131F24] p-6 lg:col-span-7">
             <h2 className="font-silkscreen mb-4 flex items-center gap-2 text-lg font-bold text-white">
               <Award className="h-5 w-5 text-[#FF9600]" />
-              Achievements ({data.achievements.filter((a) => a.unlocked).length}/
-              {data.achievements.length})
+              Achievements{' '}
+              <span className="font-vt text-2xl leading-none tracking-wide">
+                ({data.achievements.filter((a) => a.unlocked).length}/{data.achievements.length})
+              </span>
             </h2>
             <div className="grid gap-3 sm:grid-cols-2">
               {data.achievements.map((ach) => (
@@ -432,7 +434,7 @@ export function EvolutionPage() {
                       <p className="truncate text-xs font-bold text-white">{tx.description}</p>
                       <p className="text-[10px] font-bold uppercase text-slate-500">{tx.source}</p>
                     </div>
-                    <span className="shrink-0 font-silkscreen text-xs font-bold text-[#58CC02]">
+                    <span className="shrink-0 font-vt text-lg leading-none tracking-wide text-[#58CC02]">
                       +{tx.amount} XP
                     </span>
                   </li>

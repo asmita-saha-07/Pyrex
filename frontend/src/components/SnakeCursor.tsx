@@ -213,10 +213,9 @@ export function SnakeCursor() {
       {/* Pixelated Green Snake Head */}
       <div
         ref={headRef}
-        className="pixelated absolute top-0 left-0 origin-center transition-[filter] duration-100"
+        className="pixelated absolute top-0 left-0 origin-center"
         style={{
           willChange: 'transform',
-          filter: isHovering ? 'drop-shadow(0 0 6px rgba(88, 204, 2, 0.75))' : 'drop-shadow(0 2px 3px rgba(0,0,0,0.6))',
         }}
       >
         <svg

@@ -11,7 +11,7 @@ import {
   Sparkles,
   Terminal,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { runPythonCode } from '../services/api';
 import type { ModuleStudyMaterial } from '../types/pyrex';
 import { getModulePdfProgress, markModuleTheoryExplored } from '../utils/theoryProgress';
@@ -106,6 +106,10 @@ export function StudyMaterialReader({
       }));
     }
   };
+
+  const handlePdfProgressChange = useCallback((_live: number, best: number) => {
+    setPdfReadPct(best);
+  }, []);
 
   const handlePrimaryClick = () => {
     markModuleTheoryExplored(material.module_id);
@@ -281,7 +285,7 @@ export function StudyMaterialReader({
           pdfFilename={material.pdf_filename || material.source_filename}
           onSkipTheory={onPrimaryAction || onSecondaryAction ? handleSkipTheory : undefined}
           skipLabel="Skip Theory"
-          onProgressChange={(_live, best) => setPdfReadPct(best)}
+          onProgressChange={handlePdfProgressChange}
           onExplored={onExplored}
         />
       ) : (

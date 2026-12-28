@@ -110,7 +110,7 @@ export function RoadmapHeader({
             <RetroCoinAnimation size={18} />
             <div>
               <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">XP</p>
-              <p className="font-silkscreen text-xs font-bold text-[#FF9600]">{xp}</p>
+              <p className="font-vt text-lg leading-none tracking-wide text-[#FF9600]">{xp}</p>
             </div>
           </div>
 
@@ -120,7 +120,7 @@ export function RoadmapHeader({
               <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">
                 Streak
               </p>
-              <p className="font-silkscreen text-xs font-bold text-white">{streak}d</p>
+              <p className="font-vt text-lg leading-none tracking-wide text-white">{streak}d</p>
             </div>
           </div>
 
@@ -130,7 +130,7 @@ export function RoadmapHeader({
               <p className="text-[9px] font-bold uppercase tracking-wider text-slate-400">
                 Lessons
               </p>
-              <p className="font-silkscreen text-xs font-bold text-white">
+              <p className="font-vt text-lg leading-none tracking-wide text-white">
                 {completedLessonsCount}/{totalLessonsCount}
               </p>
             </div>

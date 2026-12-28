@@ -107,7 +107,7 @@ export function RoadmapWorldSection({
               <span className="rounded-md border border-[#263640] bg-[#0B101E]/90 px-2 py-0.5 text-[10px] font-extrabold uppercase text-slate-300">
                 {mod.difficulty}
               </span>
-              <span className="inline-flex items-center gap-1 font-silkscreen text-xs font-bold text-[#FF9600]">
+              <span className="inline-flex items-center gap-1 font-vt text-lg leading-none tracking-wide text-[#FF9600]">
                 <RetroCoinAnimation size={16} />+{mod.xp_reward} XP
               </span>
               {isWorldCleared && (
